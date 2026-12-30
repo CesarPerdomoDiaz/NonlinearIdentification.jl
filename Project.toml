@@ -1,0 +1,41 @@
+name = "NonlinearIdentification"
+uuid = "5f54c329-f716-4fb8-847b-4f0e3a9dfce7"
+version = "0.1.0-DEV"
+authors = ["César Perdomo Díaz"]
+
+[deps]
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
+
+[weakdeps]
+ControlSystemIdentification = "3abffc1c-5106-53b7-b354-a47bfc086282"
+RecipesBase = "3cdcf5f2-1ef4-517c-9805-6587b60abb01"
+Tables = "bd369af6-aec1-5ad0-b16a-f7cc5008161c"
+
+[extensions]
+NonlinearIdentificationControlSystemIdentificationExt = "ControlSystemIdentification"
+NonlinearIdentificationRecipesBaseExt = "RecipesBase"
+NonlinearIdentificationTablesExt = "Tables"
+
+[compat]
+ControlSystemIdentification = "2.14"
+RecipesBase = "1"
+Tables = "1"
+Dates = "1"
+LinearAlgebra = "1"
+Printf = "1"
+Random = "1"
+SHA = "0.7, 1"
+TOML = "1"
+Test = "1"
+julia = "1.10"
+
+[extras]
+Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
+Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
+SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Dates", "Printf", "SHA", "Test"]

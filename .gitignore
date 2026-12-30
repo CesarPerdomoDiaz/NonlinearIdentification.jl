@@ -1,0 +1,10 @@
+Manifest*.toml
+docs/build/
+*.cov
+*.mem
+*.jl.cov
+__pycache__/
+.venv*/
+*.pidfile
+.DS_Store
+/outputs/

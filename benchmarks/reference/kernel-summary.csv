@@ -1,0 +1,10 @@
+system,amplitude,model,test,unit,rmse
+silverbox,single,compressed_kernel,multisine,mV,7.785974004289259
+silverbox,single,compressed_kernel,arrow_full,mV,15.594937666662398
+silverbox,single,compressed_kernel,arrow_no_extrapolation,mV,7.055989427404553
+tanks,single,compressed_kernel,test,V,0.9918721835193545
+wiener_hammerstein,single,compressed_kernel,test,mV,205.48353605992077
+emps,single,compressed_kernel,test,mm,31.928524529766104
+mirror,100mV,compressed_kernel,all,micrometre,1.2215076442005015
+mirror,200mV,compressed_kernel,all,micrometre,2.449209183536499
+mirror,300mV,compressed_kernel,all,micrometre,3.6445047081229114

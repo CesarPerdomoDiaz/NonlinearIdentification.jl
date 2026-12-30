@@ -1,0 +1,17 @@
+key	value
+study	latent-20261220-A
+source	007cab17b83c27d277be7bcf4471654f6bd6d921
+seed	7be2bea0049b0718fdd25c6a0b014af9a6d4b3ac56a36002819fae970742c9b1
+design	PROTOCOL.md v1 with A1 and A2
+authorization	one paired synthetic panel and one independent verifier run
+attempts	one only, no replacement after exposure
+units	20 devices with two paired arms
+primary	strict saturation free-run RMSE wins for package over linear out of 20
+context	Windows 11 x86_64, Ryzen 5 5500, Julia 1.13.5 -O1, one Julia thread, one OpenBLAS thread
+python	CPython 3.13.5, NumPy 2.4.6, one BLAS thread
+julia_exe_sha256	b002730a84d146596c9d3a370839ed66b7b6273034762e0ebd81bce2d9d26387
+python_launcher_sha256	935016795f3e6908e75acbc2040a01e2e4cdb494a57c42f63a0d6eedb2372256
+manifest_sha256	889431c2b6c149c6666ea8a44e5ba636e6c2981ebfd936f837cf9799efa035ce
+control_project_sha256	fab36418bf24af979fa0cd071aff7aef2068405ced817d241b284263d81008bd
+archive_sha256	9f619aca0687ef59dba76b510ee99495a46ec071fcc4826f193b2083770c5c2c
+fixture_traces_sha256	34898f2497def398aeda97feac28a78dc7d0ec39835519402685d93709f38d6e

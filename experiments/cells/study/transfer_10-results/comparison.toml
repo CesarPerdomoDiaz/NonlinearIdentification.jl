@@ -1,0 +1,19 @@
+cells_compared = 53
+cells_forecast_failed = 0
+cells_planned = 54
+cells_unusable = 1
+equation_rmse_mV = 15.595030275216287
+resistance_ohm = 0.020733567888735642
+
+[covered_by_laboratory]
+SIE = [0, 54]
+
+[last_voltage]
+difference_mV = [-38.63410706430778, -38.78213058829187, -38.48608354032368]
+equation_better = true
+rmse_mV = 54.229137339524065
+
+[resistance]
+difference_mV = [-5.198327403216158, -5.363595170674375, -5.033059635757941]
+equation_better = true
+rmse_mV = 20.793357678432443

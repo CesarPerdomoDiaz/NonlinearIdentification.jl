@@ -1,0 +1,13 @@
+# Flight data attribution and permitted reuse
+
+**Kite power flight data acquired on 8 October 2019.** M. Schelbergen, R. Schmehl, B. Buchholz, J. Breuer and J. Peschel. TU Delft and [Kitepower B.V.](https://thekitepower.com/). [Dataset DOI](https://doi.org/10.4121/19376174) · [Pinned repository](https://github.com/awegroup/Flightdata08102019/tree/d5a8c1b17fdeaa2ed817501f55ed636a4731ee63) · [Source license](https://github.com/awegroup/Flightdata08102019/blob/d5a8c1b17fdeaa2ed817501f55ed636a4731ee63/LICENSE.md).
+
+The selected observations in reelout_01_55.csv are redistributed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). The license is separate from the MIT license of the Julia code. Keep attribution, source links, license and modification notice with all derived data, figures and examples. No endorsement is implied. Source supplied as is.
+
+**Changes made for this kit.** Took only records labelled pp-ro from CSV files 20191008_0001 through 20191008_0055, retained seven named columns in original numeric precision, added a cycle number, concatenated in time order and gzip-compressed the resulting CSV for the original study. This example distributes those exact rows decompressed, with a SHA-256 check on the plain CSV. No filtering, interpolation or scaling is stored. The reference script calculates a heading derivative and fits new models. The field names and frame come from the pinned README. The Git blob IDs in development_blobs.csv are provenance identifiers from GitHub for the original full files. They are distinct from the SHA-256 of the derived extract.
+
+The V3 test at Valkenburg was operated conservatively to collect data. The 25 m² configuration was already dated and these results do not describe the performance of present-day Kitepower systems. Acknowledge and link to Kitepower in any example or paper.
+
+**Additional requests from the data providers.** For a publication using the data, the providers ask the authors to email a preprint to publications@kitepower.nl and allow reposting by Kitepower where publishing terms permit. These requests are recorded here for the authors of any publication.
+
+**Derived outputs.** This example combines the selected telemetry with a wrapped backward difference, steering normalization, fitted regressions and simulation. The numerical targets are exported from the independent NumPy development pilot. The outputs may include additional credited traction records, plots, prediction arrays, errors, geometric diagnostics and residual summaries from the same pinned source. Keep this notice with them.

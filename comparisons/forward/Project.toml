@@ -1,0 +1,6 @@
+[deps]
+CompressedSensing = "adc28fdd-7b77-41a2-89a7-a1a193b336a0"
+
+[compat]
+CompressedSensing = "=1.0.1"
+julia = "1.10"

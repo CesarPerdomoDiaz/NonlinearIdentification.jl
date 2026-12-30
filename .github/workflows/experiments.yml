@@ -1,0 +1,45 @@
+name: Experimental benchmark replay
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  experiments:
+    name: Five experimental systems
+    timeout-minutes: 120
+    runs-on: ubuntu-latest
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      JULIA_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1'
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r benchmarks/requirements-verifier.txt
+      - run: python -B benchmarks/test_verify.py
+      - run: python -B benchmarks/test_compare_linux.py
+      - run: python -m pip freeze > verifier-environment.txt
+      - run: julia --project=. benchmarks/fetch.jl benchmarks/local-data
+      - run: julia --project=. benchmarks/runtests.jl benchmarks/local-data
+      - run: julia --project=. examples/mirror_transfer.jl benchmarks/local-data mirror-predictions
+      - run: python -B examples/verify_mirror_transfer.py benchmarks/local-data mirror-predictions
+      - run: python -B examples/series_j.py benchmarks/local-data/seriesJ.csv
+      - run: julia --project=. examples/series_j.jl benchmarks/local-data/seriesJ.csv seriesJ-predictions.csv
+      - run: python -B examples/verify_series_j.py seriesJ-predictions.csv
+      - run: python -B benchmarks/verify.py fetch-code benchmarks/local-data
+      - run: julia --project=. benchmarks/run.jl benchmarks/local-data benchmarks/local-runs/trial
+      - run: python -B benchmarks/verify.py verify benchmarks/local-data benchmarks/local-runs/trial
+      - run: python -B benchmarks/compare_linux.py benchmarks/local-runs/trial --json linux-comparison.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: benchmark-replay
+          path: |
+            benchmarks/local-runs/trial
+            benchmarks/sources.toml
+            linux-comparison.json
+            verifier-environment.txt

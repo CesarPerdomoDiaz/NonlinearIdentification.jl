@@ -1,0 +1,10 @@
+# Verify dataset bytes independently of Windows checkout settings.
+reelout_01_55.csv -text
+*.npz binary
+*.jl text eol=lf
+*.py text eol=lf
+*.toml text eol=lf
+*.txt text eol=lf
+# These two byte strings form part of the frozen configuration.
+source_fields.txt -text
+validation_blobs.csv -text

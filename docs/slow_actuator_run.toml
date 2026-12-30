@@ -1,0 +1,16 @@
+# Fixed before the registered run of docs/slow_actuator_protocol.md.
+# SHA-256 of the files as stored in Git, with LF line endings.
+[sha256]
+"docs/slow_actuator_protocol.md" = "1d48abd864e35e2621c3d24d5d98c8728e6ce69518cb169f4a8a04f10bfc2a77"
+"examples/slow_actuator.jl" = "7fbfd9cd23270d6c9ea69e7e604a312b6c3b1c0049b141ec304a338d63bfc738"
+"examples/slow_actuator.py" = "125a5080f49bc731c1da73d7feff3fd34f776fb7e2a4fc0b68b2a672b5439294"
+
+[software_check]
+seed = 20271399
+rows = 14
+counts_and_rank_sums_equal = true
+
+[versions]
+julia = "1.13.5"
+python = "3.13.5"
+numpy = "2.4.6"

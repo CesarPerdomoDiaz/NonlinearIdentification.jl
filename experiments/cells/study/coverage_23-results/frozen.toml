@@ -1,0 +1,7 @@
+calibration_error = 17.21109200862969
+calibration_units = 79
+chosen = "quadratic_5s"
+half_widths = [0.017211092029717146]
+lock = "4d5786de8abf31a81ab859c95f475f2d39e5b2cbf3ae17d6c5a085fb53726f1f"
+rank = 72
+units = ["V"]

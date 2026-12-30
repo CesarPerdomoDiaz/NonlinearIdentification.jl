@@ -1,0 +1,32 @@
+name: Tank forecast verification
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    name: Verify frozen five-sample tank forecasts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      JULIA_NUM_THREADS: '1'
+      JULIA_PKG_OFFLINE: 'true'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1'
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: python -m pip install numpy==2.4.6
+      - name: Fetch pinned public data into runner scratch
+        run: |
+          curl -fsSL --retry 3 'https://raw.githubusercontent.com/forgi86/sysid-neural-continuous/956aa7ecd73061b0321c6f6098d74c9e4a7ce67a/examples/CTS/data/dataBenchmark.csv' -o "$RUNNER_TEMP/tank.csv"
+      - name: Fit on expanding prefixes and replay the frozen model
+        run: julia --startup-file=no --project=. examples/tank_forecast.jl "$RUNNER_TEMP/tank.csv" "$RUNNER_TEMP/forecasts.txt"
+      - name: Compare all validation targets against dense QR and SVD
+        run: python -B examples/verify_tank_forecast.py "$RUNNER_TEMP/tank.csv" --assess 1 --julia "$RUNNER_TEMP/forecasts.txt"

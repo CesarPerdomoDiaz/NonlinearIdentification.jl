@@ -1,0 +1,102 @@
+["SNLS80mV.mat"]
+url = "https://raw.githubusercontent.com/biaslab/IWAI2020-onlinesysid/4f688dd894fd8cbae5e84da9870cd94dd8384dbb/data/SNLS80mV.mat"
+bytes = 2097520
+git_blob = "1fbb5fd21c3a290855bdb83d7c4100ba39c6d75e"
+sha256 = "5c7413a52255af0cb4e2f93fb6903beb92b08965ba1e6ad0a6ffedfed8477ed4"
+
+["dataBenchmark.mat"]
+url = "https://raw.githubusercontent.com/soficastro/is/4632593f43b67ef91db60489110de4785ccc5095/data/dataBenchmark.mat"
+bytes = 24401
+git_blob = "4d31d15835cd2017f7e43125f1500f9a5f43e428"
+sha256 = "cb2f88d4388be4d3f2a24c6402fba804976aac5f2e1f26cda59ea0a38d016eab"
+
+["DATA_EMPS.mat"]
+url = "https://raw.githubusercontent.com/forgi86/sysid-neural-continuous/956aa7ecd73061b0321c6f6098d74c9e4a7ce67a/examples/EMPS/data/DATA_EMPS.mat"
+bytes = 626039
+git_blob = "7391595baf334643d60e24db16a8ca2ea2bf86d2"
+sha256 = "6cf6814ae14618795da0101aae2bb97ff0c6351b0501b5492751b02b07facf7e"
+
+["DATA_EMPS_PULSES.mat"]
+url = "https://raw.githubusercontent.com/forgi86/sysid-neural-continuous/956aa7ecd73061b0321c6f6098d74c9e4a7ce67a/examples/EMPS/data/DATA_EMPS_PULSES.mat"
+bytes = 630990
+git_blob = "d09babe102db6f51407c8b0e44171fc01b6cf32e"
+sha256 = "0eab75bb1f6b16228ee78791343a88bf9bfd9a51036ac9807d7b5fc11c0e1704"
+
+["WienerHammerBenchMark.mat"]
+url = "https://raw.githubusercontent.com/matheuswhite/narmax/96b0c337e572f10598b42809189014fcdd31ca24/res/WienerHammerstein2009Files/WienerHammerBenchMark.mat"
+bytes = 1707601
+git_blob = "5498fce02c3d3c26037c2a36e2aadcd40eaa7003"
+sha256 = "096e6128687efb664d146d28fc17db4c5a94f247c4b3a2e451319be1efb25ae2"
+
+["u_100mV_test.npy"]
+url = "https://raw.githubusercontent.com/merijnfloren/fsm-benchmark-data/9389f33c0ee83d549c8c3a82fcb330ca706ab9e0/data/u_100mV_test.npy"
+bytes = 1179776
+git_blob = "f1ebaa551f38967c2ea5dae22843de63f29fd545"
+sha256 = "627a9b7b21d475451a1a9aa9144e54f638fc21c824c1a52aaca29b5869d7dc33"
+
+["u_100mV_train.npy"]
+url = "https://raw.githubusercontent.com/merijnfloren/fsm-benchmark-data/9389f33c0ee83d549c8c3a82fcb330ca706ab9e0/data/u_100mV_train.npy"
+bytes = 2359424
+git_blob = "f494a034e07028d00be59b3a396514d8f06501d9"
+sha256 = "a53d6ee47ac1ea784c70e7634ce816467fb61effd8706eaf6b52f68142380a81"
+
+["u_200mV_test.npy"]
+url = "https://raw.githubusercontent.com/merijnfloren/fsm-benchmark-data/9389f33c0ee83d549c8c3a82fcb330ca706ab9e0/data/u_200mV_test.npy"
+bytes = 1179776
+git_blob = "9ae342c81be3c6816537e473f08332960c7a5fa7"
+sha256 = "0053438fb9c6ae8ee46e0dd18838febe3183996f3ad3ae9eb8dfc3bdbaba7d18"
+
+["u_200mV_train.npy"]
+url = "https://raw.githubusercontent.com/merijnfloren/fsm-benchmark-data/9389f33c0ee83d549c8c3a82fcb330ca706ab9e0/data/u_200mV_train.npy"
+bytes = 2359424
+git_blob = "4a00874d71954a2b8c5db7f758ae2be723b26a4d"
+sha256 = "59356f9b403b839231cf903acf6c99df33e0f4fbc820f4edd44dc169ac38dd3e"
+
+["u_300mV_test.npy"]
+url = "https://raw.githubusercontent.com/merijnfloren/fsm-benchmark-data/9389f33c0ee83d549c8c3a82fcb330ca706ab9e0/data/u_300mV_test.npy"
+bytes = 1179776
+git_blob = "3312fd0bdad0aa200f8559f33d7092f789eff1f2"
+sha256 = "2bc566ae64d9000e69fbbc95092ac9c04c083bb398e4f16f2eb105645844e401"
+
+["u_300mV_train.npy"]
+url = "https://raw.githubusercontent.com/merijnfloren/fsm-benchmark-data/9389f33c0ee83d549c8c3a82fcb330ca706ab9e0/data/u_300mV_train.npy"
+bytes = 2359424
+git_blob = "94b522a0aa59f262f1a4b824a2b0d16abcbb7c6b"
+sha256 = "0436437998307e8f8c86f824c1fee4e225f212861878bf58d42b2a5e2ecd0cb5"
+
+["y_100mV_test.npy"]
+url = "https://raw.githubusercontent.com/merijnfloren/fsm-benchmark-data/9389f33c0ee83d549c8c3a82fcb330ca706ab9e0/data/y_100mV_test.npy"
+bytes = 1179776
+git_blob = "c67d03289836466dc233b31c6ad64fb6162d90b3"
+sha256 = "a1541232b74db701f40df56e85b28a8d4cf5ea433bd7b3fc12d9196fa0e9770a"
+
+["y_100mV_train.npy"]
+url = "https://raw.githubusercontent.com/merijnfloren/fsm-benchmark-data/9389f33c0ee83d549c8c3a82fcb330ca706ab9e0/data/y_100mV_train.npy"
+bytes = 2359424
+git_blob = "f276ffb8de73e0f3ab0b40178f4492981303bba7"
+sha256 = "06892ff7fc943712898d7ca741205e4d6574bec2a20e69a0052f986c27bd10ad"
+
+["y_200mV_test.npy"]
+url = "https://raw.githubusercontent.com/merijnfloren/fsm-benchmark-data/9389f33c0ee83d549c8c3a82fcb330ca706ab9e0/data/y_200mV_test.npy"
+bytes = 1179776
+git_blob = "2e5272af12227c949723b5b73cd01d4e19f7d4dd"
+sha256 = "7935a6b7251d9a87f1351a3cb71b6282c414b3156c227813bb1cb3ebde2cb7b4"
+
+["y_200mV_train.npy"]
+url = "https://raw.githubusercontent.com/merijnfloren/fsm-benchmark-data/9389f33c0ee83d549c8c3a82fcb330ca706ab9e0/data/y_200mV_train.npy"
+bytes = 2359424
+git_blob = "a53c010b0ff91bb7bd1fb3458e07a9b263041934"
+sha256 = "b25b16b07fdbc7980bab4e98906ddaf2eaee41be0957c8911a469c3c426479d1"
+
+["y_300mV_test.npy"]
+url = "https://raw.githubusercontent.com/merijnfloren/fsm-benchmark-data/9389f33c0ee83d549c8c3a82fcb330ca706ab9e0/data/y_300mV_test.npy"
+bytes = 1179776
+git_blob = "e35544184d075318b123c0082fcc39e3d4839c17"
+sha256 = "b46edea962a149b7a5abd89f819e6f1ec03ba4d68b0ac83e2a8fc84c2b0ebaf3"
+
+["y_300mV_train.npy"]
+url = "https://raw.githubusercontent.com/merijnfloren/fsm-benchmark-data/9389f33c0ee83d549c8c3a82fcb330ca706ab9e0/data/y_300mV_train.npy"
+bytes = 2359424
+git_blob = "e7527e8909d5becc8f7efb232ce6f48d9d016f66"
+sha256 = "38acb224027e728d7a3c44a0ce5538fcb74c836be585a1b318a6728c8a6820fb"
+

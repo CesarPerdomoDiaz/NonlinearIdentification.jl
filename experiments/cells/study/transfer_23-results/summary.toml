@@ -1,0 +1,42 @@
+chosen = "quadratic_5s"
+covered_if_alike_95 = [42, 53]
+half_widths = [0.017211092029717146]
+inside_that_range = false
+level = "9/10"
+name = "Terminal voltage of battery cells: transfer at 23 degC"
+rmse_difference_voltage_V = [-0.03477900531625534, -0.035383217005206594, -0.03417479362730409]
+units_in_rmse_comparison = 54
+
+[conditions."SIE at 23 degC with +1/3 of the rated current first"]
+inside_band = 49
+visits = 54
+
+[conditions."SIE at 23 degC with +2/3 of the rated current first"]
+inside_band = 37
+visits = 54
+
+[conditions."SIE at 23 degC with +3/3 of the rated current first"]
+inside_band = 11
+visits = 54
+
+[conditions."SIE at 23 degC with -1/3 of the rated current first"]
+inside_band = 44
+visits = 54
+
+[conditions."SIE at 23 degC with -2/3 of the rated current first"]
+inside_band = 38
+visits = 54
+
+[conditions."SIE at 23 degC with -3/3 of the rated current first"]
+inside_band = 30
+visits = 54
+
+[judged]
+covered = 1
+interval_95 = [0.0004687384038179589, 0.09891515950785117]
+units = 54
+
+[planned]
+covered = 1
+interval_95 = [0.0004687384038179589, 0.09891515950785117]
+units = 54

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kite heading rate · NonlinearIdentification.jl</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#142738;background:#f4f6fb;font:16px/1.53 system-ui,sans-serif}
+main{width:min(1060px,94%);margin:24px auto 40px}header,.row,.key{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{font-weight:730;font-size:18px}header img{width:55px}header small{margin-left:auto;color:#535d74;font-weight:450}
+h1{font-size:clamp(29px,4.2vw,48px);letter-spacing:-.043em;line-height:1.1;margin:24px 0 12px}
+h2{font-size:20px;letter-spacing:-.02em;margin:0}p{margin:8px 0 15px;max-width:84ch;color:#495773}
+section{margin-top:20px;border:1px solid #dfe4ee;background:white;border-radius:20px;padding:clamp(14px,3vw,30px)}
+label,.metric{flex:1 1 200px;min-width:0}label{font-weight:600;font-size:14px}
+select{margin-top:6px;max-width:100%;width:100%;padding:11px 8px;border:1px solid #c5cddd;border-radius:9px;color:#142738;background:white;font:inherit}
+.a{color:#3930bd}.b{color:#ab4917}.stats{margin:22px 0 8px;align-items:stretch}
+.metric{padding:14px 18px;border-radius:12px;background:#f4f6fb;font-size:14px}.metric b{font-size:30px;display:block;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.metric small,footer,summary{font-size:13px;color:#52637a}#chart{display:block;width:100%;min-width:630px}
+.wide{overflow:auto}#reading{font-size:16px;font-weight:600;color:#152943}summary{cursor:pointer;font-weight:650}
+table{width:100%;font-size:14px;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:right;border-bottom:1px solid #e3e7ed;padding:6px}th:first-child,td:first-child{text-align:left}
+a{color:#3432a5}footer{margin:18px 5px}code{overflow-wrap:anywhere}select:focus-visible,summary:focus-visible{outline:3px solid #8b74ef}
+@media(max-width:580px){header small{margin-left:0}label,.metric{flex-basis:100%}.metric b{font-size:24px}.row{gap:9px}}
+</style></head>
+<body><main>
+<header><img alt="" src="data:image/svg+xml;base64,@@LOGO@@"> NonlinearIdentification.jl <small>Flight study &nbsp; / &nbsp; 08 October 2019</small></header>
+<h1>How well can we reproduce a kite turn?</h1>
+<p>Compare heading-rate errors on 22 successive reel-out cycles from one flight. Each model receives measured steering and apparent airspeed as needed. Lower error means a closer match to the recorded turn.</p>
+<noscript>Enable JavaScript to compare models locally. All data are embedded in this page.</noscript>
+<section aria-label="Kite model comparison">
+<div class="row"><label class="a">A · Solid line<select id="a"></select></label>
+<label class="b">B · Dashed line<select id="b"></select></label>
+<label>Prediction horizon<select id="h"><option value="0">Free simulation</option><option value="1">1 step · 0.1 s</option><option value="5">5 steps · 0.5 s</option><option value="10">10 steps · 1 s</option><option value="20">20 steps · 2 s</option></select></label></div>
+<div class="row stats" aria-live="polite">
+<div class="metric a">Mean RMSE · A<b id="av"></b><small>rad/s</small></div>
+<div class="metric b">Mean RMSE · B<b id="bv"></b><small>rad/s</small></div>
+<div class="metric">Cycles with lower error for A<b id="wins"></b><small id="delta"></small></div>
+</div>
+<div class="wide"><svg id="chart" role="img" aria-label="Root mean square error by traction cycle. Exact values are in the table below." viewBox="0 0 920 290"></svg></div>
+<p id="reading"></p>
+<details><summary>Show all 22 cycle scores in rad/s</summary><div class="wide"><table><thead><tr><th>Cycle</th><th>A</th><th>B</th><th>A − B</th></tr></thead><tbody id="rows"></tbody></table></div></details>
+</section>
+<section>
+<h2>Try changing the horizon</h2>
+<p>Compare the eight-term nonlinear FIR with nonlinear ARX. Start at one step, then switch to free simulation. ARX can use measured output history at forecast origins. When it runs freely, it feeds its own predictions back into later steps. The FIR equation uses only input history.</p>
+<h2>How to read this experiment</h2>
+<p>Each number is the unweighted mean of 22 per-cycle root mean square errors (RMSE). The eligible rows depend on the horizon. Cycles 1–40 supplied the fit, 41–55 supported development and 56–65 provided forward validation. These plots summarize the archived results on cycles 66–87. They never refit a model.</p>
+<p>The eight-term model and speed-scaled baseline form the prespecified comparison. Exploring other pairs after seeing these scores generates hypotheses. A different flight would be needed to test transfer. The historical V3 setup does not represent present commercial performance.</p>
+<details><summary>Data and method provenance</summary><p>Realized steering was normalized to a fraction. The target is a wrapped backward difference of heading at 10 Hz. The interactive display groups the archived scores by model and horizon. See the accompanying flight attribution and results for the full methods.</p>
+<p>SHA-256 of <code>final-cycle-scores.csv</code><br><code>@@DIGEST@@</code></p></details>
+</section>
+<footer>M. Schelbergen, R. Schmehl, B. Buchholz, J. Breuer and J. Peschel · TU Delft and <a href="https://thekitepower.com/">Kitepower B.V.</a> · <a href="https://doi.org/10.4121/19376174">Flight data</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Derived heading-rate fits and error summaries. No endorsement implied.</footer>
+</main><script>
+"use strict";
+const labels=@@LABELS@@, scores=@@SCORES@@;
+const el=id=>document.getElementById(id);
+for (const id of ["a","b"]) for (const [k,v] of Object.entries(labels)) el(id).add(new Option(v,k));
+el("a").value="selected_nfir"; el("b").value="speed_fir10";
+const mean=v=>v.reduce((sum,n)=>sum+n,0)/v.length;
+function render(){
+  const h=el("h").value, A=scores[el("a").value][h], B=scores[el("b").value][h];
+  const a=mean(A), b=mean(B), wins=A.filter((v,i)=>v<B[i]).length, ties=A.filter((v,i)=>v===B[i]).length;
+  el("av").textContent=a.toFixed(5);el("bv").textContent=b.toFixed(5);
+  el("wins").textContent=wins+" / 22";
+  el("delta").textContent=ties+" tied · "+(22-wins-ties)+" lower for B";
+  el("reading").textContent=a===b?"The two means are equal.":"A has "+(100*Math.abs(a-b)/b).toFixed(2)+"% "+(a<b?"lower":"higher")+" mean RMSE than B.";
+  const top=Math.max(...A,...B),low=Math.min(...A,...B),pad=Math.max(.005,(top-low)*.13);
+  const lo=Math.max(0,low-pad), hi=top+pad, x=i=>66+39.4*i, y=v=>230-195*(v-lo)/(hi-lo);
+  let s='<g font-family="system-ui,sans-serif" font-size="13" fill="#435671"><text x="8" y="18">Cycle RMSE (rad/s)</text>';
+  for(let i=0;i<5;i++){
+    const v=lo+i*(hi-lo)/4;
+    s+='<path stroke="#dfe4ef" d="M66 '+y(v)+' H894"/><text x="54" text-anchor="end" y="'+(y(v)+4)+'">'+v.toFixed(3)+'</text>';
+  }
+  A.forEach((v,i)=>{s+='<text x="'+x(i)+'" y="251" text-anchor="middle">'+(i+66)+'</text>';});
+  s+='<text x="482" y="281" text-anchor="middle">Traction cycle</text></g>';
+  for (const [series,color,dash,label] of [[A,"#4538bf","","A"],[B,"#bf5620","8 5","B"]]){
+    s+='<polyline fill="none" stroke="'+color+'" stroke-width="2.6" stroke-dasharray="'+(dash||'none')+'" points="'+series.map((v,i)=>x(i)+','+y(v)).join(' ')+'"/>';
+    s+=series.map((v,i)=>'<circle cx="'+x(i)+'" cy="'+y(v)+'" r="3.6" fill="'+color+'"><title>'+label+' · cycle '+(i+66)+' · '+v.toFixed(5)+' rad/s</title></circle>').join('');
+  }
+  el("chart").innerHTML=s;
+  el("rows").innerHTML=A.map((v,i)=>'<tr><td>'+(i+66)+'</td><td>'+v.toFixed(5)+'</td><td>'+B[i].toFixed(5)+'</td><td>'+(v-B[i]).toFixed(5)+'</td></tr>').join('');
+}
+for(const id of ["a","b","h"])el(id).addEventListener("change",render);
+render();
+</script></body></html>

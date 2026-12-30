@@ -1,0 +1,66 @@
+chosen = "quadratic_5s"
+covered_if_alike_95 = [113, 136]
+half_widths = [0.017211092029717146]
+inside_that_range = true
+level = "9/10"
+name = "Terminal voltage of battery cells: coverage at 23 degC"
+rmse_difference_voltage_V = [-0.0365498159931044, -0.03670433339270485, -0.03639529859350394]
+units_in_rmse_comparison = 140
+
+[conditions."HM at 23 degC with +1/3 of the rated current first"]
+inside_band = 77
+visits = 77
+
+[conditions."HM at 23 degC with +2/3 of the rated current first"]
+inside_band = 77
+visits = 77
+
+[conditions."HM at 23 degC with +3/3 of the rated current first"]
+inside_band = 69
+visits = 77
+
+[conditions."HM at 23 degC with -1/3 of the rated current first"]
+inside_band = 77
+visits = 77
+
+[conditions."HM at 23 degC with -2/3 of the rated current first"]
+inside_band = 77
+visits = 77
+
+[conditions."HM at 23 degC with -3/3 of the rated current first"]
+inside_band = 75
+visits = 77
+
+[conditions."INT at 23 degC with +1/3 of the rated current first"]
+inside_band = 63
+visits = 63
+
+[conditions."INT at 23 degC with +2/3 of the rated current first"]
+inside_band = 63
+visits = 63
+
+[conditions."INT at 23 degC with +3/3 of the rated current first"]
+inside_band = 45
+visits = 63
+
+[conditions."INT at 23 degC with -1/3 of the rated current first"]
+inside_band = 63
+visits = 63
+
+[conditions."INT at 23 degC with -2/3 of the rated current first"]
+inside_band = 63
+visits = 63
+
+[conditions."INT at 23 degC with -3/3 of the rated current first"]
+inside_band = 63
+visits = 63
+
+[judged]
+covered = 114
+interval_95 = [0.7398479577173608, 0.8749524059155502]
+units = 140
+
+[planned]
+covered = 114
+interval_95 = [0.7398479577173608, 0.8749524059155502]
+units = 140
