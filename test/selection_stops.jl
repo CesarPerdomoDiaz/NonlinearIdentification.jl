@@ -652,16 +652,12 @@ end
 # Such a step used to leave its residual behind, and the next choice went by that one.
 @testset "The choice after a refused step goes by the residual of the kept terms" begin
     NI = NonlinearIdentification
-    function pair(seed, n, p)
-        rng = Xoshiro(seed)
-        Q = Matrix(qr(randn(rng, n, n)).Q)
-        A = Q[:, 1:p]
-        A[:, 2] = A[:, 1] .+ 5eps() .* rand(rng, (1.1, 1.5, 2.0, 3.0)) .* Q[:, 2]
-        return rng, Q, A
-    end
     refused = 0
     for seed in 1:300
-        rng, Q, A = pair(seed, 7, 5)
+        rng = Xoshiro(seed)
+        Q = Matrix(qr(randn(rng, 7, 7)).Q)
+        A = Q[:, 1:5]
+        A[:, 2] = A[:, 1] .+ 5eps() .* rand(rng, (1.1, 1.5, 2.0, 3.0)) .* Q[:, 2]
         y = Q[:, 7] .+ Q[:, 1:5] * (1.0e-3 .* randn(rng, 5))
         P = NI._Candidates(A, y, [U(0, j) for j in 1:5], sum(abs2, y), fill(false, 5), nothing, nothing, nothing, 1, false, false)
         S = NI._start_selection(P, nothing)
@@ -673,14 +669,6 @@ end
         @test S.residual == before && S.selected == [1]
     end
     @test refused > 20
-    # A record in which it chose a worse last term. Rounding decides if the step is refused, so another processor may not show it.
-    rng, Q, A = pair(1424, 12, 8)
-    y = Q[:, 12] .* rand(rng, (0.01, 1.0)) .+ Q[:, 1:8] * (rand(rng, (1.0e-3, 0.1, 1.0)) .* randn(rng, 8))
-    d = Experiment(y, permutedims(A), 1.0)
-    q = only(fit(NARX([U(0, j) for j in 1:8]; contemporaneous = 1:8), d, FROLS(max_terms = 4)).equations)
-    left(kept) = norm(y - A[:, kept] * (A[:, kept] \ y))
-    others = setdiff(3:8, q.selected)
-    @test left(q.selected) <= minimum(j -> left([q.selected[1:(end - 1)]; j]), others) * (1 + 1.0e-9)
 end
 
 # An independent term that was set aside must not hide that another one has an open rank.

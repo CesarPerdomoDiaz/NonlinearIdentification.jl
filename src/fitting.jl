@@ -901,6 +901,8 @@ struct _Inspected{T, M <: AbstractMatrix{T}, V <: AbstractVector{T}}
     factors::Union{Nothing, LinearAlgebra.SVD{T, T, Matrix{T}, Vector{T}}}
     refined::Union{Nothing, _Refined{T}}  # a better decomposition, if a direction is weak
     rotation::Union{Nothing, Matrix{T}}   # what turned the columns in a replay of the records
+    # Nothing but M and V says which types were given, so the caller has to name them.
+    _Inspected{T, M, V}(fields...) where {T, M, V} = new{T, M, V}(fields...)
 end
 
 # The rank is that of the design before ridge, with columns of unit length.
@@ -1372,7 +1374,7 @@ function _estimate(
     end
     T = eltype(X)
     energy = _response_energy(y)
-    faint = [norm(Float64.(v)) * eps(T) < 4_stored_floor(T, nobs) for v in eachcol(X)]
+    faint = Bool[norm(Float64.(v)) * eps(T) < 4_stored_floor(T, nobs) for v in eachcol(X)]
     P = _Candidates(X, y, ts, energy, faint, spacings, rounding, original, rounds, online_factor, weighted)
     S = _start_selection(P, ranges)
     # Short excursions can remain resolvable even at small residual energy.
