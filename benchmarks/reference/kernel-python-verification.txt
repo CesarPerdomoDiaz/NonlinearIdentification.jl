@@ -1,7 +1,0 @@
-silverbox/single: 3 Julia scores, 3 summaries passed
-tanks/single: 1 Julia scores, 1 summaries passed
-wiener_hammerstein/single: 1 Julia scores, 1 summaries passed
-emps/single: 1 Julia scores, 1 summaries passed
-mirror/100mV: 18 Julia scores, 1 summaries passed
-mirror/200mV: 18 Julia scores, 1 summaries passed
-mirror/300mV: 18 Julia scores, 1 summaries passed

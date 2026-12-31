@@ -384,7 +384,7 @@ linear regression with exogenous regressors and independent, equal-variance
 disturbances. Returns the fields `coefficients`, `stderr`, `covariance`, `dof`
 and `sigma`, the estimated standard deviation of a disturbance.
 With a specification the result has the fields `coefficients`, `stderr`,
-`covariance`, `dof`, `sigma`, `terms`, `nrows`, `warmup` and `output`, like
+`covariance`, `dof`, `sigma`, `terms`, `names`, `nrows`, `warmup` and `output`, like
 [`hac_uncertainty`](@ref).
 There is no `horizon` here, because overlapping multi-step targets have
 dependent disturbances. Use [`hac_uncertainty`](@ref) for those.
@@ -417,8 +417,9 @@ contrast before fitting. These checks
 cannot recover information lost on input or guarantee relative accuracy
 for every near-zero coefficient.
 """
-function ols_uncertainty(X::AbstractMatrix{<:Real}, y::AbstractVector{<:Real};
-                         rtol=nothing)
+ols_uncertainty(X::AbstractMatrix{<:Real}, y::AbstractVector{<:Real}; rtol=nothing) =
+    Report(:ols_uncertainty, _ols_uncertainty(X, y; rtol))
+function _ols_uncertainty(X, y; rtol=nothing)
     n,p = size(X)
     n == length(y) || throw(DimensionMismatch("one observation required per design row"))
     0 < p < n || throw(ArgumentError("need a nonempty design and positive residual degrees of freedom"))
@@ -443,8 +444,8 @@ function ols_uncertainty(spec::NARX,trials;output=1,rtol=nothing,max_bytes=512*1
     output isa Integer && !(output isa Bool) && 1 <= output <= length(names) ||
         throw(ArgumentError("invalid output channel"))
     D = designmatrix(spec,ds;output,max_bytes)
-    u = ols_uncertainty(D.X,D.y;rtol=isnothing(rtol) ? _inference_threshold(D.X,D.terms,ds) : rtol)
-    (;u...,D.terms,nrows=size(D.X,1),D.warmup,output=names[output])
+    u = _ols_uncertainty(D.X,D.y;rtol=isnothing(rtol) ? _inference_threshold(D.X,D.terms,ds) : rtol)
+    Report(:ols_uncertainty, (;u...,D.terms,names=_term_names(D.terms,first(ds)),nrows=size(D.X,1),D.warmup,output=names[output]))
 end
 
 # Track the low part of each update. An early large observation can
@@ -553,7 +554,7 @@ end
 
 Bartlett (Newey–West) covariance for a **fixed**, full-rank, unpenalized
 least-squares equation. Returns the fields `coefficients`, `stderr`,
-`covariance`, `terms`, `lags`, `nrows`, `dof`, `warmup`, `output` and
+`covariance`, `terms`, `names`, `lags`, `nrows`, `dof`, `warmup`, `output` and
 `horizon`. `terms` gives the regressor of each coefficient and `dof` is
 `nrows` minus their number. Pass a direct horizon to use its shifted terms.
 `lags` is the maximum within-trial score lag, in samples. No pair straddles
@@ -603,6 +604,6 @@ function hac_uncertainty(spec::NARX,trials;lags,output=1,
     isnothing(tol) && (tol = _inference_threshold(X,terms,ds))
     0 <= tol < 1 || throw(ArgumentError("invalid rank tolerance"))
     u = _inference_hac(X,y,tol,counts,L)
-    (;u.coefficients,u.stderr,u.covariance,terms=_snapshot(terms),
-      lags=L,nrows=n,dof=n-p,warmup=w,output=d.ynames[output],horizon)
+    Report(:hac_uncertainty, (;u.coefficients,u.stderr,u.covariance,terms=_snapshot(terms),names=_term_names(terms,d),
+      lags=L,nrows=n,dof=n-p,warmup=w,output=d.ynames[output],horizon))
 end

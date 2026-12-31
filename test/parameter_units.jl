@@ -179,7 +179,7 @@ end
         for q in (1e2,1e5)
             d = Experiment(q .* x,u,1.)
             # Start from the same law. Plain least squares in Pa may drop a term.
-            m = fitted(spec,d,only(fit(spec,bar).equations).coefficients .* [1,1/q,q])
+            m = Model(spec,d,only(fit(spec,bar).equations).coefficients .* [1,1/q,q])
             r = refine(m,d;maxiter=100)
             @test r.converged
             @test r.loss/q^2 ≈ ref.loss rtol=1e-6

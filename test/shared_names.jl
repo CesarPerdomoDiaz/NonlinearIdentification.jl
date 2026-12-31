@@ -1,68 +1,34 @@
 using NonlinearIdentification, Test
+import StatsAPI, StatsBase
 
-# StatsBase.jl exports fit, predict and fitted too. This stand-in has the same
-# exports, so the check needs no other package.
-module _StatsLike
-export fit, predict, fitted
-fit(x) = "other fit"
-predict(x) = "other predict"
-fitted(x) = "other fitted"
-end
-
-@testset "Use next to a package with the same names" begin
-    session(code) = (m = Module(); Core.eval(m, :(using ..Main._StatsLike)); (m, Base.include_string(m, code)))
-    # Two plain `using` lines leave the shared names undefined.
-    clash = Module()
-    Core.eval(clash, :(using NonlinearIdentification, ..Main._StatsLike))
-    @test_throws UndefVarError Core.eval(clash, :fit)
-    @test Core.eval(clash, :NARX) === NARX
-
-    # Run the form that each page documents, next to the other module.
-    root = pkgdir(NonlinearIdentification)
-    for path in (joinpath("docs", "src", "index.md"),)
-        text = replace(read(joinpath(root, path), String), "\r\n" => "\n")
-        blocks = [String(m[1]) for m in eachmatch(r"```julia\n(.*?)\n```"s, text)]
-        qualified = filter(contains("import NonlinearIdentification as NLI"), blocks)
-        explicit = filter(contains("using NonlinearIdentification: "), blocks)
-        @test length(qualified) == length(explicit) == 1
-        for code in qualified
-            m, value = session(code)
-            @test value isa Prediction && value.status === :ok
-            @test Core.eval(m, :(only(m.equations).coefficients)) ≈ [0.5, 1.0]
-            # The other package keeps the short names.
-            @test Core.eval(m, :(fit(1), predict(1), fitted(1))) == ("other fit", "other predict", "other fitted")
-        end
-        for code in explicit
-            m, _ = session(code)
-            @test Core.eval(m, :fit) === NonlinearIdentification.fit
-            @test Core.eval(m, :predict) === NonlinearIdentification.predict
-            @test Core.eval(m, :(fitted(1))) == "other fitted"
-            # The same line repairs a session in which the clash already happened.
-            Core.eval(clash, Meta.parse(code))
-            @test Core.eval(clash, :fit) === NonlinearIdentification.fit
-        end
+# StatsBase, Distributions, GLM and others export the same names. They must mean the same functions.
+@testset "Use beside the statistics packages" begin
+    both = Module()
+    Core.eval(both, :(using StatsBase, NonlinearIdentification))
+    for name in (:fit, :predict, :coef, :coefnames, :stderror, :vcov)
+        @test Core.eval(both, name) === getfield(StatsAPI, name) === getfield(NonlinearIdentification, name)
     end
-    docstring = only(only(values(Docs.meta(NonlinearIdentification)[
-        Docs.Binding(NonlinearIdentification, :fitted)].docs)).text)
-    @test occursin("fitted values", docstring) && occursin("predict(", docstring)
+    d = Experiment([0.0, 1.0, 2.5, 1.25], [1.0, 2.0, 0.0, 1.0], 0.1)
+    m = Core.eval(both, :(m = fit(NARX([Y(1), U(1)]), $d)))
+    @test coef(m) ≈ [0.5, 1.0] && coefnames(m) == ["y1[k-1]", "u1[k-1]"]
+    @test Core.eval(both, :(predict(m, $d))) isa Prediction
+    # The other package keeps its methods.
+    h = Core.eval(both, :(fit(Histogram, [1.0, 2.0, 2.5]; nbins=2)))
+    @test h isa StatsBase.Histogram
+    # Only `standardize` differs. StatsBase uses it for matrices, and Julia asks which one is meant.
+    differ = filter(n -> getfield(StatsBase, n) !== getfield(NonlinearIdentification, n), intersect(names(StatsBase), names(NonlinearIdentification)))
+    @test differ == [:standardize]
 end
 
-# The README shows examples/quickstart.jl word for word, and the example is no lucky draw.
-module _Quickstart
-include(joinpath(@__DIR__, "..", "examples", "quickstart.jl"))
-end
-@testset "The example of the README" begin
-    root = pkgdir(NonlinearIdentification)
-    page, program = (replace(read(joinpath(root, p...), String), "\r\n" => "\n") for p in (("README.md",), ("examples", "quickstart.jl")))
-    code = only(m[1] for m in eachmatch(r"```julia\n(.*?)```"s, page) if occursin("motor(", m[1]))
-    @test endswith(program, "\n" * code)
-    law = Dict(Y(1) => 0.9, U(1) => 2.0, Y(1)^2 => -0.05)
-    for s in 1:20
-        train, test = _Quickstart.motor("train", 2s-1), _Quickstart.motor("test", 2s)
-        m = fit(_Quickstart.library, train, FROLS(max_terms=3))
-        found = only(m.equations)
-        @test Set(found.terms) == Set(keys(law))
-        @test all(isapprox(c, law[t]; rtol=0.05) for (c, t) in zip(found.coefficients, found.terms))
-        @test only(metrics(simulate(m, test.u; history=prefix(test, m.warmup)), test)).rmse < 0.06
-    end
+@testset "Coefficients by name" begin
+    d = Experiment([sin.(1:30)'; cos.(1:30)'], cos.(0.7 .* (1:30)), 0.1; ynames=["speed", "load"], unames="valve")
+    two = fit(NARX([[Y(1), U(1)], [Y(1,2)]]), d)
+    @test_throws "2 outputs" coef(two)
+    one = Experiment(sin.(1:30), cos.(0.7 .* (1:30)), 0.1; ynames="speed", unames="valve")
+    direct = fitdirect(NARX([Y(1), U(1)]), one; horizon=3)
+    @test coefnames(direct) == ["speed[k-3]", "valve[k-3]"] && length(coef(direct)) == 2
+    u = ols_uncertainty(NARX([Y(1), U(1)]), one)
+    @test coefnames(u) == ["speed[k-1]", "valve[k-1]"] && coef(u) == u.coefficients && stderror(u) == u.stderr && vcov(u) == u.covariance
+    @test_throws "no standard errors" stderror(design_report(NARX([Y(1)]), one))
+    @test_throws "no fitted model" predict(design_report(NARX([Y(1)]), one), one)
 end

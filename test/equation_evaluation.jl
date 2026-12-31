@@ -36,7 +36,7 @@
         # The order in which terms are declared must not change a prediction by
         # more than its own rounding.
         order = [7, 13, 1, 10, 4, 2, 12, 5, 9, 3, 11, 6, 8]
-        shuffled = fitted(NARX(q.terms[order]), d, q.coefficients[order])
+        shuffled = Model(NARX(q.terms[order]), d, q.coefficients[order])
         ps = simulate(shuffled, d.u; history=prefix(d, m.warmup))
         @test all(k -> abs(ps.values[1,k] - p.values[1,k]) <= 2eps(p.values[1,k]), 13:n)
     end
@@ -47,7 +47,7 @@
     d = Experiment(zeros(4), [1.0, 1.0, 1.0, 1.0], 1.0; id="cancel")
     spec = NARX([U(1), U(2), constant()]; warmup=2)
     for (c, value) in (([2.0^60, -2.0^60, 1.0], 1.0), ([2.0^60, 1.0, -2.0^60], 1.0), ([1e16, -1e16, 0.1], 0.1))
-        p = simulate(fitted(spec, d, c), d.u; history=prefix(d, 2))
+        p = simulate(Model(spec, d, c), d.u; history=prefix(d, 2))
         @test p.values[1,3:4] == [value, value]
     end
 
@@ -55,7 +55,7 @@
     # terms must not meet first, or a plain sum would pass too.
     s = Experiment(zeros(Float32, 4), ones(Float32, 4), 1.0; id="single")
     for c in (Float32[2f0^30, 0.1f0, -2f0^30], Float32[2f0^60, 0.1f0, -2f0^60], Float32[0.1f0, -2f0^90, 2f0^90])
-        p = simulate(fitted(NARX([U(1), constant(), U(2)]; warmup=2), s, c), s.u; history=prefix(s, 2))
+        p = simulate(Model(NARX([U(1), constant(), U(2)]; warmup=2), s, c), s.u; history=prefix(s, 2))
         @test eltype(p.values) === Float32 && p.values[1,3:4] == [0.1f0, 0.1f0]
     end
     # Products of Float32 numbers can exceed the Float32 range and still cancel.
@@ -65,7 +65,7 @@
     for (c, x) in ((Float32[-1, 3f38, -1f19], Float32[3.4028235f38, -1f19, -3f38]),
                    (Float32[3f38, -3f38, 1], Float32[2, 2, 1]))
         w = Experiment(zeros(Float32, 3), repeat(x, 1, 3), 1.0; id="wide")
-        p = simulate(fitted(wide, w, c), w.u; history=prefix(w, 1))
+        p = simulate(Model(wide, w, c), w.u; history=prefix(w, 1))
         @test p.status === :ok && p.values[1,2:3] == fill(Float32(exact(c, x)), 2)
     end
 
@@ -114,6 +114,6 @@
     # An overflowed sum ends the trajectory.
     d = Experiment(zeros(4), ones(4), 1.0; id="overflow")
     spec = NARX([U(1), U(2), constant()]; warmup=2)
-    p = simulate(fitted(spec, d, [1e308, 1e308, 0.0]), 2 .* d.u; history=prefix(d, 2))
+    p = simulate(Model(spec, d, [1e308, 1e308, 0.0]), 2 .* d.u; history=prefix(d, 2))
     @test p.status === :diverged && :nonfinite in p.warnings
 end

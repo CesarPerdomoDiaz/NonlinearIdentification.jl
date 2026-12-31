@@ -132,7 +132,7 @@ end
     @test simulation.trace[end].loss == simulation.loss
     @test_throws ArgumentError refine(m, d; objective=:unknown)
     @test_throws ArgumentError refine(m, [d,d])
-    stochastic = fitted(NARX([Y(1), U(1), E(1)]), d, [0.5, 0.2, 0.1])
+    stochastic = Model(NARX([Y(1), U(1), E(1)]), d, [0.5, 0.2, 0.1])
     @test_throws ArgumentError refine(stochastic, d)
 
     # Coupled equations with unequal parameter counts. All channels advance
@@ -144,7 +144,7 @@ end
     end
     joint = Experiment(z, u, 0.1)
     coupled = NARX([[Y(1), Y(1,2), U(1)], [Y(1), U(1)^2]])
-    initial = fitted(coupled, joint, [[0.4, 0.2, 0.1], [-0.1, 0.15]])
+    initial = Model(coupled, joint, [[0.4, 0.2, 0.1], [-0.1, 0.15]])
     refined = refine(initial, joint)
     @test refined.parameters ≈ [0.52,0.12,0.18,-0.2,0.1] atol=1e-5
     @test refined.loss < 1e-12
@@ -152,10 +152,9 @@ end
 
 @testset "Noisy saturation against independent least squares" begin
     result = redirect_stdout(devnull) do
-        include(joinpath(@__DIR__, "..", "examples", "saturation.jl"))
+        include(joinpath(@__DIR__, "support", "saturation.jl"))
     end
     # SciPy 1.17.1, scipy.optimize.least_squares, trust-region reflective.
-    # See docs/src/optimization.md for the training and scoring convention.
     reference = (
         (result.prediction, [0.37926556, 1.42344761, 1.12955532], 0.003382027530833498,
          0.0578991174176583, 0.042958706208022675),
@@ -175,7 +174,7 @@ end
         u = T.(300:330)
         d = Experiment(u .+ one(T), u, 1.)
         s = ParametricMap(:offset,(p,x)->x+p[1],[U(0)]; contemporaneous=[1])
-        fixed = fitted(NARX([U(0),constant()];contemporaneous=[1]), d, [1,0])
+        fixed = Model(NARX([U(0),constant()];contemporaneous=[1]), d, [1,0])
         @test eltype(only(fixed.equations).coefficients) == T
         for objective in (:prediction,:simulation)
             a = fitmap(s,d,[0.];objective)

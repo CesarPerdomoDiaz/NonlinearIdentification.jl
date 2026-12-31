@@ -127,7 +127,7 @@ end
     records = [trial(i,Float64(i)) for i in 1:3]
     @test_throws ArgumentError selection_stability(meanonly,records;horizon=1,draws=typemax(UInt))
     @test_throws ArgumentError selection_stability(meanonly,records;horizon=1,draws=2,seed=true)
-    m = fitted(meanonly.mean,d,[0.])
+    m = Model(meanonly.mean,d,[0.])
     @test_throws ArgumentError ensemble(m,x;seed=1,draws=true)
     @test_throws ArgumentError ensemble(m,x;seed=true,draws=1)
     @test_throws ArgumentError ensemble(m,zeros(40);seed=712,draws=1,sigma=nextfloat(0.))

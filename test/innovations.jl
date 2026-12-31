@@ -1,5 +1,5 @@
 using NonlinearIdentification, Test, Random, LinearAlgebra
-include(joinpath(@__DIR__, "..", "examples", "innovation_study.jl"))
+include("support/innovation_study.jl")
 # The solution of the refits, with zeros before each record. Its passes end with `:settled`, and those after it maximize the likelihood.
 first_stage(r) = findfirst(t -> t.reason === :settled, r.trace)
 refitted(r) = r.trace[first_stage(r)].coefficients
@@ -8,7 +8,7 @@ refitted(r) = r.trace[first_stage(r)].coefficients
     IStudy = InnovationStudy
     d, audit = IStudy.fixture()
     spec = IStudy.spec()
-    known = fitted(spec, d, IStudy.TRUTH)
+    known = Model(spec, d, IStudy.TRUTH)
     e = innovations(known, d)
     @test size(e) == size(d.y)
     @test iszero(e[1,1])
@@ -59,7 +59,7 @@ refitted(r) = r.trace[first_stage(r)].coefficients
     scored = only(metrics(predict(f.model, holdout), holdout))
     @test scored.n == 399
     @test scored.rmse ≈ 0.02393173459184604 rtol=1e-2
-    refit_model = fitted(spec, training, refitted(f))
+    refit_model = Model(spec, training, refitted(f))
     @test only(metrics(predict(refit_model, holdout), holdout)).rmse ≈ 0.02393173459184604 rtol=1e-9
     for seed in IStudy.SEEDS[1:3]
         r = IStudy.run_case(IStudy.synthetic(seed))
@@ -96,7 +96,7 @@ refitted(r) = r.trace[first_stage(r)].coefficients
         @test refitted(rr) ≈ refitted(r) atol=1e-10
         @test last(rr.trace).coefficients ≈ last(r.trace).coefficients atol=1e-7
         # Verify the equal-record objective from independent innovation runs.
-        settled = fitted(NARX(only(r.model.equations).terms; warmup=2), ds, refitted(r))
+        settled = Model(NARX(only(r.model.equations).terms; warmup=2), ds, refitted(r))
         expected = sum(sum(abs2, innovations(settled, t))/(length(t)-2) for t in ds)/2
         @test r.trace[first_stage(r)].loss ≈ expected rtol=1e-10
     end
@@ -720,7 +720,7 @@ end
         for b in (0, offset, -offset), c in (0.5, 1.25, -1.25)
             y = [T(b); T(b) .+ T(c) .* e[1:end-1] .+ e[2:end]]
             d = Experiment(y, 1.0)
-            m = fitted(NARX([constant(), E(1)]), d, T[b,c])
+            m = Model(NARX([constant(), E(1)]), d, T[b,c])
             @test vec(innovations(m,d)) == e
             q = innovation_check(m,d; steps=24)
             @test q.status === (abs(c) > 1 ? :persistent : :decayed)
@@ -730,17 +730,17 @@ end
         end
         # The response is zero on odd steps. The tail covers both lags.
         d = Experiment(fill(T(offset),160), fill(T(1.5),160), 1.0)
-        m = fitted(NARX([constant(), E(2), U(1)*E(2)]), d, T[offset,0.5,0.5])
+        m = Model(NARX([constant(), E(2), U(1)*E(2)]), d, T[offset,0.5,0.5])
         p = innovation_check(m,d; steps=11)
         @test p.status === :persistent && p.tail_gain ≈ 1.25^5
     end
 
     d = Experiment(zeros(128), ones(128), 1.0)
     # The exact inverse impulse repeats -1, 0, 1. A zero is not decay.
-    periodic = fitted(NARX([E(1), E(2)]),d,[1.0,1.0])
+    periodic = Model(NARX([E(1), E(2)]),d,[1.0,1.0])
     cycle = innovation_check(periodic,d)
     @test cycle.status === :persistent && cycle.tail_gain == 1.0
-    check(t, c=1.0) = innovation_check(fitted(NARX([t]),d,[c]),d; steps=8)
+    check(t, c=1.0) = innovation_check(Model(NARX([t]),d,[c]),d; steps=8)
     # A finite impulse through a square is nonzero even at zero slope.
     q = check(E(1)^2, inv(cbrt(eps())))
     @test q.status === :persistent && q.tail_gain ≈ 1.0
@@ -748,12 +748,12 @@ end
     # Underflow of successive squares and cancellation between opposing terms.
     sq = check(E(1)^2)
     @test sq.status === :underresolved && sq.first_invalid == 8
-    opposing = fitted(NARX([E(1), U(1)*E(1), U(1)^2*E(1)]),d,[1.25,2.0^54,-2.0^54])
+    opposing = Model(NARX([E(1), U(1)*E(1), U(1)^2*E(1)]),d,[1.25,2.0^54,-2.0^54])
     @test innovation_check(opposing,d).status === :underresolved
     # The outer multiplication must propagate loss inside an opaque basis.
     shifted = basis(:shift, x -> 2.0^38 + 1.25x, E(1))
     level = Experiment(fill(2.0^38,128),ones(128),1.0)
-    hidden = fitted(NARX([U(1)*shifted]),level,[1.0])
+    hidden = Model(NARX([U(1)*shifted]),level,[1.0])
     lost = innovation_check(hidden,level)
     @test lost.status === :underresolved && lost.first_invalid == 3
     @test isnan(lost.peak_gain) && isnan(lost.tail_gain)
@@ -784,17 +784,17 @@ end
     spec = NARX([Y(1),E(1),U(1)*E(1)])
     for T in (Float64,Float32), q in (1e-3,1,1e4)
         d = Experiment(T.(q .* law(u,e)),T.(u),1.0)
-        p = innovation_check(fitted(spec,d,T[0.4,0.5,0.7]),d)
+        p = innovation_check(Model(spec,d,T[0.4,0.5,0.7]),d)
         @test p.status === :persistent && isapprox(p.level_gain,1.2;rtol=1e-3)
         @test p.tail_gain < 0.99
-        p = innovation_check(fitted(spec,d,T[0.4,0.5,0.45]),d)
+        p = innovation_check(Model(spec,d,T[0.4,0.5,0.45]),d)
         @test p.status === :decayed && isapprox(p.level_gain,0.95;rtol=1e-3)
     end
     # Two noise lags: the growth is the spectral radius. For constant gains it is that of the usual test.
     d = Experiment(law(u,e),u,1.0); radius(a,b) = maximum(abs,eigvals([-a -b;1 0]))
-    two(c) = innovation_check(fitted(NARX([Y(1),E(1),E(2),U(1)*E(2)]),d,[0.4;c]),d).level_gain
+    two(c) = innovation_check(Model(NARX([Y(1),E(1),E(2),U(1)*E(2)]),d,[0.4;c]),d).level_gain
     @test two([-1.2,0.5,0.3]) ≈ maximum(v -> radius(-1.2,0.5+0.3v),(-0.5,1.0)) rtol=1e-6
-    @test innovation_check(fitted(NARX([Y(1),E(1),E(2)]),d,[0.4,-1.2,0.5]),d).level_gain ≈ radius(-1.2,0.5) rtol=1e-6
+    @test innovation_check(Model(NARX([Y(1),E(1),E(2)]),d,[0.4,-1.2,0.5]),d).level_gain ≈ radius(-1.2,0.5) rtol=1e-6
     # Two stages in series with the pole 0.8 + 0.15u of the present input. Just after a step the lags of the input
     # differ. No level has such gains, and the exact noise terms decay at every level.
     terms = [Y(1),U(1)*Y(1),U(2)*Y(1),Y(2),U(2)*Y(2),U(2)^2*Y(2),U(2),E(1),U(1)*E(1),U(2)*E(1),E(2),U(2)*E(2),U(2)^2*E(2)]
@@ -803,7 +803,7 @@ end
         rng = Xoshiro(4306+hold); steps = [-1.0;1.0;2 .* rand(rng,n) .- 1]; v = steps[[cld(k,hold) for k in 1:n]]; x = zeros(n)
         for k in 3:n; a,b = 0.8+0.15v[k-1],0.8+0.15v[k-2]; x[k] = (a+b)*x[k-1]-b^2*x[k-2]+0.2v[k-2]; end
         stages = Experiment(T.(x .+ 0.1 .* randn(rng,n)),T.(v),1.0)
-        p = innovation_check(fitted(NARX(terms),stages,T[plant;0.2;-plant]),stages)
+        p = innovation_check(Model(NARX(terms),stages,T[plant;0.2;-plant]),stages)
         # A double pole moves by the root of the rounding.
         @test p.status === :decayed && isapprox(p.level_gain,0.95;atol=T === Float64 ? 1e-6 : 2e-3)
     end
@@ -812,21 +812,21 @@ end
     @test r.converged && :possible_noninvertibility in r.warnings && only(r.checks).level_gain > 1
     # One sample at a high output is no level that lasts, five are.
     products = NARX([Y(1),E(1),Y(1)*E(1)]); y = 0.1 .* sin.(1:n); y[200] = 2
-    at(y) = innovation_check(fitted(products,Experiment(y,1.0),[0.4,0.5,0.4]),Experiment(y,1.0))
+    at(y) = innovation_check(Model(products,Experiment(y,1.0),[0.4,0.5,0.4]),Experiment(y,1.0))
     @test at(y).status === :decayed && at(y).level_gain < 1
     y[200:206] .= 2
     @test at(y).status !== :decayed
     # An innovation as large as the largest runs away through a square where a small one dies out.
     square = NARX([E(1),E(1)^2]); x = [0.0;repeat([0.1,-0.1],200)]; x[250] = 1.4
-    large = Experiment(x,1.0); m = fitted(square,large,[0.5,-0.7])
+    large = Experiment(x,1.0); m = Model(square,large,[0.5,-0.7])
     @test innovation_check(m,large).status === :diverged
     @test innovation_check(m,Experiment(x[1:240],1.0)).status === :decayed
     # So large an error can leave the range of a function that holds for the record. How it fails there says nothing.
     # With this slope the small impulse does not die out within the probe, so that the large ones are tried.
     even = Experiment(2 .* rand(Xoshiro(4307),n) .- 1,1.0)
-    range_ = 1.05maximum(abs,innovations(fitted(NARX([Y(1),E(1)]),even,[0.1,0.92]),even))
+    range_ = 1.05maximum(abs,innovations(Model(NARX([Y(1),E(1)]),even,[0.1,0.92]),even))
     cells = round(Int,100range_); table = [0.0092v for v in -cells:cells]
-    at_edge(f) = innovation_check(fitted(NARX([Y(1),basis(:limited,f,E(1))]),even,[0.1,1.0]),even).status
+    at_edge(f) = innovation_check(Model(NARX([Y(1),basis(:limited,f,E(1))]),even,[0.1,1.0]),even).status
     for f in (v -> abs(v) > range_ ? NaN : 0.92v, v -> abs(v) > range_ ? throw(DomainError(v)) : 0.92v, v -> table[round(Int,100v)+cells+1])
         @test at_edge(f) in (:decayed,:underresolved)
     end
@@ -884,7 +884,7 @@ end
     for (own,spec,ds,w,q,noise) in (([yl(1),ul(1),el(1)],[Y(1),U(1),E(1)],several,1,1,3:3),([yl(1),yl(2),ul(1),el(1),el(2)],[Y(1),Y(2),U(1),E(1),E(2)],several,2,2,4:5),
             ([one_,yl(1),ul(1),el(1)],[constant(),Y(1),U(1),E(1)],single,1,1,4:4),([yl(1),ul(1),el(1),ue],[Y(1),U(1),E(1),U(1)*E(1)],several,1,1,3:2)), weighting in (:rows,:records)
         r = fit(NARX(spec),ds,ELS();weighting); @test r.converged && !(:start_not_estimated in r.warnings)
-        ys,us = [d.y for d in ds],[d.u for d in ds]; b,p = refitted(r),length(own); m = fitted(NARX(spec),ds,b); before = [innovations(m,d) for d in ds]
+        ys,us = [d.y for d in ds],[d.u for d in ds]; b,p = refitted(r),length(own); m = Model(NARX(spec),ds,b); before = [innovations(m,d) for d in ds]
         size_ = sqrt(sum(sum(abs2,x) for x in before)/sum(length(x)-w for x in before)); links = NI._start_links(spec,ys,us,w)
         z = NI._els_likelihood(only(m.equations),b,spec,ys,us,w,weighting,80,1e-8,size_,(;kw...) -> nothing)
         @test z.reason === :converged && isapprox(z.b,last(r.trace).coefficients;rtol=1e-5)
@@ -949,7 +949,7 @@ last_solution(r) = last(r.trace).coefficients
     alone, beside = fit(with,lifted.(runs),ELS()), fit(with,[lifted.(runs);[standing]],ELS())
     @test isapprox(beside.stderr,alone.stderr;rtol=1e-3) && maximum(abs.(last_solution(beside).-last_solution(alone))./alone.stderr) < 1e-2
     # A signal of 1e-100 beside one of 1e100 ends in numbers that are not finite, and not in an error.
-    @test fit(one,[Experiment(1e-100 .*d.y,1e100 .*d.u,1.0;id=d.id) for d in runs],ELS()) isa NamedTuple
+    @test fit(one,[Experiment(1e-100 .*d.y,1e100 .*d.u,1.0;id=d.id) for d in runs],ELS()).model isa Model
 end
 
 @testset "A level of the signals changes the constant and nothing else" begin
@@ -1050,7 +1050,7 @@ end
     # The climb from there need not settle. Then it does not count.
     static(seed) = (rng = Xoshiro(seed); level = 0.0; u = [(level = 2rand(rng)-1; 5+level) for _ in 1:1000]; Experiment([5;u[1:end-1]].+0.3randn(rng,1000),u,1.0))
     spec = NARX([constant(),Y(1),U(1),U(2),U(1)*U(2),U(1)*Y(1),E(1),U(1)*E(1)])
-    @test all(s -> fit(spec,static(s),ELS()) isa NamedTuple,4541:4552)
+    @test all(s -> fit(spec,static(s),ELS()).model isa Model,4541:4552)
 end
 
 @testset "An input that reveals the start after the start" begin
@@ -1103,17 +1103,17 @@ end
 @testset "The check of plain noise lags knows their growth" begin
     # Slow zeros die out later than after 96 samples, and a short piece ends before.
     d(n) = Experiment(randn(Xoshiro(4461),n),randn(Xoshiro(4462),n),1.0)
-    model(zeros_...) = (c = reduce((c,z) -> [c;0].-z.*[0;c],zeros_;init=[1.0]); fitted(NARX([U(1);[E(l) for l in 1:length(zeros_)]]),d(50),[1.0;c[2:end]]))
+    model(zeros_...) = (c = reduce((c,z) -> [c;0].-z.*[0;c],zeros_;init=[1.0]); Model(NARX([U(1);[E(l) for l in 1:length(zeros_)]]),d(50),[1.0;c[2:end]]))
     slow = model(0.99,0.7)
     @test innovation_check(slow,d(2000)).tail_gain > 0.99 && innovation_check(slow,d(2000)).status === :decayed
     @test innovation_check(slow,d(12)).status === :decayed && innovation_check(slow,d(2000)).level_gain ≈ 0.99
     @test all(n -> innovation_check(model(1.01,0.7),d(n)).status === :persistent,(12,60,2000))
     # With a product a switching input can let an error grow although both levels are sound. Then the impulse decides, also on a short record.
     switching(n) = Experiment(randn(Xoshiro(4463),n),repeat([1.0,-1.0],cld(n,2))[1:n],1.0)
-    m = fitted(NARX([Y(1),E(2),U(1)*E(1)]),switching(60),[0.5,0.7,1.2])
+    m = Model(NARX([Y(1),E(2),U(1)*E(1)]),switching(60),[0.5,0.7,1.2])
     @test all(n -> innovation_check(m,switching(n)).status === :persistent,(60,90,300))
     # The same if an output moves the gain.
-    m = fitted(NARX([Y(1),E(2),Y(1)*E(1)]),switching(60),[0.0,0.7,1.2])
+    m = Model(NARX([Y(1),E(2),Y(1)*E(1)]),switching(60),[0.0,0.7,1.2])
     alternating = Experiment(repeat([1.0,-1.0],30),zeros(60),1.0)
     @test innovation_check(m,alternating).status === :persistent
 end
@@ -1218,14 +1218,14 @@ end
     y = 0.1 .* randn(Xoshiro(4301), 400)
     terms = Term[Y(1), E(1), E(1)^2]
     probe(T, q) = (d = Experiment(T.(q.*y), 1.0);
-                   innovation_check(fitted(NARX(terms), d, T[0.2,0.3,0.1/q]), d))
+                   innovation_check(Model(NARX(terms), d, T[0.2,0.3,0.1/q]), d))
     for T in (Float64, Float32)
         natural = probe(T, 1.0)
         @test natural.status === :decayed
         # A small impulse decays at the local slope, 0.3 + 0.2e. The bound
         # leaves room for the finite size of the impulse.
         d = Experiment(y, 1.0)
-        e = innovations(fitted(NARX(terms), d, [0.2,0.3,0.1]), d)
+        e = innovations(Model(NARX(terms), d, [0.2,0.3,0.1]), d)
         @test natural.peak_gain <= 1.01*maximum(abs, 0.3 .+ 0.2 .* e)
         for q in 10.0 .^ (-12:3:6)
             p = probe(T, q)
@@ -1236,15 +1236,15 @@ end
     # Without any innovation there is no scale to follow. The impulse is
     # then cbrt(eps) output units and the probe still answers.
     d = Experiment(zeros(200), 1.0)
-    p = innovation_check(fitted(NARX(Term[E(1)]), d, [0.5]), d; steps=8)
+    p = innovation_check(Model(NARX(Term[E(1)]), d, [0.5]), d; steps=8)
     @test p.status === :decayed && p.tail_gain ≈ 0.5^8
 end
 
 @testset "Physical channels and innovations in printed equations" begin
     for name in ("drive", "e1")
         d = Experiment(zeros(3), fill(2.0,3), 0.1; unames=name)
-        mixed = fitted(NARX([U(1)*E(1), E(1)]), d, [1.0,0.25])
-        square = fitted(NARX([U(1)^2, E(1)]), d, [1.0,0.25])
+        mixed = Model(NARX([U(1)*E(1), E(1)]), d, [1.0,0.25])
+        square = Model(NARX([U(1)^2, E(1)]), d, [1.0,0.25])
         label = name == "e1" ? repr(name) : name
         @test occursin("e1[k-1] * $label[k-1]", equation(mixed))
         @test occursin("$label[k-1]^2", equation(square))
@@ -1254,14 +1254,14 @@ end
         @test mixed.unames == [name]
     end
     d = Experiment(zeros(3), nothing, 0.1; ynames="e1")
-    m = fitted(NARX([Y(1)*E(1)]), d, [1.0])
+    m = Model(NARX([Y(1)*E(1)]), d, [1.0])
     @test equation(m) == "\"e1\"[k] = 1.0 * e1[k-1] * \"e1\"[k-1] + e1[k]"
-    @test equation(fitted(NARX([Y(1)^2]), d, [1.0])) == "e1[k] = 1.0 * e1[k-1]^2"
+    @test equation(Model(NARX([Y(1)^2]), d, [1.0])) == "e1[k] = 1.0 * e1[k-1]^2"
 end
 
 @testset "Supplied innovations distinguish reconstruction from simulation" begin
     d = Experiment([0.,2,1,-1,0,1,-2,1],0.25;id="pulse")
-    m = fitted(NARX([Y(1),E(1)]),d,[0.5,-0.25])
+    m = Model(NARX([Y(1),E(1)]),d,[0.5,-0.25])
     history = prefix(d,1)
     free = simulate(m,length(d);history)
     forced = simulate(m,length(d);history,noise=innovations(m,d)[:,2:end])

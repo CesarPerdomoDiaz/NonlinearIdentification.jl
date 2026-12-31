@@ -48,18 +48,19 @@ using NonlinearIdentification, Test
     note = "In standardized channels, z = (x - center) / scale"
     raw, scaled = (fitdirect(NARX([constant(), Y(1), U(1)]), w; horizon=2, preprocess=p)
                    for w in [Experiment(300 .+ sin.(t ./ 5), cos.(t ./ 3), 1.0; ynames=["T"], yunits=["K"])], p in (:none, :standardize))
-    for form in (sprint(show, scaled), long(scaled), "$scaled")
+    for form in (sprint(show, scaled), "$scaled")
         @test count(note, form) == 1 && occursin("T [K] center 300.0 scale", form) && occursin("equation(m)", form)
     end
+    @test count(lowercasefirst(note), long(scaled)) == 1 && occursin("T [K] center 300.0 scale", long(scaled))
     @test !occursin("standardized", long(raw)) && !occursin("center", long(raw))
 
     # Rounded numbers for reading. The model keeps all digits.
-    short = fitted(NARX([Y(1), U(1), constant()]), Experiment(zeros(3), zeros(3), 1.0), [0.123456, -98765.4321, 2.0])
+    short = Model(NARX([Y(1), U(1), constant()]), Experiment(zeros(3), zeros(3), 1.0), [0.123456, -98765.4321, 2.0])
     @test equation(short; sigdigits=3) == "y1[k] = 0.123 * y1[k-1] - 98800.0 * u1[k-1] + 2.0"
     @test equation(short) == "y1[k] = 0.123456 * y1[k-1] - 98765.4321 * u1[k-1] + 2.0"
     @test occursin("center [300.0]", equation(scaled; sigdigits=3)) && length(equation(scaled; sigdigits=3)) < length(equation(scaled))
     @test equation(raw; sigdigits=2) == equation(raw.model; sigdigits=2) != equation(raw)
-    @test startswith(long(scaled.model), note) && !occursin("standardized", long(raw.model))
+    @test occursin(lowercasefirst(note), long(scaled.model)) && !occursin("standardized", long(raw.model))
 
     # Inside collections and in string interpolation Julia uses the
     # two-argument form. It still prints the constructor call.

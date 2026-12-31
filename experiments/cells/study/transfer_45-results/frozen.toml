@@ -1,7 +1,0 @@
-calibration_error = 17.21109200862969
-calibration_units = 79
-chosen = "quadratic_5s"
-half_widths = [0.017211092029717146]
-lock = "3fa7fa8c8f997475f74129896536841f9e4e81c8e27074963470af3091416608"
-rank = 72
-units = ["V"]

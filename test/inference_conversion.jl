@@ -4,7 +4,7 @@ using Test, NonlinearIdentification
     # Half of the smallest Float64 subnormal rounds to zero. A subnormal
     # that survives conversion is a valid sample, including at the boundary.
     tiny = BigFloat(nextfloat(0.0))
-    model = DirectModel(fitted(NARX([U(1)]),Experiment([1.,2.],[1.,2.],1.),[1.]),1)
+    model = DirectModel(Model(NARX([U(1)]),Experiment([1.,2.],[1.,2.],1.),[1.]),1)
     for x in (tiny/2,-tiny/2,big"1e500")
         online = OnlineQR(NARX([U(1)]), Experiment([1.],[1.],1.))
         push!(online,1.,1.;timestamp=0)

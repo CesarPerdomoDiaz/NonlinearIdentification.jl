@@ -58,19 +58,23 @@ end
 function Base.show(io::IO, ::MIME"text/plain", p::Prediction)
     what = isnothing(p.horizon) ? (p.mode === :forecast ? "Forecast path" : "Simulation") :
            "$(p.horizon)-step prediction"
-    print(io, what, isnothing(p.trial_id) ? "" : " of trial \"$(p.trial_id)\"", ", ",
-          count(p.valid), " of ", length(p.valid), " samples valid, status ", p.status)
-    if isempty(p.availability)
-        print(io, "\n  inputs: none")
+    print(io, what, isnothing(p.trial_id) ? "" : " of \"$(p.trial_id)\"", ": ",
+          count(p.valid), " of ", length(p.valid), " samples", p.status === :ok ? "" : ", $(p.status)")
+    lead = maximum(p.input_leads; init=0)
+    if lead == 0
+        print(io, "\n  needs no input after the ", isnothing(p.horizon) ? "start" : "forecast origin")
     else
-        print(io, "\n  inputs: ", p.mode, ", availability ", join(p.availability, ", "),
-              ", evidence ", p.evidence, ", samples read after origin ", join(p.input_leads, ", "))
+        source = p.evidence === :plan ? "the input plan" : p.evidence === :none ? "the given inputs" : "the recorded inputs"
+        print(io, "\n  reads ", source, " up to ", _count(lead, "sample"), " after the ", isnothing(p.horizon) ? "start" : "origin",
+              p.mode === :replay ? ", so it is a replay and no forecast" : "")
     end
     iszero(p.clock_tolerance) ||
         print(io, "\n  clock tolerance ", p.clock_tolerance, " s, largest accepted lateness ", p.lateness, " s")
     isnothing(p.first_invalid) || print(io, "\n  first invalid sample ", p.first_invalid,
                                         ", failed at sample ", p.failed_step)
-    isempty(p.warnings) || print(io, "\n  warnings: ", join(p.warnings, ", "))
+    # The line above has said this already.
+    warnings = setdiff(p.warnings, (:measured_inputs, :unknown_inputs))
+    isempty(warnings) || print(io, "\n  warnings: ", join(warnings, ", "))
 end
 
 _uses_errors(m) = any(eq -> any(_noise, eq.terms), m.equations)
@@ -250,8 +254,7 @@ function _sim_input(m, u)
         return Matrix{eltype(first(m.equations).coefficients)}(undef, 0, Int(u))
     end
     u isa Union{AbstractVector,AbstractMatrix} ||
-        throw(ArgumentError("supply an input vector, matrix or autonomous length" * (u isa Experiment ?
-            ". For a trial d use simulate(m, d.u; history=prefix(d, m.warmup))" : "")))
+        throw(ArgumentError("supply a record, an input vector, a matrix or an autonomous length"))
     a = u isa Matrix ? u : _record_matrix(u)
     size(a,1) == length(m.unames) || throw(DimensionMismatch("input channel count differs: the model has " *
         "$(length(m.unames)) and the matrix $(size(a,1)) rows. Give one row per input and one column per sample" *
@@ -311,10 +314,15 @@ function _trajectory!(y, m, u, e, n0, limit, inject, stochastic)
 end
 
 """
+    simulate(m, d::Experiment; start=m.warmup, limit=Inf, noise=nothing)
     simulate(m, u; history, limit=Inf, noise=nothing)
 
-Free-run simulation with a full input sequence and only a measured output
-prefix. Supply `history=prefix(d, n)` for n at least `m.warmup`. For an
+Let the model run alone. It sees the inputs and the first measured outputs, and from then on
+only its own output. With a record `d` it starts from the first `start` samples of `d` and follows
+its inputs.
+
+With an input sequence `u`, one row per input, supply the first outputs with
+`history=prefix(d, n)` for n at least `m.warmup`. For an
 autonomous model, a total sample count can replace u. If warm-up is zero,
 history can be omitted. Optional additive innovations are a channels by
 post-prefix samples array. The default future innovation is identically zero.
@@ -326,6 +334,10 @@ The inputs are used as given. `history` supplies the availability labels of its
 record, but the package cannot check that `u` belongs to it. Without a history
 the input availability is `:unknown`. See [`Prediction`](@ref).
 """
+function simulate(m::Model, d::Experiment; start::Integer=m.warmup, kwargs...)
+    # Detach the start, so that no later output can reach the model.
+    simulate(m, isempty(d.unames) ? length(d) : d.u; history=prefix(d, start), kwargs...)
+end
 function simulate(m::Model{T}, u; history=nothing, limit::Real=Inf, noise=nothing) where T
     _check_prediction_limit(limit)
     a = _sim_input(m, u)
@@ -377,6 +389,7 @@ end
 end
 
 """
+    ensemble(m, d::Experiment; seed, start=m.warmup, draws=100, sigma=1.0, limit=Inf)
     ensemble(m, u; history, seed, draws=100, sigma=1.0, limit=Inf)
 
 Return one `Prediction` per independent Gaussian innovation sequence,
@@ -387,6 +400,8 @@ scaling or conversion to simulation precision raises an error. For custom
 distributions, supply `noise` directly to `simulate`. No variance is
 estimated from evaluation data.
 """
+ensemble(m::Model, d::Experiment; start::Integer=m.warmup, kwargs...) =
+    ensemble(m, isempty(d.unames) ? length(d) : d.u; history=prefix(d, start), kwargs...)
 function ensemble(m::Model, u; history=nothing, seed::Integer, draws::Integer=100,
                   sigma=1.0, limit::Real=Inf)
     _check_draws(draws,seed,1)

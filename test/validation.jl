@@ -3,7 +3,7 @@ using NonlinearIdentification
 
 @testset "Full-window errors and divergence" begin
     d = Experiment([4,8,-2,7], [1,2,-1,0], 0.1)
-    m = fitted(NARX(Term[Y(1), U(1)]), d, [0.5, 2.0])
+    m = Model(NARX(Term[Y(1), U(1)]), d, [0.5, 2.0])
     p = predict(m, d)
     s = only(metrics(p, d))
     @test s.n == s.nfinite == 3
@@ -27,7 +27,7 @@ using NonlinearIdentification
     @test isnan(failed.bias) && ismissing(failed.fit)
     @test all(ismissing, only(diagnostics(failure, d)).acf)
     large = Experiment([0., 1e308, -1e308, 1e308, -1e308], zeros(5), 1.0)
-    zero_response = fitted(NARX(Term[U(1)]), large, [0.0])
+    zero_response = Model(NARX(Term[U(1)]), large, [0.0])
     huge = only(metrics(predict(zero_response, large), large))
     @test huge.rmse == huge.mae == huge.p95 == 1e308
     @test huge.fit == 0.0
@@ -36,7 +36,7 @@ end
 @testset "Residual direction and nonlinear correlations" begin
     u = [3., 1, 5, -2, 4, 8, 2, 6]
     d = Experiment([0.; u[1:end-1]], u, 0.25)
-    model = fitted(NARX(Term[U(1)]), d, [0.0])
+    model = Model(NARX(Term[U(1)]), d, [0.0])
     p = predict(model, d)
     r = only(diagnostics(p, d; maxlag=6))
     @test length(r.acf) == 7
@@ -48,7 +48,7 @@ end
     @test ismissing(r.input[1, end])
     quadratic = Experiment([0.; u[1:end-1].^2], u, 0.25)
     @test only(diagnostics(predict(model, quadratic), quadratic)).squared_input[1, 2] ≈ 1
-    perfect = fitted(NARX(Term[U(1)]), d, [1.0])
+    perfect = Model(NARX(Term[U(1)]), d, [1.0])
     @test all(ismissing, only(diagnostics(predict(perfect, d), d)).input)
     @test_throws ArgumentError diagnostics(p, d; maxlag=-1)
 end
@@ -62,7 +62,7 @@ end
     noise(c) = [k == 1 ? v[1] : v[k] + c*u[k-1]*v[k-1] for k in 1:n]
     function residual_tests(e; shift=0.0)
         d = Experiment([0.0; [0.5u[k-1] + e[k] for k in 2:n]], u .+ shift, 1.0)
-        m = fitted(NARX(Term[U(1), constant()]), d, [0.5, -0.5shift])
+        m = Model(NARX(Term[U(1), constant()]), d, [0.5, -0.5shift])
         d, predict(m, d), only(diagnostics(predict(m, d), d))
     end
     outside(r, x) = [!ismissing(v) && abs(v) > b for (v, b) in zip(x, r.band)]
@@ -81,7 +81,7 @@ end
     hits = zeros(6); draws = 400; m = 300
     for _ in 1:draws
         x = Experiment(randn(rng, m), 1 .+ randn(rng, m), 1.0)
-        r = only(diagnostics(predict(fitted(NARX([constant()]), x, [0.0]), x), x; maxlag=5))
+        r = only(diagnostics(predict(Model(NARX([constant()]), x, [0.0]), x), x; maxlag=5))
         stats = (r.acf, r.squared_acf, r.input[1,:], r.squared_input[1,:], r.squared_pair[1,:], r.input_residual[1,:])
         hits .+= [count(outside(r, s)[2:end]) for s in stats]
     end
@@ -89,7 +89,7 @@ end
 
     # Errors of a simulation or a longer horizon are serially dependent even
     # when the model is right. No band applies to them.
-    m = fitted(NARX(Term[Y(1), U(1)]), d, [0.5, 0.5])
+    m = Model(NARX(Term[Y(1), U(1)]), d, [0.5, 0.5])
     @test all(ismissing, only(diagnostics(simulate(m, d.u; history=prefix(d, 1)), d)).band)
     @test all(ismissing, only(diagnostics(predict(m, d; horizon=3), d)).band)
     @test !any(ismissing, only(diagnostics(predict(m, d), d)).band)

@@ -87,7 +87,7 @@ end
     @test all(s -> occursin("ill_conditioned",s),(string(m),"$([m])",sprint(println,m)))
     clean = fit(plain,ds)
     @test isempty(equation_of(clean).warnings)
-    @test repr(MIME("text/plain"),clean) == equation(clean)
+    @test !occursin("warnings",repr(MIME("text/plain"),clean)) && string(clean) == equation(clean)
     cv = tune([(fir,LeastSquares()),(plain,LeastSquares())],ds;objective=:prediction)
     @test :ill_conditioned in cv.history[1].estimator_warnings
     @test isempty(cv.history[2].estimator_warnings)

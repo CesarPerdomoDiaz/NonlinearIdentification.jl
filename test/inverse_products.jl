@@ -2,7 +2,7 @@ module InverseProductTests
 using Test, NonlinearIdentification
 
 function unresolved(d, terms, c, at)
-    m = fitted(NARX(terms),d,c)
+    m = Model(NARX(terms),d,c)
     @test all(iszero,innovations(m,d))
     p = innovation_check(m,d)
     @test p.status === :underresolved && p.first_invalid == at
@@ -30,7 +30,7 @@ end
     unresolved(d,[xu,e],[-c,1.],3)
     unresolved(d,[e,xu],[nextfloat(1.,4),-c],3)
     # The rounded product by itself is benign away from cancellation.
-    ok = fitted(NARX([e,xu]),d,[nextfloat(1.,16),-c])
+    ok = Model(NARX([e,xu]),d,[nextfloat(1.,16),-c])
     @test innovation_check(ok,d).status === :persistent
 
     # Place the same multiplication inside a monomial or a user basis.
@@ -57,7 +57,7 @@ end
     v[2] = 1f0-h
     single = Experiment(zeros(Float32,50),v,1.)
     weights = Float32[1,-(1+h)]
-    visible = fitted(NARX([e,xu]),single,weights)
+    visible = Model(NARX([e,xu]),single,weights)
     result = innovation_check(visible,single)
     @test result.status === :persistent && result.horizon == 48
     @test result.tail_gain ≈ Float64(h)^2*(1.5+Float64(h)/2)^47 rtol=2e-14
@@ -74,13 +74,13 @@ end
         # cancellation check so the next lag can restore a nonzero gain.
         trial = Experiment(zeros(T,99),fill(T(2),99),1.)
         s = NARX([U(1)*E(1), U(1)^2*E(2), basis(:flat,zero,E(1))])
-        m = fitted(s,trial,T[0.5,0.25,0])
+        m = Model(s,trial,T[0.5,0.25,0])
         q = innovation_check(m,trial)
         @test q.status === :persistent && q.tail_gain == q.peak_gain == 1
         @test isnothing(q.first_invalid)
 
         # A basis with an ordinary non-cancelling gain remains usable.
-        m = fitted(NARX([basis(:mul,*,E(1),U(1))]),trial,T[0.5])
+        m = Model(NARX([basis(:mul,*,E(1),U(1))]),trial,T[0.5])
         @test innovation_check(m,trial).tail_gain ≈ 1
         # A rounded opaque output can be indistinguishable from an exact
         # product even when the exposed coefficient multiplication is exact.

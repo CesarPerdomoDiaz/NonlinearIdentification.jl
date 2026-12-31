@@ -13,9 +13,12 @@ using LinearAlgebra
 using Random
 using TOML
 
+# The names that Julia's statistics packages share, so that `using StatsBase` or `using Distributions` beside this package brings no conflict.
+import StatsAPI: fit, predict, coef, coefnames, stderror, vcov
+
 export Experiment, History, prefix, split_gaps, from_table, align_input
 export Term, Y, U, E, constant, basis, PolynomialBasis, NARX, dictionary_size
-export Model, fit, fitted, equation, selectionpath, LeastSquares, FROLS, designmatrix
+export Model, fit, coef, coefnames, stderror, vcov, equation, selectionpath, LeastSquares, FROLS, designmatrix
 export Prediction, predict, simulate, ensemble, innovations, innovation_check, ELS
 export ParametricMap, fitmap, map_residuals, map_loss, model_loss, refine
 export InputPlan, input_requirements, forecast, scorecard, EstimationError
@@ -28,6 +31,7 @@ export metrics, diagnostics, tune, paired_bootstrap, ols_uncertainty
 export assess_direct, cadence_report, calibrate_runs, assess_run, assess_unit, run_interval
 export save_model, load_model
 
+include("reports.jl")
 include("records.jl")
 include("terms.jl")
 include("record_precision.jl")
@@ -53,6 +57,7 @@ include("cadence.jl")
 include("run_calibration.jl")
 include("persistence.jl")
 include("display.jl")
+include("summaries.jl")
 include("hints.jl")
 include("precompile.jl")
 

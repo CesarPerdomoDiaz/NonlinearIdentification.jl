@@ -86,5 +86,5 @@ function cadence_report(m::DirectModel, trials; stride=m.horizon, baseline=:pers
             end
         end
     end
-    rows
+    Table(:cadence, rows)
 end

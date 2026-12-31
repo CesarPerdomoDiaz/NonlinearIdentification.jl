@@ -4,7 +4,7 @@ using NonlinearIdentification, RecipesBase, Test
     @test !isnothing(Base.get_extension(NonlinearIdentification, :NonlinearIdentificationRecipesBaseExt))
     d = Experiment([1. 2. 3. 4.; 4. 3. 2. 1.], [1.,0.,1.,0.], 0.5; id="a",
                    ynames=[:pos,:vel], yunits=["mm",""])
-    m = fitted(NARX([[Y(1,1)], [Y(1,2)]]), d, [[1.0], [1.0]])
+    m = Model(NARX([[Y(1,1)], [Y(1,2)]]), d, [[1.0], [1.0]])
     p = predict(m, d; horizon=2)
     series = RecipesBase.apply_recipe(Dict{Symbol,Any}(), p, d)
     @test length(series) == 4

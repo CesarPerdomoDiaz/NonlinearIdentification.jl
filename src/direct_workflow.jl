@@ -107,7 +107,7 @@ function assess_direct(candidates::NamedTuple, trials; holdout, horizon,
                        numerical_stop=:retain, kwargs...)
     numerical_stop in (:retain,:withhold) ||
         throw(ArgumentError("choose numerical_stop=:retain or :withhold"))
-    audit = trials isa NamedTuple && hasproperty(trials,:records) && hasproperty(trials,:ranges)
+    audit = trials isa Union{NamedTuple,Report} && hasproperty(trials,:records) && hasproperty(trials,:ranges)
     ds = _records(audit ? trials.records : trials)
     audit && _assessment_ranges(ds,trials.ranges)
     runs = audit ? get(trials,:groups,nothing) : nothing
@@ -149,16 +149,16 @@ function assess_direct(candidates::NamedTuple, trials; holdout, horizon,
                                 split, cutoffs, preprocess, scales, kwargs...)
     if isnothing(comparison.model)
         status = isnothing(comparison.chosen) ? :not_selected : :refit_failed
-        return (; status, partition, comparison, scores=nothing)
+        return Report(:assess_direct, (; status, partition, comparison, scores=nothing))
     end
     if numerical_stop === :withhold
         selected = comparison.history[comparison.chosen]
         if :numerical_failure in selected.estimator_warnings ||
            :numerical_failure in comparison.refit_warnings
-            return (; status=:numerical_stop, partition, comparison, scores=nothing)
+            return Report(:assess_direct, (; status=:numerical_stop, partition, comparison, scores=nothing))
         end
     end
     scores = scorecard(comparison.chosen => comparison.model, ds[mask]; limit=comparison.limit)
     status = all(r -> r.status === :ok && isfinite(r.rmse), scores) ? :scored : :forecast_failed
-    (; status, partition, comparison, scores)
+    Report(:assess_direct, (; status, partition, comparison, scores))
 end

@@ -66,13 +66,13 @@ end
     # A full-precision model with a Float32 record must widen rows before products.
     d = Experiment(zeros(Float32,3),fill(1f20,3),1.)
     template = Experiment(zeros(3),ones(3),1.)
-    m = fitted(NARX([U(1)^2]),template,[1e-40])
+    m = Model(NARX([U(1)^2]),template,[1e-40])
     p = forecast(m,d;horizon=1)
     @test p.status===:ok && p.values[1,end] ≈ 1e-40*Float64(1f20)^2
 
     # Filtering requires earlier measured inputs. Preserve it in mixed precision.
     d = Experiment(Float32[1,2,-1,3],Float32[1,2,4,0],1.)
-    m = fitted(NARX([Y(1),U(1),E(1)]),template,[0.25,0.125,-0.5])
+    m = Model(NARX([Y(1),U(1),E(1)]),template,[0.25,0.125,-0.5])
     e = 0.
     for i in 2:4
         e = d.y[i]-(0.25*d.y[i-1]+0.125*d.u[i-1]-0.5*e)
@@ -82,7 +82,7 @@ end
 
 @testset "Rejected plan messages keep the decision origin" begin
     d = Experiment(ones(4),ones(4),1.;id="packet")
-    m = fitted(NARX([U(1)]),d,[0.5])
+    m = Model(NARX([U(1)]),d,[0.5])
     for (o,t,v,needle) in ((3,2.,[2.],"no issue"),(4,nextfloat(3.),[2.],"issued at"),
                            (4,3.,[missing],"lacks"))
         plan = InputPlan([(;origin=o,issued_at=t,values=v)],1.;id=d.id)

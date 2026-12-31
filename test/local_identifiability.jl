@@ -110,7 +110,7 @@ end
         x = [z z+c*w]
         spec = NARX([U(0,1),U(0,2)];contemporaneous=[1,2])
         d = Experiment(y,permutedims(x),1.)
-        r = refine(fitted(spec,d,[0.5,0.5]),d;objective=:prediction)
+        r = refine(Model(spec,d,[0.5,0.5]),d;objective=:prediction)
         a = r.identifiability
         root = sqrt(1+c^2)
         @test last(a.singular_values) ≈ c/sqrt(root*(root+1)) atol=a.cutoff rtol=0
@@ -141,9 +141,9 @@ end
     d = Experiment(y,u,1.)
     alias = NARX([Y(1),U(1),U(1)^2])
     for objective in (:prediction,:simulation)
-        r = refine(fitted(alias,d,[0.6,0.2,0.2]),d;objective)
+        r = refine(Model(alias,d,[0.6,0.2,0.2]),d;objective)
         @test r.warnings == [:unidentified] && r.identifiability.unidentified == [2,3]
-        r = refine(fitted(NARX([Y(1),U(1)]),d,[0.6,0.2]),d;objective)
+        r = refine(Model(NARX([Y(1),U(1)]),d,[0.6,0.2]),d;objective)
         @test isempty(r.warnings) && r.identifiability.rank == 2
     end
 

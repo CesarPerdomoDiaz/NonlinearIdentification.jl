@@ -1,6 +1,0 @@
-# Separate environment from the reference run. SysIdentPy caps NumPy.
-sysidentpy @ git+https://github.com/wilsonrljr/sysidentpy.git@620eb27f01174c5a1753405b351e0646534994c6
-numpy==2.3.5
-scipy==1.17.1
-matplotlib==3.10.8
-

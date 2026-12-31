@@ -2,7 +2,7 @@ using Test, NonlinearIdentification
 
 @testset "Only the issue at the origin sets plan precision" begin
     d = Experiment(zeros(Float32,5),ones(Float32,5),1.;id="known")
-    m = fitted(NARX([U(1)^2]),d,Float32[1])
+    m = Model(NARX([U(1)^2]),d,Float32[1])
     issue(o,x) = (;origin=o,issued_at=Float64(o-1),values=x)
     make(xs...) = InputPlan(NamedTuple[xs...],1.;id=d.id)
     a = issue(5,Float32[1f20])
@@ -32,7 +32,7 @@ using Test, NonlinearIdentification
     x = Float32[4097,2,4097,4,4097,6,7,8]
     y = Float32[0,1,3,7,1,0,9,2]
     data = Experiment(y,x,1.;id=d.id)
-    e = fitted(NARX([U(1)^2,Y(1),E(1)]),data,Float32[1,.25,-.5])
+    e = Model(NARX([U(1)^2,Y(1),E(1)]),data,Float32[1,.25,-.5])
     issues = NamedTuple[]
     for o in 1:6
         block = isodd(o) ? Float32[4097] : Float64[4097]
@@ -55,7 +55,7 @@ end
 
 @testset "Direct forecasts with aligned inputs and undelivered outputs" begin
     d = Experiment(zeros(Float32,5),ones(Float32,5),1.)
-    m = DirectModel(fitted(NARX([U(1)^2]),d,Float32[1]),1)
+    m = DirectModel(Model(NARX([U(1)^2]),d,Float32[1]),1)
     align = align_input(1:3,[2],Float32[4097];received_at=[2],max_age=0)
     @test align.status == [:unavailable,:ok,:stale]
     for y in (Float32[],Float64[],Float64[999])
@@ -82,7 +82,7 @@ end
     gate(x) = (calls[] += 1; isfinite(x) ? 1. : -1.)
     two = Experiment(zeros(Float32,2,5),ones(Float32,2,5),1.)
     eq = NARX([[basis(:gate,gate,U(2))],[U(3,2)]])
-    both = DirectModel(fitted(eq,two,[Float32[1],Float32[1]]),2)
+    both = DirectModel(Model(eq,two,[Float32[1],Float32[1]]),2)
     u = Union{Missing,Float32}[5 6 7; 8 missing 9]
     no = forecast(both,zeros(2,0),u;output_age=3)
     @test (no.status,no.reason,no.target) == (:unavailable,:unknown_input,5)
@@ -95,6 +95,6 @@ end
     u[2,1] = missing
     ok = forecast(both,zeros(2,0),u;output_age=3)
     @test ok.status === :ok && ok.values == [1,4] && calls[] == 1
-    waiting = DirectModel(fitted(NARX([Y(1)]),d,Float32[1]),1)
+    waiting = DirectModel(Model(NARX([Y(1)]),d,Float32[1]),1)
     @test forecast(waiting,Float32[],[missing];output_age=1).reason === :output_not_delivered
 end

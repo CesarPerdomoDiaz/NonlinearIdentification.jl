@@ -27,7 +27,7 @@ function produce(dir)
     # order is exactly [lagged output, lagged input]. Use a Float64 layout.
     gains = (flow=[0.25,0.5], pressure=[0.5,2.0])
     spec = NARX([[Y(2,1),U(2,1)], [Y(2,2),U(2,2)]])
-    physical = fitted(spec, training, [gains[Symbol(y)] for y in training.ynames])
+    physical = Model(spec, training, [gains[Symbol(y)] for y in training.ynames])
     # Fit the same decision lead directly. Direct dictionaries use U(1)
     # for the origin. Include an intercept when centering these channels.
     terms = NARX([[constant(),Y(1,j),U(1,j)] for j in 1:2])

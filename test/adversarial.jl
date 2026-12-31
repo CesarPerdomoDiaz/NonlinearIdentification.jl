@@ -21,7 +21,7 @@ end
 
 @testset "Scoring and model isolation" begin
     d = Experiment(1:20,1:20,0.1;ynames=:speed,yunits="m/s")
-    m = fitted(NARX([U(1)]),d,[1.0])
+    m = Model(NARX([U(1)]),d,[1.0])
     p = predict(m,d)
     @test_throws ArgumentError metrics(p,Experiment(d.y,d.u,0.1;ynames=:angle,yunits="m/s"))
     @test_throws ArgumentError diagnostics(p,Experiment(d.y,d.u,0.1;ynames=:speed,yunits="mph"))
@@ -36,7 +36,7 @@ end
     only(only(s.terms)).args[1] = U(15)
     @test isequal(predict(q,d).values,before.values)
     r = Experiment(zeros(5),ones(5),1.)
-    a = fitted(NARX([U(0)^2];contemporaneous=[1]),r,[1e-40])
+    a = Model(NARX([U(0)^2];contemporaneous=[1]),r,[1e-40])
     biginput = Experiment(zeros(Float32,5),fill(1f20,5),1.)
     @test predict(a,biginput).status == :ok
     @test predict(a,biginput).values == simulate(a,biginput.u).values

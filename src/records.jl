@@ -423,7 +423,7 @@ end
 function _records(trials)
     trials isa AbstractSet &&
         throw(ArgumentError("provide records in a fixed order so trial metadata stay aligned"))
-    trials isa NamedTuple && haskey(trials,:records) &&
+    trials isa Union{NamedTuple,Report} && haskey(trials,:records) &&
         throw(ArgumentError("pass the records of this result, as in split_gaps(...).records"))
     records = trials isa Experiment ? [trials] : collect(trials)
     records isa AbstractVector && !isempty(records) && all(d -> d isa Experiment, records) ||
@@ -540,7 +540,7 @@ function split_gaps(y, u, Ts; timestamps=nothing, min_samples::Integer=1, runs=n
         # One transposed matrix is worth one warning, not one per fragment.
         _warn_transposed(size(_record_matrix(y, orientation))...)
     end
-    audit
+    Report(:split_gaps, audit)
 end
 
 function _check_runs(runs)
@@ -698,5 +698,5 @@ function align_input(grid::AbstractVector,measured_at::AbstractVector,samples::A
             status[i] = :ok
         end
     end
-    (;values,source,age,status)
+    Report(:align_input, (;values,source,age,status))
 end

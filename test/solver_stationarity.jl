@@ -32,7 +32,7 @@ function gains(third)
     @test X*truth == y
     @test iszero(map_loss(law,d,truth))
     start = zeros(length(truth))
-    fixed = fitted(spec,d,start)
+    fixed = Model(spec,d,start)
     scales = [norm(v) for v in eachcol(X)]
     Z = X ./ transpose(scales)
     root = sqrt(length(y))
@@ -180,7 +180,7 @@ end
     # One output is reproduced to 1e-12 and the other is at its minimum. Nothing is left to do.
     spec = NARX([[U(0,1)],[U(0,1)]];contemporaneous=[1])
     d = Experiment(permutedims([2x.+1e-12z 3x.+w]),permutedims(x),1.)
-    done = refine(fitted(spec,d,[[2+1e-12/3],[3.0]]),d;objective=:prediction)
+    done = refine(Model(spec,d,[[2+1e-12/3],[3.0]]),d;objective=:prediction)
     @test done.converged && done.reason === :gradient && length(done.trace) == 1
     # The gain of a strong input is zero. A step of 1e-10 is short, though not relative to the gain.
     law = ParametricMap(:two_gains,(p,a,b)->p[1]*a+p[2]*b,[U(0,1),U(0,2)];contemporaneous=[1,2])

@@ -79,11 +79,14 @@ end
             # selection data cannot change a different model or the file.
             again = load_model(file)
             history = selectionpath(z)
+            @test isequal(history,selectionpath(again))
             history[1].coefficients[1] += 1
             p.ynames[1] = "display label"
             z.equations[1].coefficients[1] = 9
             z.unames[1] = "other"
-            @test isequal(selectionpath(z),selectionpath(again)) && z.ynames == d.ynames
+            # The renamed input changes the names of the terms, not the numbers of the selection.
+            numbers(m) = [Base.structdiff(row,(;term="")) for row in selectionpath(m)]
+            @test isequal(numbers(z),numbers(again)) && z.ynames == d.ynames
             compare_fields(predict(again,d),predict(m,d))
             compare_fields(predict(load_model(file),d),predict(m,d))
         end
@@ -183,7 +186,7 @@ end
         for T in (Float32,Float64)
             d = Experiment(zeros(T,5),ones(T,5),1.)
             for beta in (nextfloat(zero(T)), -zero(T), floatmax(T),T(0.1))
-                manual = fitted(NARX([U(1)]),d,Float64[beta])
+                manual = Model(NARX([U(1)]),d,Float64[beta])
                 m = through_file(path,manual)
                 @test isequal(only(m.equations).coefficients,T[beta])
                 compare_fields(predict(manual,d),predict(m,d))
@@ -194,9 +197,9 @@ end
         d = Experiment(zeros(Float32,4),fill(1f35,4),1.)
         wide = Experiment(Float64.(d.y),Float64.(d.u),d.Ts)
         spec = NARX([U(1)])
-        @test predict(fitted(spec,wide,[1e-50]),wide).values[1,2] ≈ 1e-15 rtol=1e-6
-        @test_throws ArgumentError fitted(spec,d,[1e-50])
-        manual = fitted(spec,d,[0.1])
+        @test predict(Model(spec,wide,[1e-50]),wide).values[1,2] ≈ 1e-15 rtol=1e-6
+        @test_throws ArgumentError Model(spec,d,[1e-50])
+        manual = Model(spec,d,[0.1])
         @test only(manual.equations).coefficients == Float32[0.1]
         doc = TOML.parsefile(save_model(path,manual))
         only(doc["equations"])["coefficients"][1] = -1e-50
@@ -210,7 +213,7 @@ end
         path = joinpath(dir,"named.toml")
         square(x) = x*x
         d = Experiment(zeros(6),collect(1.:6.),1.)
-        m = fitted(NARX([basis(:square,square,U(1))]),d,[0.25])
+        m = Model(NARX([basis(:square,square,U(1))]),d,[0.25])
         z = through_file(path,m; registry=Dict(:square => square))
         compare_fields(predict(m,d),predict(z,d))
         @test_throws ArgumentError load_model(path)

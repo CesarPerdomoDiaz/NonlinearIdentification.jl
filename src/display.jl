@@ -12,7 +12,7 @@ function _brief_list(items, width=80)
     end
     out
 end
-_count(n, word) = string(n, " ", word, n == 1 ? "" : "s")
+_count(n, word, words=word * "s") = string(n, " ", n == 1 ? word : words)
 _digits(x) = string(round(x; sigdigits=4))
 _with_unit(name, unit) = isempty(unit) ? name : "$name [$unit]"
 

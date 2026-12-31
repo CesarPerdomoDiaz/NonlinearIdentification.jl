@@ -13,7 +13,7 @@ function growth_case(N, T; neutral=false, n=16)
     trial = N.Experiment(y,u,0.125)
     term = N.U(1,1)^degree * N.U(1,2) * N.U(1,3)^degree * N.Y(1)
     spec = N.NARX([term])
-    model = N.fitted(spec,trial,T[7/8])
+    model = N.Model(spec,trial,T[7/8])
     (; trial, spec, model)
 end
 
@@ -22,7 +22,7 @@ function direct_product(N,T,factors)
     d = N.Experiment(T[0],u,1.0)
     term = prod(N.U(0,j) for j in axes(u,1))
     s = N.NARX([term]; contemporaneous=collect(axes(u,1)))
-    model = N.fitted(s,d,T[1])
+    model = N.Model(s,d,T[1])
     x = only(N.designmatrix(s,d).X)
     p = N.simulate(model,u)
     @assert p.status === :ok
@@ -91,7 +91,7 @@ end
                 d = Experiment(T[0],u,1.0)
                 fe = [basis(Symbol("x",i), x -> (push!(seen,i);vals[i]),U(0)) for i in eachindex(vals)]
                 s = NARX([prod(fe)];contemporaneous=[1])
-                p = simulate(fitted(s,d,T[1]),u)
+                p = simulate(Model(s,d,T[1]),u)
                 @test seen == collect(eachindex(vals))
                 p
             end

@@ -1173,7 +1173,8 @@ its `step` is zero and the model has the coefficients that were tested.
 A pass with reason `:restart` ended the first attempt. The one with reason `:settled` has the solution of the refits, with zeros before each
 record, and the passes after it maximize the likelihood. If both attempts fail, the likelihood is maximized from the deterministic fit.
 """
-fit(spec::NARX, trials, solver::ELS; weighting=:rows, max_bytes=512*1024^2) = _fit_els(spec, trials, solver; weighting, max_bytes)
+fit(spec::NARX, trials, solver::ELS; weighting=:rows, max_bytes=512*1024^2) =
+    Report(:ELS, _fit_els(spec, trials, solver; weighting, max_bytes))
 function _fit_els(spec, trials, solver; weighting, max_bytes, compare=true, known=nothing)
     ds = _records(trials)
     isempty(ds) && throw(ArgumentError("expected at least one experiment"))

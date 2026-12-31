@@ -144,7 +144,7 @@ A fitted or specified set of `equations`, one per output, with the sample
 period `Ts` in seconds, the initialization length `warmup`, the channel names
 `ynames` and `unames`, their units `yunits` and `uunits`, the `availability` of
 each input and the inputs allowed at lag zero in `contemporaneous`. Create
-one with [`fit`](@ref), [`fitted`](@ref) or [`load_model`](@ref).
+one with [`fit`](@ref), [`load_model`](@ref) or, for known coefficients, `Model(spec, trials, coefficients)`.
 
 Each entry of `model.equations` holds the retained `terms`, `coefficients`,
 dictionary indices `selected`, numerical `rank`, `condition` number and the
@@ -240,16 +240,20 @@ end
 """
     selectionpath(model, output=1)
 
-Return a copy of the forward selection trace for one output. Each entry
-has the fields `index`, `err`, `rss`, `coefficients`, `forced`, `rank`,
-`condition`, `pivot` and `reduction`. It describes the model after adding the term at dictionary position `index`,
-including its error reduction ratio `err`, the residual sum of squares `rss`
-and the refitted `coefficients`. `reduction` is the decrease of `rss` in this
-step, `forced` marks a term required by [`FROLS`](@ref) and `pivot` repeats
-`index`. The trace is empty for
-plain [`LeastSquares`](@ref) fits and manually specified models.
+The steps in which [`FROLS`](@ref) chose the terms of one output, one row each, with the fields `term`,
+`index`, `err`, `rss`, `coefficients`, `forced`, `rank`, `condition`, `pivot` and `reduction`. A row describes
+the equation after its step. `index` is the position of the added term in the dictionary, `err` the share
+of the output energy that it explains (error reduction ratio), `rss` the remaining sum of squares and
+`reduction` its decrease. `forced` marks a term that you required, and `pivot` repeats `index`. There are no
+rows for [`LeastSquares`](@ref) fits and for models with given coefficients.
 """
-selectionpath(m::Model,output=1) = deepcopy(m.equations[output].path)
+function selectionpath(m::Model, output=1)
+    eq = m.equations[output]
+    names = Dict(zip(eq.selected, (_format(t, m.ynames, m.unames) for t in eq.terms)))
+    rows = NamedTuple[(; term=get(names, s.index, ""), s.index, s.err, s.rss, coefficients=copy(s.coefficients),
+                         s.forced, s.rank, s.condition, s.pivot, s.reduction) for s in eq.path]
+    Table(:selection, isempty(rows) ? rows : identity.(rows))
+end
 
 _copyterm(t) = Term(t.kind, t.channel, t.lag, t.key, t.f, Term[_copyterm(a) for a in t.args])
 _snapshot(terms) = Term[_copyterm(t) for t in terms]
@@ -263,17 +267,22 @@ function _manual(terms,coeffs,T)
     Equation(_snapshot(terms),b,collect(eachindex(b)),-1,NaN,:specified,NamedTuple[])
 end
 """
-    fitted(spec, trials, coefficients)
+    Model(spec, trials, coefficients)
 
-Create a [`Model`](@ref) with known coefficients. The trials supply only the
+A model whose coefficients you already know. The trials supply only the
 channel layout, sample period and numeric type. Pass one coefficient vector
 per output, or a single vector for one output. Named tuples must match
 output names and order.
 
-In statistics packages `fitted(model)` returns fitted values. Here those are
-the one-step predictions `predict(model, trial)`.
+```jldoctest
+julia> d = Experiment([0.0, 1.0, 1.5], [1.0, 1.0, 0.0], 0.1);
+
+julia> Model(NARX([Y(1), U(1)]), d, [0.5, 1.0])
+Model with 2 terms, sampled every 0.1 s
+  y1[k] = 0.5 * y1[k-1] + 1.0 * u1[k-1]
+```
 """
-function fitted(spec::NARX,trials,coeffs)
+function Model(spec::NARX,trials,coeffs)
     records = _records(trials)
     T = mapreduce(d -> eltype(d.y), promote_type, records)
     ordered = _fold_sequence(coeffs, "coefficient vectors", first(records).ynames)
@@ -1486,7 +1495,7 @@ julia> using NonlinearIdentification
 
 julia> d = Experiment([0.0, 1.0, 2.5, 1.25], [1.0, 2.0, 0.0, 1.0], 0.1);
 
-julia> m = fitted(NARX([Y(1), U(1)]), d, [0.5, 1.0]);
+julia> m = Model(NARX([Y(1), U(1)]), d, [0.5, 1.0]);
 
 julia> equation(m)
 "y1[k] = 0.5 * y1[k-1] + 1.0 * u1[k-1]"

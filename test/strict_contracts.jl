@@ -67,7 +67,7 @@ end
     for (t0, Ts) in ((1.7e9, 1e-6), (1.7e9, 0.1), (0.0, 0.1), (-5.0, 0.25))
         t = t0 .+ Ts .* (0:7)
         d = Experiment(zeros(8), collect(1.:8), Ts; id="a", timestamps=t)
-        m = fitted(NARX([U(0)]; contemporaneous=[1]), d, [1.0])
+        m = Model(NARX([U(0)]; contemporaneous=[1]), d, [1.0])
         seen = Experiment(d.y[:,1:6], d.u[:,1:6], Ts; id="a", timestamps=d.timestamps[1:6])
         at(x; kw...) = InputPlan([(origin=6, issued_at=x, values=[9.0])], Ts; id="a", kw...)
         fixed(x; kw...) = InputPlan(d.u, Ts; id="a", issued_at=x, kw...)
@@ -105,7 +105,7 @@ end
     rec(id) = Experiment([0.; u[1:end-1]], u, 1.0; id, timestamps=stamps, atol=0.05)
     d = rec("a")
     c = [(NARX([U(1)]), LeastSquares())]
-    m = fitted(NARX([U(1)]), d, [1.0])
+    m = Model(NARX([U(1)]), d, [1.0])
     plan(shift; id="a", kw...) = InputPlan([(origin=o, issued_at=shift(d.timestamps[o]), values=[u[o+1]])
                                             for o in 1:n-1], 1.0; id, kw...)
     chrono = (; split=:chronological, cutoffs=[12], objective=:horizon, horizon=2)
@@ -127,7 +127,7 @@ end
     rows = scorecard(m, d; horizons=2, simulation=false, plans=plan(nextfloat; clock_tolerance=1e-3))
     @test !(:late_inputs in rows[1].warnings) && :late_inputs in rows[2].warnings
     # Inputs that the equation never needs cannot be late.
-    lagged = fitted(NARX([U(2)]), d, [1.0])
+    lagged = Model(NARX([U(2)]), d, [1.0])
     @test predict(lagged, d; horizon=2, plan=plan(t -> t + 0.5)).lateness == 0
 end
 
@@ -136,7 +136,7 @@ end
     ds = zero.(1:2)
     spec(f) = NARX([constant(), basis(:f, f, E(1))])
     root = spec(x -> sqrt(-x))
-    m = fitted(root, ds[1], [0.0, 1.0])
+    m = Model(root, ds[1], [0.0, 1.0])
     @test all(iszero, innovations(m, ds[1]))
     probe = innovation_check(m, ds[1])
     @test probe.status === :invalid_domain && probe.first_invalid == 3
@@ -149,11 +149,11 @@ end
     @test cv.best == 1 && cv.ties == [1] && isinf(cv.history[2].loss)
     @test all(f -> f.reason === :rank_deficient, cv.history[2].folds)
     # Numerical overflow is a divergence. Mistakes in a callback still surface.
-    huge = innovation_check(fitted(spec(x -> x > 0 ? Inf : 0.0), ds[1], [0.0, 1.0]), ds[1])
+    huge = innovation_check(Model(spec(x -> x > 0 ? Inf : 0.0), ds[1], [0.0, 1.0]), ds[1])
     @test huge.status === :diverged && huge.first_invalid == 3
     for err in (ErrorException("bug"), InterruptException(), BoundsError())
         buggy = spec(x -> x > 0 ? throw(err) : 0.0)
-        @test_throws typeof(err) innovation_check(fitted(buggy, ds[1], [0.0, 1.0]), ds[1])
+        @test_throws typeof(err) innovation_check(Model(buggy, ds[1], [0.0, 1.0]), ds[1])
         @test_throws typeof(err) tune([(NARX([constant()]), LeastSquares()), (buggy, ELS())], ds)
     end
 end

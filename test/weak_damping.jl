@@ -5,7 +5,7 @@
         x = 2.0^20 .* repeat([1.,1.,-1.,-1.],16)
         X = hcat(x,scale*(x+sign*z))
         d = Experiment([0.; z],hcat(transpose(X),zeros(2)),0.01)
-        m = fitted(NARX([U(1,1), U(1,2)]),d,[0.,0.])
+        m = Model(NARX([U(1,1), U(1,2)]),d,[0.,0.])
         early = refine(m,d; objective=:prediction,maxiter=1)
         @test early.trace[end].accepted
         @test early.loss > 0.99

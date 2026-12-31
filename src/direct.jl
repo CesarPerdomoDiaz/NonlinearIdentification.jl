@@ -363,7 +363,7 @@ function compare_direct(candidates::NamedTuple,trials;kwargs...)
     _check_keywords(:compare_direct,(:horizon,:output_age,:margin,:max_loss,:split,:groups,:cutoffs,:scales,
         :warmup,:weighting,:limit,:preprocess,:blockrows,:max_bytes),kwargs,
         "Options of an estimator go to it, as in (spec, LeastSquares(ridge=0.1)).")
-    _compare_direct(candidates,trials,nothing;kwargs...)
+    Report(:compare_direct, _compare_direct(candidates,trials,nothing;kwargs...))
 end
 
 function _compare_direct(candidates::NamedTuple,trials,fold_counts; horizon, output_age=0, margin::Real=0,
@@ -406,11 +406,11 @@ function _compare_direct(candidates::NamedTuple,trials,fold_counts; horizon, out
     choice = findfirst(i -> acceptable[i] && losses[i]-minimum_loss <= tolerance, eachindex(losses))
     best = isnothing(cv.best) ? nothing : names[cv.best]
     chosen = isnothing(choice) ? nothing : names[choice]
-    summary = [(; name=names[i], horizon=h, loss=losses[i],
+    summary = Table(:candidates, [(; name=names[i], horizon=h, loss=losses[i],
                 failed_folds=count(f -> !isfinite(f.loss), cv.history[i].folds),
                 acceptable=acceptable[i], tied=i in cv.ties, selected=i == choice,
                 numerical_failure_folds=count(f -> :numerical_failure in f.warnings, cv.history[i].folds))
-               for i in eachindex(losses)]
+               for i in eachindex(losses)])
     refit_failure = nothing
     model = if !isnothing(choice)
         spec, solver = cv.history[choice].candidate

@@ -6,10 +6,11 @@ const _ScoreRow = @NamedTuple{model::String, trial::String, output::String, unit
     first_invalid::Union{Nothing,Int}, failed_step::Union{Nothing,Int}, warnings::Vector{Symbol},
     clock_tolerance::Float64, lateness::Float64}
 
-_named_models(m::Union{Model,DirectModel}) = Any["model" => m]
-_named_models(p::Pair) = Any[p]
-_named_models(models::NamedTuple) = Any[String(k) => v for (k, v) in pairs(models)]
-_named_models(models) = Any[x isa Pair ? x : "model-$i" => x for (i, x) in enumerate(models)]
+_as_model(x) = x isa Report ? _fitted_model(x) : x
+_named_models(m::Union{Model,DirectModel,Report}) = Any["model" => _as_model(m)]
+_named_models(p::Pair) = Any[first(p) => _as_model(last(p))]
+_named_models(models::NamedTuple) = Any[String(k) => _as_model(v) for (k, v) in pairs(models)]
+_named_models(models) = Any[x isa Pair ? first(x) => _as_model(last(x)) : "model-$i" => _as_model(x) for (i, x) in enumerate(models)]
 
 """
     scorecard(models, trials; horizons=nothing, align=:targets,
@@ -128,5 +129,5 @@ function scorecard(models, trials; horizons=nothing, align::Symbol=:targets,
         simulation && add!(name, m, d, simulate(m, d.u; history=prefix(d, w), limit),
                            :simulation, missing, w+far, length(d))
     end
-    rows
+    Table(:scores, rows)
 end

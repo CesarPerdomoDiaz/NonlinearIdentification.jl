@@ -10,7 +10,7 @@ using Test, TOML, NonlinearIdentification
                        availability=[:scheduled, :measured])
         spec = NARX([[Y(1), U(1)*U(0,2), basis(:sat, tanh, U(2))],
                      [Y(1,2), Y(2), constant()]]; contemporaneous=[2], warmup=3)
-        m = fitted(spec, d, [[0.35,0.2,0.4],[0.4,0.1,-0.05]])
+        m = Model(spec, d, [[0.35,0.2,0.4],[0.4,0.1,-0.05]])
         @test save_model(path,m) == path
         @test !occursin("private trial label", read(path,String))
         @test_throws ArgumentError load_model(path)
@@ -103,7 +103,7 @@ end
             @test !isempty(selectionpath(z))
             @test isequal(selectionpath(z), selectionpath(m))
             @test isequal(predict(m,d).values, predict(z,d).values)
-            noise = fitted(NARX([Y(1), E(1)*U(1)]), d, T[0.4,0.2])
+            noise = Model(NARX([Y(1), E(1)*U(1)]), d, T[0.4,0.2])
             @test innovations(noise,d) == innovations(load_model(save_model(path,noise)),d)
         end
         autonomous = Experiment(zeros(10), 0.1)
@@ -121,7 +121,7 @@ Base.write(io::IO,::HalfWritten) = (write(io,"half"); error("no space left"))
     mktempdir() do dir
         path = joinpath(dir,"model.toml")
         d = Experiment(randn(20),randn(20),1.)
-        a,b = (fitted(NARX([U(1)]),d,[c]) for c in (1.,2.))
+        a,b = (Model(NARX([U(1)]),d,[c]) for c in (1.,2.))
         coefficient() = only(only(load_model(path).equations).coefficients)
         save_model(path,a)
         @test_throws ErrorException NonlinearIdentification._replace_file(path,HalfWritten())
@@ -160,11 +160,11 @@ end
         d = Experiment(zeros(1100),ones(1100),1.)
         for (allowed,refused,registry) in ((nested(32),nested(33),Dict(:f => inside)),(wide(1024),wide(1025),nothing))
             registry = something(registry,Dict(:g => allowed.f))
-            m = fitted(NARX([allowed]),d,[1.])
+            m = Model(NARX([allowed]),d,[1.])
             z = load_model(save_model(path,m);registry)
             @test isequal(predict(z,d).values,predict(m,d).values)
             kept = read(path)
-            @test_throws ArgumentError save_model(path,fitted(NARX([refused]),d,[1.]))
+            @test_throws ArgumentError save_model(path,Model(NARX([refused]),d,[1.]))
             @test read(path) == kept                       # the earlier file survives
         end
         # A file beyond 64 MiB is refused before it is parsed.

@@ -7,7 +7,7 @@ using Test, NonlinearIdentification
                                       (1.,.1,.9,2.0^-55),
                                       (1.,1.,nextfloat(0.),nextfloat(0.)))
         d = Experiment(zeros(2),ones(2),dt;id="clock",timestamps=[first_time,first_time+dt])
-        m = fitted(NARX([U(0)];contemporaneous=[1]),d,[1.])
+        m = Model(NARX([U(0)];contemporaneous=[1]),d,[1.])
         Q = Rational{BigInt}
         @test Q(late) - Q(first_time) + Q(dt) == Q(excess)
         fixed(at,bound) = InputPlan([42.,43.],dt;id=d.id,issued_at=at,clock_tolerance=bound)
@@ -39,7 +39,7 @@ using Test, NonlinearIdentification
     # A later segment has a measured origin at the previous row, including jitter.
     d = Experiment(zeros(4),ones(4),1.;timestamps=[0.,1.02,2.,3.],atol=.05)
     sub = NonlinearIdentification._validation_segment(d,3:4)
-    m = fitted(NARX([U(0)];contemporaneous=[1]),d,[1.])
+    m = Model(NARX([U(0)];contemporaneous=[1]),d,[1.])
     function segment(at)
         p = InputPlan([(origin=2,issued_at=at,values=[7.]),
                        (origin=3,issued_at=2.,values=[8.])],1.;id=d.id)
@@ -51,7 +51,7 @@ using Test, NonlinearIdentification
     # A finite pre-record deadline can be below the Float64 range.
     huge = floatmax(Float64)
     neg = Experiment([0.],[1.],huge;timestamps=[-huge])
-    memoryless = fitted(NARX([U(0)];contemporaneous=[1]),neg,[1.])
+    memoryless = Model(NARX([U(0)];contemporaneous=[1]),neg,[1.])
     prior = InputPlan([1.],huge;id=neg.id,issued_at=-Inf)
     @test predict(memoryless,neg;plan=prior).lateness == 0
     @test_throws ArgumentError predict(memoryless,neg;
@@ -67,7 +67,7 @@ end
     # more than half a period even though the extension is increasing.
     for dt in (3g/4,5g/4)
         d = Experiment([1.,2.],dt;timestamps=[t,t+g])
-        m = fitted(NARX([basis(:count,count_calls,Y(1))]),d,[1.])
+        m = Model(NARX([basis(:count,count_calls,Y(1))]),d,[1.])
         @test_throws ArgumentError forecast(m,d;horizon=2)
         @test_throws ArgumentError simulate(m,4;history=prefix(d,2))
         @test calls[] == 0
@@ -82,17 +82,17 @@ end
     # Check the measured-to-generated join, a zero-length prefix, and overflow.
     for (start,period) in ((t,g/4),(floatmax(Float64),floatmax(Float64)))
         d = Experiment([1.],period;timestamps=[start])
-        m = fitted(NARX([constant()]),d,[1.])
+        m = Model(NARX([constant()]),d,[1.])
         @test_throws ArgumentError forecast(m,d;horizon=1)
         for n in 0:1
             @test_throws ArgumentError simulate(m,2;history=prefix(d,n))
         end
     end
     d = Experiment([1.],floatmax(Float64))
-    m = fitted(NARX([constant()]),d,[1.])
+    m = Model(NARX([constant()]),d,[1.])
     @test_throws ArgumentError simulate(m,3)
     jitter = Experiment([0.,1.],1.;timestamps=[0.,1.02],atol=.05)
-    law = fitted(NARX([Y(1)]),jitter,[1.])
+    law = Model(NARX([Y(1)]),jitter,[1.])
     for p in (forecast(law,jitter;horizon=2),simulate(law,4;history=prefix(jitter,2)))
         @test p.timestamps == [0.,1.02,2.,3.]
     end
@@ -100,7 +100,7 @@ end
 
 @testset "Complete nullable simulation controls keep their precision" begin
     d = Experiment(zeros(Float32,2),fill(1f6,2),1.)
-    m = fitted(NARX([U(0),constant()];contemporaneous=[1]),d,Float32[64,-64_000_000])
+    m = Model(NARX([U(0),constant()];contemporaneous=[1]),d,Float32[64,-64_000_000])
     u = [1e6+1/64,1e6-1/64]
     v = Union{Missing,Float64}[u...]
     @test u == v
@@ -127,7 +127,7 @@ end
     delivered = align_input(0:4,0:4,counts;received_at=0:4,max_age=0)
     @test all(==(:ok),delivered.status)
     enc = Experiment(zeros(Float32,2),fill(Float32(2^24),2),1.)
-    delta = fitted(NARX([U(1),U(2)]),enc,Float32[1,-1])
+    delta = Model(NARX([U(1),U(2)]),enc,Float32[1,-1])
     h = prefix(enc,2)
     dense = simulate(delta,counts;history=h)
     aligned = simulate(delta,delivered.values;history=h)
@@ -139,7 +139,7 @@ end
 @testset "Generated steps near a trigger and an epoch boundary" begin
     for (start,dt,n) in ((-5.,.1,56),(-1.,.01,105))
         d = Experiment([1.],dt;timestamps=[start])
-        m = fitted(NARX([Y(1)]),d,[1.])
+        m = Model(NARX([Y(1)]),d,[1.])
         for p in (forecast(m,d;horizon=n-1),simulate(m,n;history=prefix(d,1)))
             @test all(diff(p.timestamps) .> 0)
             @test first(p.timestamps) < 0 < last(p.timestamps)
@@ -150,7 +150,7 @@ end
     epoch = 2.0^31+1
     step = eps(epoch)
     d = Experiment([1.],2step/3;timestamps=[epoch])
-    m = fitted(NARX([Y(1)]),d,[1.])
+    m = Model(NARX([Y(1)]),d,[1.])
     @test_throws ArgumentError forecast(m,d;horizon=1)
     @test_throws ArgumentError simulate(m,2;history=prefix(d,1))
 end

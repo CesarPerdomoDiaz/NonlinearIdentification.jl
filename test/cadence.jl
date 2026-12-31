@@ -66,14 +66,3 @@ end
         @test_throws ArgumentError cadence_report(m,d;output_age=age,baseline=:velocity)
     end
 end
-
-include("../examples/offset_table.jl")
-@testset "Published table of errors by origin offset" begin
-    rows = OffsetTable.table()
-    @test OffsetTable.matches(rows,readlines(OffsetTable.STORED))
-    pair(r,name) = join((rpad(string(round(r[Symbol(name,x)];digits=3)),5,'0') for x in ("_rmse","_p99"))," / ")
-    page = read(joinpath(@__DIR__,"..","docs","src","grouped.md"),String)
-    for r in rows
-        @test occursin("| $(r.offset) | $(r.n) | $(pair(r,"model")) | $(pair(r,"last")) | $(pair(r,"velocity")) |",page)
-    end
-end

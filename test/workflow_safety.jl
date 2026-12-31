@@ -6,7 +6,7 @@ using Test, LinearAlgebra, NonlinearIdentification
     grid = epoch .+ (0:5) .* dt
     y = collect(1.:6.)
     d = Experiment(y,dt; timestamps=grid)
-    p = predict(fitted(NARX([Y(1)]),d,[1.]),d)
+    p = predict(Model(NARX([Y(1)]),d,[1.]),d)
     for sign in (-1,1)
         # Exact binary offsets distinguish a bad step from cumulative drift.
         offset = sign * dt / 2

@@ -62,7 +62,7 @@ end
             unchanged = NI.with_parameters(start,[original.coefficients],Float64)
             @test unknown(only(unchanged.equations))
             @test only(unchanged.equations).coefficients == original.coefficients
-            @test unknown(only(NI.fitted(spec,rich,[0.25,0.5]).equations))
+            @test unknown(only(NI.Model(spec,rich,[0.25,0.5]).equations))
         end
 
         @testset "Detached multichannel selection history, $T" for T in (Float32,Float64)
@@ -144,7 +144,7 @@ end
                 x^2
             end
             spec = NI.NARX([NI.basis(:squared,readout,NI.U(1))])
-            tagged = NI.with_parameters(NI.fitted(spec,d,[1.]),[[3.]],Float64)
+            tagged = NI.with_parameters(NI.Model(spec,d,[1.]),[[3.]],Float64)
             NI.save_model(file,tagged)
             @test_throws ArgumentError NI.load_model(file)
             restored = NI.load_model(file;registry=Dict(:squared=>readout))

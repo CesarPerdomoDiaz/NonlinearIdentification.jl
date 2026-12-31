@@ -45,6 +45,6 @@ function _import(construct,table,Ts,run;outputs,inputs=Symbol[],time=nothing,kwa
 end
 
 NI.from_table(table,Ts;kwargs...) = _import(NI._experiment,table,Ts,nothing;kwargs...)
-NI.split_gaps(table,Ts;run=nothing,kwargs...) = _import(NI._split_gaps,table,Ts,run;kwargs...)
+NI.split_gaps(table,Ts;run=nothing,kwargs...) = NI.Report(:split_gaps, _import(NI._split_gaps,table,Ts,run;kwargs...))
 
 end

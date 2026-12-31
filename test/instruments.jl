@@ -1,5 +1,5 @@
 using Test, LinearAlgebra, NonlinearIdentification
-include(joinpath(@__DIR__,"..","examples","feedback.jl"))
+include("support/feedback.jl")
 
 @testset "Instrumental variables under feedback" begin
     study = FeedbackStudy

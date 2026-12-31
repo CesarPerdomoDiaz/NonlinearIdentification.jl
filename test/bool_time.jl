@@ -5,14 +5,14 @@ using NonlinearIdentification
 @testset "Forecast time indices and delivery clocks" begin
     u = [1.,2.,4.,8.,16.,32.]
     d = Experiment([0.;u[1:end-1]],u,4;id="binary-clock")
-    rec = fitted(NARX([U(1)]),d,[1.])
-    now = fitted(NARX([U(0)];contemporaneous=[1]),d,[1.])
+    rec = Model(NARX([U(1)]),d,[1.])
+    now = Model(NARX([U(0)];contemporaneous=[1]),d,[1.])
     direct = fitdirect(NARX([U(1)]),d;horizon=1)
     two = fitdirect(NARX([U(1)]),d;horizon=2)
     fixed = InputPlan(u,4;id=d.id,issued_at=-Inf)
     extra = InputPlan([u;64.],4;id=d.id,issued_at=-Inf)
     base = Experiment([2.],nothing,4)
-    autonomous = fitted(NARX([constant()]),base,[2.])
+    autonomous = Model(NARX([constant()]),base,[2.])
 
     @testset "Reject both flags before conversion or equality" begin
         for b in (true,false)
@@ -41,7 +41,7 @@ using NonlinearIdentification
             @test_throws ArgumentError prefix(d,b)
         end
         # A bad horizon must never reach a user-provided function.
-        trap = fitted(NARX([basis(:trap,x -> error("evaluated"),U(1))]),d,[1.])
+        trap = Model(NARX([basis(:trap,x -> error("evaluated"),U(1))]),d,[1.])
         @test_throws ArgumentError predict(trap,d;horizon=true)
         @test_throws ArgumentError scorecard(trap,d;horizons=Any[2,true])
     end

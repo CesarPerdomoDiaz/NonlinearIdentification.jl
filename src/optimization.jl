@@ -769,7 +769,7 @@ check returns `:invalid_jacobian` and keeps the accepted parameters.
 """
 function fitmap(spec::ParametricMap, trials, initial; objective=:prediction, kwargs...)
     ds = _records(trials)
-    _optimize_model(p -> _map_model(spec, ds, p), ds, initial; objective, kwargs...)
+    Report(:fitmap, _optimize_model(p -> _map_model(spec, ds, p), ds, initial; objective, kwargs...))
 end
 
 """
@@ -801,5 +801,5 @@ function refine(m::Model, trials; objective=:simulation, kwargs...)
     cs = [eq.coefficients for eq in m.equations]
     edges = cumsum([0; length.(cs)])
     rebuild(p) = with_parameters(m, [p[edges[i]+1:edges[i+1]] for i in eachindex(cs)], Float64)
-    _optimize_model(rebuild, ds, vcat(cs...); objective, kwargs...)
+    Report(:refine, _optimize_model(rebuild, ds, vcat(cs...); objective, kwargs...))
 end

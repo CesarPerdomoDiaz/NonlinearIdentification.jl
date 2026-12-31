@@ -6,6 +6,7 @@ authors = ["César Perdomo Díaz"]
 [deps]
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+StatsAPI = "82ae8749-77ed-4fe6-ae5f-f523153014b0"
 TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
 
 [weakdeps]
@@ -20,14 +21,15 @@ NonlinearIdentificationTablesExt = "Tables"
 
 [compat]
 ControlSystemIdentification = "2.14"
-RecipesBase = "1"
-Tables = "1"
 Dates = "1"
 LinearAlgebra = "1"
 Printf = "1"
 Random = "1"
+RecipesBase = "1"
 SHA = "0.7, 1"
+StatsAPI = "1"
 TOML = "1"
+Tables = "1"
 Test = "1"
 julia = "1.10"
 

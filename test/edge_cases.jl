@@ -73,7 +73,7 @@ end
     end
     function check(e, u)
         d = Experiment(e, u, 1.)
-        zero_model = fitted(NARX([constant()]), d, [0.])
+        zero_model = Model(NARX([constant()]), d, [0.])
         s = only(diagnostics(predict(zero_model, d), d; maxlag=3))
         for lag in 0:3
             @test s.acf[lag+1] ≈ oracle(e,e,lag) atol=1e-10
@@ -105,7 +105,7 @@ end
     check([wave[1:21]; 1e9; -1e9; 5.0], drive)
 
     d = Experiment([1.,-1.,1.,-1.], fill(3.,4), 1.)
-    z = only(diagnostics(predict(fitted(NARX([constant()]), d, [0.]), d), d; maxlag=4))
+    z = only(diagnostics(predict(Model(NARX([constant()]), d, [0.]), d), d; maxlag=4))
     @test z.acf[1] == 1.0 && all(ismissing, z.squared_acf) && all(ismissing, z.input)
     @test all(ismissing, z.acf[4:5])
 end

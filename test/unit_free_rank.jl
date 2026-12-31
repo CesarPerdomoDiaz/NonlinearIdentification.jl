@@ -611,7 +611,7 @@ end
     end
 end
 
-include("../perf/lost_rank.jl")
+include("support/lost_rank.jl")
 @testset "Lost rank changes no fitted value of a Float32 record on a high level" begin
     # A thermostat in K and in mK beside a pressure in Pa. The residual without the copy is 0.0005.
     n = 200

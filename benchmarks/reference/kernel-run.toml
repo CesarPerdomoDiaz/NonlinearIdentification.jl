@@ -1,5 +1,0 @@
-blas_threads = 1
-julia = "1.13.5"
-kernel_pins_sha256 = "09bc939c9f4723229fa968454d9556a7afce5c592dc8b20b042cfd3245f214b1"
-reference_run_sha256 = "95b48b7fae91cdc99d53d11299d572a57fb13da33c3d36869ffb904584e55f1f"
-utc = "2026-12-13T17:27:18.980"

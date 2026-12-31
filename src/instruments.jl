@@ -465,9 +465,9 @@ function fitiv(spec::NARX,trials; instruments, contemporaneous_instruments=Int[]
     max(length(result.rank_range),length(result.instrument_rank_range)) > 1 && push!(warnings,:rank_ambiguous)
     p > 1 && result.condition > inv(sqrt(spacing)) && push!(warnings,:ill_conditioned)
     append!(only(model.equations).warnings,warnings)
-    (; model, strength=result.strength, canonical_cosines=result.cosines, instrument_rank=result.rank,
+    Report(:fitiv, (; model, strength=result.strength, canonical_cosines=result.cosines, instrument_rank=result.rank,
        rank_range=result.rank_range, instrument_rank_range=result.instrument_rank_range, warnings,
        regressors=p, instruments=q, warmup=w, nrows=n,
        projected_condition=result.condition, rtol=tol,
-       weighting, instrument_terms=_snapshot(zterms))
+       weighting, instrument_terms=_snapshot(zterms)))
 end

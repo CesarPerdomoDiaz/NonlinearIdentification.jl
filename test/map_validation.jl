@@ -32,7 +32,7 @@ end
     seen(x) = (calls[] += 1; x)
     m = ParametricMap(:gain,(p,x)->p[1]*seen(x),[U(1)])
     d = Experiment(ones(64),ones(64),1.)
-    base = fitted(NARX([basis(:seen,seen,U(1))]),d,[1.])
+    base = Model(NARX([basis(:seen,seen,U(1))]),d,[1.])
     huge = big(typemax(Int))+1
     for opts in ((start='2',), (start="2",), (start=2.0,), (start=2//1,), (start=missing,),
                  (start=huge,), (start=1,), (start=65,), (objective=:horizon,horizon=3,start=3),
@@ -68,7 +68,7 @@ end
     # A character '2' used to move the first scored target from 2 to 50.
     d = Experiment([0.;ones(48);zeros(15)],ones(64),1.)
     m = ParametricMap(:gain,(p,x)->p[1]*x,[U(1)])
-    base = fitted(NARX([U(1)]),d,[0.])
+    base = Model(NARX([U(1)]),d,[0.])
     @test map_loss(m,d,[0.];start=Int16(2)) ≈ 48/63
     @test model_loss(base,d;start=big(2)) ≈ 48/63
     @test iszero(map_loss(m,d,[0.];start=50))

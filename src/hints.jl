@@ -2,7 +2,7 @@
 # what to do instead. Add one sentence where the argument types identify the
 # mistake, and stay silent otherwise: the handler sees every MethodError of
 # the session. Compare functions with === only, since == can be anything there.
-_holds_model(x) = x isa NamedTuple && haskey(x,:model) && x.model isa Union{Model,DirectModel}
+_holds_model(x) = x isa Union{NamedTuple,Report} && haskey(x,:model) && x.model isa Union{Model,DirectModel}
 function _result_hint(r)
     checks = ["result.$k" for k in (:converged, :warnings) if haskey(r,k)]
     "This result holds the model. " * (isempty(checks) ? "Pass" : "Check $(join(checks, " and ")), then pass") * " result.model"
@@ -46,7 +46,7 @@ function _term_hint(f, args)
     inverse = f === (/) && last(args) isa Term
     any(g -> f === g, (*, /, \)) && any(x -> x isa Number, args) && !inverse &&
         return "Leave out the number: fit estimates one coefficient per term. " *
-               "Known coefficients belong in fitted(spec, d, coefficients). " *
+               "Known coefficients belong in Model(spec, d, coefficients). " *
                "If the product is the argument of a function f, use " * _wrapped(nameof(f), args; outer=x -> "f($x)")
     f === isless && return "Terms stand for signals and have no order. To compare or limit a signal use basis, " *
                            "for example basis(:positive, x -> max(x, 0), U(1)) for max(U(1), 0)"
@@ -65,7 +65,7 @@ function _term_hint(f, args)
     "Wrap a function of a signal with basis, as in " * call * (label === name ? "" : ", where f is your function")
 end
 
-_only_choice(x) = x isa NamedTuple && haskey(x,:chosen) && haskey(x,:model) && isnothing(x.model)
+_only_choice(x) = x isa Union{NamedTuple,Report} && haskey(x,:chosen) && haskey(x,:model) && isnothing(x.model)
 function _choice_hint(r)
     isnothing(r.chosen) && return "No candidate could be fitted, see result.history"
     haskey(r,:refit_failure) && !isnothing(r.refit_failure) &&
@@ -84,7 +84,7 @@ function _model_hint(f, args)
         return isempty(methods(f, accepts)) ? nothing : _result_hint(args[i])
     end
     x = first(args)
-    i = findfirst(a -> a isa NamedTuple && haskey(a,:records), args)
+    i = findfirst(a -> a isa Union{NamedTuple,Report} && haskey(a,:records), args)
     if x isa Union{Model,DirectModel,Prediction} && any(g -> f === g, (predict, metrics, diagnostics, innovation_check, simulate, forecast, scorecard))
         isnothing(i) || return "Pass one record of this result, as in result.records[1], or write a dot for all of them: $f.(..., result.records)"
         any(a -> a isa AbstractVector{<:Experiment}, args) && return "Pass one record, or write a dot for all of them, as in $f.(..., records)"

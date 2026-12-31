@@ -20,7 +20,7 @@ function export_cases(dir)
     training = signals(0,89)
     spec = NARX([[constant(),Y(1,2),Y(3,1),U(1,1)*U(2,2),U(3,2)^2],
                  [U(2,1),Y(2,1),Y(1,2),Y(1,1)*U(2,2)^2]];warmup=4)
-    recursive = fitted(spec,training,[[0.25,0.25,0.125,0.5,-0.0625],
+    recursive = Model(spec,training,[[0.25,0.25,0.125,0.5,-0.0625],
                                       [-0.5,0.125,0.25,-0.0078125]])
     direct = fitdirect(spec,training;horizon=3,preprocess=:standardize)
     @assert recursive.warmup == direct.warmup == 4 && direct.model.warmup == 6

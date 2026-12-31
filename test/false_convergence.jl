@@ -44,7 +44,7 @@ at_minimum(r, lowest) = r.converged && r.loss <= (1+1e-6)*lowest
             @test at_minimum(r,lowest) && isempty(r.warnings)
             @test r.parameters ≈ best rtol=1e-5
         end
-        r = refine(fitted(NARX([U(0),U(0)^power];contemporaneous=[1]),d,[truth[1],0.]),d)
+        r = refine(Model(NARX([U(0),U(0)^power];contemporaneous=[1]),d,[truth[1],0.]),d)
         @test at_minimum(r,lowest) && isempty(r.warnings)
     end
 end
@@ -104,7 +104,7 @@ end
         fresh = fit(spec,d)
         # The large output may already sit at its own minimum.
         done = [first_alone.parameters,(swapped ? first(fresh.equations) : last(fresh.equations)).coefficients]
-        for m in (fresh,fitted(spec,d,swapped ? reverse(done) : done))
+        for m in (fresh,Model(spec,d,swapped ? reverse(done) : done))
             r = refine(m,d;maxiter=100)
             @test r.converged
             @test r.parameters[order] ≈ [first_alone.parameters;second_alone.parameters ./ [1,ratio]] rtol=1e-4
@@ -368,7 +368,7 @@ end
         x = [shared shared .+ gap .* own]
         y = 0.7 .* shared .+ 10.0^(2rand(rng)-1) .* own .+ 0.1 .* randn(rng,n)
         d = Experiment(y,permutedims(x),1.)
-        r = refine(fitted(NARX([U(0,1),U(0,2)];contemporaneous=1:2),d,[0.5,0.2] .* (1 .+ rand(rng,2))),d;maxiter=200)
+        r = refine(Model(NARX([U(0,1),U(0,2)];contemporaneous=1:2),d,[0.5,0.2] .* (1 .+ rand(rng,2))),d;maxiter=200)
         r.converged && isempty(r.warnings) || continue
         trusted += 1
         @test r.loss <= (1+1e-3)*last(least_squares(x,y))

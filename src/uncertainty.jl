@@ -97,5 +97,5 @@ function selection_stability(candidates::NamedTuple,trials;horizon,groups=nothin
               upper=_empirical_quantile(v,1-tail))
         end
     end
-    (; original,summary,replicates,spread,draws,accepted,seed,level,group_order=unique(labels))
+    Report(:selection_stability, (; original,summary,replicates,spread,draws,accepted,seed,level,group_order=unique(labels)))
 end

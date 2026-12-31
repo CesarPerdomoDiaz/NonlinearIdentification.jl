@@ -103,7 +103,7 @@ end
     @test audit.ranges == [1:2,3:4]
     @test audit.breaks == [(index=3,reason=:clock_drift)]
     for d in audit.records
-        m = fitted(NARX([Y(1)]),d,[1.])
+        m = Model(NARX([Y(1)]),d,[1.])
         @test only(metrics(simulate(m,d.u;history=prefix(d,1)),d)).rmse == 1
     end
     stamps = collect(0.:11.) .+ [0.,0.,0.,0.,0.,0.,.009,.003,-.003,-.009,0.,0.]

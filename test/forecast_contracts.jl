@@ -5,7 +5,7 @@ using Test, NonlinearIdentification
 @testset "Issued times survive conversion to the trial clock" begin
     t = Int64(2)^53
     d = Experiment(zeros(5),ones(5),4.; id="clock",timestamps=t .+ [0,4,8,12,16])
-    m = fitted(NARX([U(1)]),d,[1.])
+    m = Model(NARX([U(1)]),d,[1.])
     fixed(at) = InputPlan(fill(3.,5),4.; id=d.id,issued_at=at)
     issues(at) = InputPlan(NamedTuple[(origin=1,issued_at=at,values=[3.]),
                                     (origin=2,issued_at=d.timestamps[2],values=[4.]),
@@ -29,7 +29,7 @@ using Test, NonlinearIdentification
     # Conversion may never widen the accepted release window or round
     # a valid upper bound up to the forbidden half-period boundary.
     short = Experiment(zeros(3),ones(3),1.;id="short")
-    one = fitted(NARX([U(1)]),short,[1.])
+    one = Model(NARX([U(1)]),short,[1.])
     for boundary in (0.25,0.5)
         tol = prevfloat(BigFloat(boundary))
         plan(at) = InputPlan(ones(3),1.;id=short.id,issued_at=at,clock_tolerance=tol)
@@ -42,7 +42,7 @@ end
 @testset "Only consumed future values promote arithmetic" begin
     for x in (1f-25, 2f0, 1f20)
         d = Experiment(zeros(Float32,6),fill(x,6),1.;id="d")
-        m = fitted(NARX([U(1)^2]),d,Float32[1.])
+        m = Model(NARX([U(1)^2]),d,Float32[1.])
         unused = InputPlan([missing],1.;id=d.id,issued_at=100.)
         @test eltype(only(unused.blocks)) == Float64
         for (a,b) in ((predict(m,d),predict(m,d;plan=unused)),
@@ -59,7 +59,7 @@ end
         @test_throws ArgumentError predict(m,d;plan=InputPlan([99.],1.;id="other",issued_at=0.))
     end
     d = Experiment(zeros(Float32,5),ones(Float32,5),1.;id="live")
-    m = fitted(NARX([U(1)^2]),d,Float32[1.])
+    m = Model(NARX([U(1)^2]),d,Float32[1.])
     used = InputPlan(fill(1e20,7),1.;id=d.id,issued_at=-Inf)
     for p in (predict(m,d;horizon=2,plan=used), forecast(m,d,used;horizon=2))
         @test p.input_leads == [1] && p.status === :ok
@@ -86,10 +86,10 @@ end
         end
     end
     spec = NARX([U(1)])
-    @test_throws ArgumentError fitted(spec,d,(speed=[20.],travel=[10.]))
-    @test_throws ArgumentError fitted(spec,d,(travel=[10.],height=[20.]))
+    @test_throws ArgumentError Model(spec,d,(speed=[20.],travel=[10.]))
+    @test_throws ArgumentError Model(spec,d,(travel=[10.],height=[20.]))
     for b in ((travel=[10.],speed=[20.]), ([10.],[20.]), [[10.],[20.]])
-        @test predict(fitted(spec,d,b),d).values[:,2] == [10.,20.]
+        @test predict(Model(spec,d,b),d).values[:,2] == [10.,20.]
     end
     @test_throws ArgumentError NARX(ylags=(speed=[1],travel=[2]))
     @test_throws ArgumentError NARX(ulags=(flow=[1],voltage=[2]))
@@ -97,7 +97,7 @@ end
     by_input = (flow=[1],voltage=[2])
     lags = [by_input[Symbol(name)] for name in d.unames]
     dict = NARX(ylags=Int[],ulags=lags,basis=PolynomialBasis(1;intercept=false))
-    m = fitted(dict,d,[[1.,1.],[2.,2.]])
+    m = Model(dict,d,[[1.,1.],[2.,2.]])
     @test [r.max_lead for r in input_requirements(m;horizon=2)] == [0,1]
     @test predict(m,d;horizon=2,plan=eachissue((voltage=:scheduled,flow=:forecast))).values[:,4] == [8.,16.]
 end
@@ -184,7 +184,7 @@ end
         localtime = stamps .- first(stamps)
         d = Experiment(y,u,0.5;timestamps=localtime)
         @test d.timestamps == (0:4) ./ 2
-        m = fitted(NARX([U(1)]),d,[1.])
+        m = Model(NARX([U(1)]),d,[1.])
         delay = Rational{BigInt}(released) - Rational{BigInt}(first(stamps))
         plan = InputPlan(u,0.5;id=d.id,issued_at=Float64(delay))
         @test_throws ArgumentError predict(m,d;horizon=2,plan)
@@ -204,7 +204,7 @@ end
             @test ismissing(only(packet.values)) == (exact > bound)
         end
         d = Experiment(zeros(3),ones(3),0.75;timestamps=a .+ 0.75 .* (0:2))
-        m = fitted(NARX([U(1)]),d,[1.])
+        m = Model(NARX([U(1)]),d,[1.])
         opts = (;id=d.id,clock_tolerance=limit)
         for plan in (InputPlan(fill(7.,3),d.Ts;issued_at=t,opts...),
                      InputPlan([(origin=1,issued_at=t,values=[7.])],d.Ts;opts...))
@@ -229,7 +229,7 @@ end
     @test fragment(:rigA,1.;id=" trial ").id == "trial[1-6]"
     multi = split_gaps(ones(6),nothing,1.;runs=Any[true,true,true,1,1,1])
     @test [d.id for d in multi.records] == ["trial[1-3]","trial[4-6]"]
-    m = fitted(NARX([U(1)]),a,[1.])
+    m = Model(NARX([U(1)]),a,[1.])
     plan = InputPlan(a.u,a.Ts;id=a.id,issued_at=-Inf)
     p = predict(m,a;horizon=2,plan)
     @test only(metrics(p,a)).rmse == 0

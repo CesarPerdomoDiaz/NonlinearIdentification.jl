@@ -5,7 +5,7 @@ using Test, RecipesBase, NonlinearIdentification
     title(p,d) = draw(p,d)[2].plotattributes[:title]
     d = Experiment(collect(1.:6.),collect(1.:6.),1.;id="run",ynames=["travel"],yunits=["mm"],
                    unames=["drive"],uunits=["V"],timestamps=[10.,11.,12.0625,13.0625,14.,15.],atol=.0625)
-    m = fitted(NARX([U(1)]),d,[1.])
+    m = Model(NARX([U(1)]),d,[1.])
     s = simulate(m,d.u;history=prefix(d,1))
     seen,sim = draw(s,d)
     @test seen.args[1] == d.timestamps && seen.args[1][3] == 12.0625
@@ -67,7 +67,7 @@ using Test, RecipesBase, NonlinearIdentification
     # An intermediate failure invalidates the target for both outputs.
     multi = Experiment([1. 2. 3. 4.; 4. 3. 2. 1.],ones(4),.25;id="two",
                        ynames=(:travel,:speed),yunits=("mm","mm/s"))
-    two = fitted(NARX([[Y(1,1)],[Y(1,2)]]),multi,[[1.],[2.]])
+    two = Model(NARX([[Y(1,1)],[Y(1,2)]]),multi,[[1.],[2.]])
     bad = predict(two,multi;horizon=2,limit=5.)
     panels = draw(bad,multi)
     @test [x.plotattributes[:subplot] for x in panels] == [1,1,1,2,2,2]
@@ -100,8 +100,8 @@ using Test, RecipesBase, NonlinearIdentification
     v = Experiment(zeros(5),ones(2,5),0.25;id="rig",unames=["command","load"])
     mixed = InputPlan(v.u,v.Ts; id=v.id,issued_at=-Inf,unames=v.unames,
                       source=[:scheduled,:forecast])
-    readone = fitted(NARX([U(1,1),U(2,2)]),v,[1.,1.])
-    readboth = fitted(NARX([U(1,1),U(1,2)]),v,[1.,1.])
+    readone = Model(NARX([U(1,1),U(2,2)]),v,[1.,1.])
+    readboth = Model(NARX([U(1,1),U(1,2)]),v,[1.,1.])
     @test title(predict(readone,v;horizon=2,plan=mixed),v) == "Inputs · issued schedule"
     @test title(predict(readboth,v;horizon=2,plan=mixed),v) == "Inputs · issued schedule + input forecast"
 end

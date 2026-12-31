@@ -15,7 +15,7 @@ using Test, NonlinearIdentification
         d = Experiment([0., y1, y2], u, 1.)
         lower, upper = [min(0.,side), -1.], [max(0.,side), 1.]
         p = [side*(1-1e-9), 0.]
-        m = fitted(terms, d, p)
+        m = Model(terms, d, p)
         solve = n -> api === :fitmap ?
             fitmap(s, d, p; lower, upper, maxiter=n) :
             refine(m, d; lower, upper, maxiter=n, atol=0.)
@@ -91,7 +91,7 @@ using Test, LinearAlgebra, NonlinearIdentification
         @test r.loss < 1e-6
         @test sign*r.parameters[1] ≈ 1 atol=0.001
     end
-    r = refine(fitted(spec,d,zeros(2)),d;objective=:prediction,lower=[0.,-Inf])
+    r = refine(Model(spec,d,zeros(2)),d;objective=:prediction,lower=[0.,-Inf])
     @test r.loss < 1e-6
 end
 end

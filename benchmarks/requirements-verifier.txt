@@ -1,4 +1,0 @@
-# CPython 3.13.5 was used with the recorded environment.
-numpy==2.4.6
-scipy==1.17.1
-

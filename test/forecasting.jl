@@ -15,12 +15,12 @@ plan_for(d, origins, leads; source=:forecast, kwargs...) =
     d = Experiment(zeros(2,8), zeros(3,8), 0.1; unames=[:a,:b,:c])
     one = Experiment(zeros(8), zeros(8), 0.1)
     for (lag, lead) in ((0,2), (1,1), (2,0))
-        m = fitted(NARX([U(lag)]; contemporaneous=[1]), one, [1.0])
+        m = Model(NARX([U(lag)]; contemporaneous=[1]), one, [1.0])
         r = only(input_requirements(m; horizon=2))
         @test r.lags == [lag] && r.max_lead == lead && r.leads == collect(1:lead)
     end
     nested = basis(:g, (x, y) -> x*y, U(3,1)*Y(1), basis(:h, abs, U(2,2)))
-    m = fitted(NARX([[Y(1), nested], [U(0,2), U(4,1)^2]]; contemporaneous=[2]), d,
+    m = Model(NARX([[Y(1), nested], [U(0,2), U(4,1)^2]]; contemporaneous=[2]), d,
                [[0.1, 1.0], [1.0, 1.0]])
     r = input_requirements(m; horizon=4)
     @test [x.name for x in r] == ["a","b","c"] && [x.channel for x in r] == 1:3
@@ -39,7 +39,7 @@ end
     x = [0.,1.,2.,3.,1.,2.,0.,5.]
     command = Experiment(x, x, 1.; id="command", availability=:scheduled)
     sensor = Experiment(x, x, 1.; id="sensor", availability=:measured)
-    m = fitted(NARX([U(0)]; contemporaneous=[1]), command, [1.])
+    m = Model(NARX([U(0)]; contemporaneous=[1]), command, [1.])
     raw = simulate(m, sensor.u)
     # Training metadata cannot certify a matrix without context.
     @test raw.availability == [:unknown] && raw.evidence === :none
@@ -51,7 +51,7 @@ end
     p = predict(m, sensor; horizon=2)
     @test p.evidence === :record && p.mode === :replay && p.input_leads == [2]
     for (lag, lead, flag) in ((1,1,[:measured_inputs]), (2,0,Symbol[]))
-        q = predict(fitted(NARX([U(lag)]), sensor, [1.]), sensor; horizon=2)
+        q = predict(Model(NARX([U(lag)]), sensor, [1.]), sensor; horizon=2)
         @test q.input_leads == [lead] && q.warnings == flag
     end
     @test all(q -> q.evidence === :none, ensemble(m, sensor.u; seed=1, draws=2))
@@ -60,7 +60,7 @@ end
 @testset "A plan of the whole trial is not read for a later piece of it" begin
     rng = Xoshiro(7100); u,y = randn(rng,60),zeros(60)
     for k in 2:60; y[k] = 0.6y[k-1]+u[k-1]; end
-    d = Experiment(y,u,1.0;id="trial 7"); m = fitted(NARX([Y(1),U(1)]),d,[0.6,1.0])
+    d = Experiment(y,u,1.0;id="trial 7"); m = Model(NARX([Y(1),U(1)]),d,[0.6,1.0])
     late,early = Experiment(d,31:60),Experiment(d,1:30)
     fixed = InputPlan(d.u,1.0;id=d.id,issued_at=-Inf,unames=d.unames,uunits=d.uunits)
     for plan in (fixed,plan_for(d,1:60,3))
@@ -86,7 +86,7 @@ end
 
 @testset "A piece of a wandering clock judges issues by the measured times" begin
     n = 80; t = (0:n-1) .+ 0.095 .* sin.((0:n-1) ./ 9); u = randn(Xoshiro(7101),n)
-    d = Experiment(zeros(n),u,1.0;id="w",timestamps=t,atol=0.1); m = fitted(NARX([U(1)]),d,[1.0])
+    d = Experiment(zeros(n),u,1.0;id="w",timestamps=t,atol=0.1); m = Model(NARX([U(1)]),d,[1.0])
     piece = Experiment(d,15:60)
     @test piece.timestamps == t[15:60] && piece.atol > 0.1
     for o in 1:40
@@ -101,7 +101,7 @@ end
     n = 60; w = round.(0.008 .* sin.(2pi .* (0:n-1) ./ 40);digits=4); u = sin.(0.3 .* (1:n)); y = [0.0;0.0;0.5 .* u[1:end-2]]
     for start in (0.0,-2.0,1.7e9), atol in (0.01,maximum(abs,w))
         d = Experiment(y,u,0.1;id="run",timestamps=start .+ 0.1 .* (0:n-1) .+ w,atol)
-        m = fitted(NARX([U(2)]),d,[0.5])
+        m = Model(NARX([U(2)]),d,[0.5])
         refused = 0
         for a in 1:30
             p = Experiment(d,a:n)
@@ -126,7 +126,7 @@ end
     d = Experiment(y, u, 0.5; id="a", unames=[:cmd,:wind], uunits=["V","m/s"],
                    timestamps=10 .+ 0.5 .* (0:n-1))
     spec = NARX([Y(1), Y(2)*U(1,1), U(0,2), E(1)*U(1,2), E(2)]; contemporaneous=[2])
-    m = fitted(spec, d, [0.4, 0.2, 0.5, 0.15, 0.1])
+    m = Model(spec, d, [0.4, 0.2, 0.5, 0.15, 0.1])
     perfect = plan_for(d, w:n, H; source=[:scheduled,:forecast])
     for h in 1:H
         f = predict(m, d; horizon=h, plan=perfect)
@@ -167,7 +167,7 @@ end
                   0.15*e[o]*u[2,o] + 0.1*e[o-1]
 
     # Revised issues for the same target stay with their own origin.
-    static = fitted(NARX([U(0)]; contemporaneous=[1]),
+    static = Model(NARX([U(0)]; contemporaneous=[1]),
                     Experiment(zeros(6), zeros(6), 1.0; id="r"), [1.0])
     rec = Experiment(zeros(6), zeros(6), 1.0; id="r")
     revised = InputPlan([(origin=k, issued_at=k-1.0, values=[10k+1, 10k+2]) for k in 0:5], 1.0; id="r")
@@ -177,7 +177,7 @@ end
 
 @testset "Plans are explicit and complete" begin
     d = Experiment(zeros(10), collect(1.:10), 1.0; id="p", uunits="V")
-    m = fitted(NARX([U(1)]), d, [1.0])
+    m = Model(NARX([U(1)]), d, [1.0])
     ok = plan_for(d, 1:10, 2)
     @test predict(m, d; horizon=3, plan=ok).values[1,4:end] == 3:9
     bad(p; kw...) = @test_throws ArgumentError predict(m, d; horizon=3, plan=p, kw...)
@@ -197,7 +197,7 @@ end
     # Missing entries are allowed only where the equation does not need them.
     partial = plan_for(d, 1:10, 2; value=(i,k) -> isodd(k) ? missing : 1.0)
     bad(partial)
-    @test predict(fitted(NARX([U(3)]), d, [1.0]), d; horizon=3, plan=partial).status === :ok
+    @test predict(Model(NARX([U(3)]), d, [1.0]), d; horizon=3, plan=partial).status === :ok
 
     # A complete schedule needs an explicit declaration of when it was fixed.
     schedule = InputPlan(d.u, 1.0; id="p", uunits="V", issued_at=0.0)
@@ -210,18 +210,18 @@ end
     @test_throws ArgumentError predict(m, d; horizon=3, first_origin=2)  # replay keeps its window
 
     # No plan is needed when every input is already observed at the origin.
-    lagged = fitted(NARX([Y(1), U(3)]), d, [0.5, 1.0])
+    lagged = Model(NARX([Y(1), U(3)]), d, [0.5, 1.0])
     f = forecast(lagged, d; horizon=3)
     @test f.input_leads == [0] && f.values[1,11:13] == [8.0, 13.0, 16.5]
     @test_throws ArgumentError forecast(lagged, d; horizon=4)
     @test_throws ArgumentError forecast(lagged, d; horizon=0)
     auto = Experiment([1., 2.], 1.0)
-    @test forecast(fitted(NARX([Y(1)]), auto, [2.0]), auto; horizon=2).values[1,3:4] == [4., 8.]
+    @test forecast(Model(NARX([Y(1)]), auto, [2.0]), auto; horizon=2).values[1,3:4] == [4., 8.]
 end
 
 @testset "Forecast precision, divergence and saved models" begin
     d = Experiment(Float32[1,2,3,4,5,6], Float32[1,1,1,1,1,1], 1.0; id="f")
-    m = fitted(NARX([Y(1), U(1)]), d, Float32[3, 1])
+    m = Model(NARX([Y(1), U(1)]), d, Float32[3, 1])
     plan = InputPlan(d.u, 1.0; id="f", issued_at=0.0)
     f = predict(m, d; horizon=2, plan)
     @test eltype(f.values) === Float32 && isequal(f.values, predict(m, d; horizon=2).values)
@@ -309,7 +309,7 @@ end
         @test pair[1].rmse ≈ pair[2].rmse && pair[1].first_target == 2+h
     end
     @test allequal(r.n for r in both if r.trial == "s2")
-    boom = fitted(NARX([Y(1)^2, U(1)]), ds[1], [50.0, 1.0])
+    boom = Model(NARX([Y(1)^2, U(1)]), ds[1], [50.0, 1.0])
     failed = scorecard(["bad"=>boom, "good"=>small], ds[2])
     @test any(r -> r.model == "bad" && r.status === :diverged && r.rmse == Inf &&
                    r.nfinite < r.n && !isnothing(r.first_invalid), failed)
@@ -335,7 +335,7 @@ end
         lists = [pool[randperm(rng, length(pool))[1:rand(rng, 1:4)]] for _ in 1:2]
         d = Experiment(randn(rng, 2, n), randn(rng, 2, n), 0.1; id="c$case",
                        timestamps=5e3 .+ 0.1 .* (0:n-1), atol=1e-6)
-        m = fitted(NARX(lists; contemporaneous=[2], warmup=rand(rng, 0:4)), d,
+        m = Model(NARX(lists; contemporaneous=[2], warmup=rand(rng, 0:4)), d,
                    [0.3 .* randn(rng, length(l)) for l in lists])
         w = m.warmup
         issued = Dict(o => randn(rng, 2, h) for o in w:n-h)
@@ -356,7 +356,7 @@ end
     for (t0, Ts) in ((1.7e9, 1e-6), (1.7e9, 1e-3), (8e15, 1.0), (0.0, 0.1))
         t = t0 .+ Ts .* (0:5)
         d = Experiment(zeros(6), collect(1.:6), Ts; id="a", timestamps=t)
-        m = fitted(NARX([U(0)]; contemporaneous=[1]), d, [1.0])
+        m = Model(NARX([U(0)]; contemporaneous=[1]), d, [1.0])
         plan(late) = InputPlan([(origin=o, issued_at=t[o+late], values=[0.5]) for o in 1:6-late], Ts; id="a")
         @test predict(m, d; plan=plan(0), first_origin=1).status === :ok
         @test_throws ArgumentError predict(m, d; plan=plan(1), first_origin=1)
@@ -368,7 +368,7 @@ end
     rec(t) = Experiment([0.; u[1:end-1]], u, 1.0; id="j", timestamps=t, atol=0.05)
     c = [(NARX([U(1)]), LeastSquares())]
     kw = (; split=:chronological, cutoffs=[20], objective=:horizon, horizon=2)
-    m = fitted(NARX([U(1)]), rec(stamps(k -> 0.0)), [1.0])
+    m = Model(NARX([U(1)]), rec(stamps(k -> 0.0)), [1.0])
     jitter = rec(stamps(k -> k == 1 ? 0.0 : 0.01 * (-1)^k))
     good = InputPlan([(origin=o, issued_at=jitter.timestamps[o], values=[u[o+1]]) for o in 1:n-1], 1.0; id="j")
     @test predict(m, jitter; horizon=2, plan=good).status === :ok
@@ -384,7 +384,7 @@ end
     n = 30
     u = fill(1.0, n); u[2] = -1.0
     d = Experiment([0.0; log.(abs.(u[1:end-1]))], u, 1.0; id="s")
-    m = fitted(NARX([basis(:log, log, U(1))]), d, [1.0])
+    m = Model(NARX([basis(:log, log, U(1))]), d, [1.0])
     rows = scorecard(m, d; horizons=(1,5), simulation=false,
                      plans=InputPlan(d.u, 1.0; id="s", issued_at=-Inf))
     # The bad sample lies before every one-step origin. The five-step path from
@@ -403,16 +403,18 @@ end
     @test_throws ArgumentError InputPlan([], 1.0; id="x")
     @test_throws ArgumentError InputPlan(Any[1.0, "a"], 1.0; id="x", issued_at=0.0)
     d = Experiment(zeros(4), [1.,2.,3.,4.], 1.0; id="x")
-    m = fitted(NARX([U(1)]), d, [1.0])
+    m = Model(NARX([U(1)]), d, [1.0])
     issues = Any[(origin=o, issued_at=o-1.0, values=Any[7.0]) for o in 1:3]
     @test predict(m, d; horizon=2, plan=InputPlan(issues, 1.0; id="x")).values[1,3:4] == [7.0,7.0]
     @test InputPlan(Any[1,2,3,4], 1.0; id="x", issued_at=-Inf).fixed
     text(x) = sprint(show, MIME"text/plain"(), x)
     @test occursin("1 forecast origin", text(InputPlan(issues[1:1], 1.0; id="x")))
-    @test occursin("evidence record", text(predict(m, d)))
+    @test occursin("needs no input after the forecast origin", text(predict(m, d)))
+    @test occursin("reads the recorded inputs up to 1 sample after the origin, so it is a replay", text(predict(m, d; horizon=2)))
+    @test occursin("reads the input plan up to 1 sample after the origin", text(predict(m, d; horizon=2, plan=InputPlan(issues, 1.0; id="x"))))
     auto = Experiment([1.,2.], 1.0; id="z")
-    @test occursin("inputs: none", text(forecast(fitted(NARX([Y(1)]), auto, [1.0]), auto; horizon=1)))
+    @test occursin("needs no input after the start", text(forecast(Model(NARX([Y(1)]), auto, [1.0]), auto; horizon=1)))
     @test occursin("no inputs", text(InputPlan(zeros(0,2), 1.0; id="z", issued_at=0.0)))
-    failed = text(predict(fitted(NARX([Y(1)]), auto, [1.0]), auto; limit=0.5))
+    failed = text(predict(Model(NARX([Y(1)]), auto, [1.0]), auto; limit=0.5))
     @test occursin("diverged", failed) && occursin("first invalid sample 2", failed)
 end

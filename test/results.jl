@@ -36,12 +36,19 @@ _docstring(name) = join((only(d.text) for d in values(Docs.meta(NonlinearIdentif
         ls = fit(s, ds)
         els = fit(NARX([Y(1), U(1), E(1)]), ds, ELS())
         @test ls isa Model && els.model isa Model && els.converged
-        # A result stays unopened, so that converged and warnings get read.
-        for f in (predict, simulate, forecast)
-            err = try f(els, d) catch e; e end
-            @test err isa MethodError && occursin("result.model", sprint(showerror, err))
+        # A converged result stands in for its model.
+        for f in (predict, simulate)
+            @test isequal(f(els, d).values, f(els.model, d).values)
         end
-        @test equation(els.model) isa String && length(predict(els.model, d).values) == length(d)
+        @test equation(els) == equation(els.model) && coef(els) == only(els.model.equations).coefficients
+        @test stderror(els) == els.stderr && vcov(els) == els.covariance && coefnames(els) == ["y1[k-1]", "u1[k-1]", "e1[k-1]"]
+        @test only(scorecard(els, d; simulation=false)).rmse == only(scorecard(els.model, d; simulation=false)).rmse
+        # One that did not converge says so, and still shows its last model.
+        stopped = fit(NARX([Y(1), U(1), E(1)]), ds, ELS(maxiter=1))
+        for f in (() -> predict(stopped, d), () -> equation(stopped), () -> coef(stopped))
+            @test_throws "did not converge (maxiter)" f()
+        end
+        @test occursin("NOT converged: maxiter", sprint(show, MIME"text/plain"(), stopped))
     end
     @testset "tune and compare_direct" begin
         candidates = [(NARX([Y(1)]), LeastSquares()), (s, LeastSquares()), (s, FROLS(max_terms=2))]
@@ -58,7 +65,7 @@ _docstring(name) = join((only(d.text) for d in values(Docs.meta(NonlinearIdentif
         by_hand = fit(first(full.chosen), ds, last(full.chosen))
         @test full.model isa Model
         @test only(full.model.equations).coefficients == only(by_hand.equations).coefficients
-        @test all(k -> isequal(getfield(cv,k), getfield(full,k)), (:best, :ties, :tie_tolerance, :warmup))
+        @test all(k -> isequal(getproperty(cv,k), getproperty(full,k)), (:best, :ties, :tie_tolerance, :warmup))
         @test [h.loss for h in cv.history] == [h.loss for h in full.history]
         # The refit keeps the weighting that selected the winner.
         uneven = [_results_trial(1, 60), _results_trial(2, 300), _results_trial(3, 90)]
@@ -132,7 +139,7 @@ _docstring(name) = join((only(d.text) for d in values(Docs.meta(NonlinearIdentif
             # Two independent routes: the matrix form, and the textbook formula.
             X, y = let z = designmatrix(spec, records); z.X, z.y end
             b = ols_uncertainty(X, y; rtol=max(size(X,1)*eps(Float64), 4eps(T)))
-            @test all(k -> getfield(a,k) == getfield(b,k), keys(b))
+            @test all(k -> getproperty(a,k) == getproperty(b,k), keys(b))
             Xb, yb = big.(X), big.(y)
             β = (Xb'Xb) \ (Xb'yb)
             v = sum(abs2, yb - Xb*β) / a.dof * inv(Xb'Xb)
@@ -190,8 +197,7 @@ end
         b = assess_direct(pick, ds; horizon=1, holdout="q4", preprocess).comparison
         @test only(a.summary).loss == only(b.summary).loss
     end
-    page = read(joinpath(pkgdir(NonlinearIdentification), "docs", "src", "choosing_forecasts.md"), String)
-    for text in (_docstring.((:fitdirect, :compare_direct, :assess_direct))..., page)
+    for text in (_docstring.((:fitdirect, :compare_direct, :assess_direct)))
         flat = replace(text, r"\s+" => " ")
         for f in ("fitdirect", "compare_direct", "assess_direct")
             @test occursin(f, flat)
@@ -209,7 +215,7 @@ end
     # The form is "fields `a`, `b` and `c`", once per kind of result.
     lists(name) = [[Symbol(f[1]) for f in eachmatch(r"`(\w+)`", m.match)]
                    for m in eachmatch(r"\bfields? (?:`\w+`(?:, | and )?)+", text(name))]
-    row(x::NamedTuple) = collect(keys(x))
+    row(x::Union{NamedTuple,NI.Report}) = collect(keys(x))
     row(x::AbstractVector) = row(first(x))
     row(x) = collect(fieldnames(typeof(x)))
 

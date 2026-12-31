@@ -131,7 +131,6 @@ end
         file = joinpath(folder, "sat.toml")
         save_model(file, fit(sat, a))
         cases = [
-            "a trial instead of its inputs" => (() -> simulate(m, a), ["simulate(m, d.u; history=prefix(d, m.warmup))"]),
             "no start" => (() -> simulate(m, a.u), ["history=prefix(d, m.warmup)"]),
             "default IDs" => (() -> fit(s, [Experiment(y, u, 0.1), Experiment(y, u, 0.1)]), ["id="]),
             "current input" => (() -> fit(NARX([Y(1), U(0)]), a), ["contemporaneous=[1]"]),
@@ -171,8 +170,8 @@ end
                 ["(t .- first(t)) ./ Dates.Second(1)"]),
             "unsorted clock" => (() -> Experiment(y[1:4], u[1:4], 0.1; timestamps=[0, 0.2, 0.1, 0.3]), ["sortperm"]),
             "no sampling period" => (() -> Experiment(y, u), ["Experiment(y, u, Ts)", "seconds"]),
-            "scaled term" => (() -> 2 * U(1), ["Leave out the number", "fitted"]),
-            "divided term" => (() -> U(1) / 2, ["Leave out the number", "fitted"]),
+            "scaled term" => (() -> 2 * U(1), ["Leave out the number", "Model(spec, d, coefficients)"]),
+            "divided term" => (() -> U(1) / 2, ["Leave out the number", "Model(spec, d, coefficients)"]),
             "reciprocal" => (() -> 1 / U(1), ["basis(:name, x -> 1 / x, U(1))"]),
             # Julia evaluates the product first and never sees the function.
             "function of a scaled signal" => (() -> tanh(2 * U(1)), ["basis(:name, x -> f(2 * x), U(1))"]),
@@ -187,7 +186,7 @@ end
             "simulated direct model" => (() -> simulate(direct, a.u; history=prefix(a, 1)), ["predict", "forecast"]),
             "scored model" => (() -> metrics(m, a), ["metrics(predict(m, d), d)"]),
             "diagnosed model" => (() -> diagnostics(m, a), ["diagnostics(predict(m, d), d)"]),
-            "predicted ELS result" => (() -> predict(noisy, a), ["result.model", "result.converged"]),
+            "predicted ELS result" => (() -> predict(noisy, a), ["did not converge (maxiter)", "result.model"]),
             "simulated ELS result" => (() -> simulate(noisy, a.u; history=prefix(a, 1)), ["result.model"]),
             "forecast of an ELS result" => (() -> forecast(noisy, a; horizon=1), ["result.model"]),
             "printed ELS result" => (() -> equation(noisy), ["result.model"]),

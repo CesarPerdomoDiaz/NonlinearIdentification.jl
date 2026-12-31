@@ -254,7 +254,7 @@ function design_report(spec::NARX, trials; output::Integer=1, horizon=nothing, r
                              view(F.Vt,1:r,:),F.S,probe_leverage,blockrows,max_bytes)
         report = (;report...,probes)
     end
-    leverage || return report
+    leverage || return Report(:design_report, report)
     h = zeros(n)
     if mode isa _ReportLift && any(!iszero,mode.columns) && n>=p &&
        r>0 && F.S[r] > sqrt(eps(Float64))*F.S[1]
@@ -269,7 +269,7 @@ function design_report(spec::NARX, trials; output::Integer=1, horizon=nothing, r
     for trial in ds, k in w+1:length(trial)
         push!(rows,(trial=trial.id,target=k,leverage=h[length(rows)+1]))
     end
-    (;report...,rows)
+    Report(:design_report, (;report...,rows))
 end
 
 # Among signals of unlike precision the lost directions are the last ones of the weighted columns. Return an

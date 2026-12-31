@@ -121,7 +121,7 @@ end
         f = evaluate(A,y)
         check_fit(f)
         @test keys(f.ols) == (:coefficients,:stderr,:covariance,:dof,:sigma)
-        @test keys(f.hac) == (:coefficients,:stderr,:covariance,:terms,:lags,:nrows,:dof,
+        @test keys(f.hac) == (:coefficients,:stderr,:covariance,:terms,:names,:lags,:nrows,:dof,
                               :warmup,:output,:horizon)
         @test f.ols.coefficients ≈ [1.,2.]
         @test f.ols.sigma^2 ≈ 14/3

@@ -5,7 +5,7 @@ using NonlinearIdentification, Test
     col(i; start=1) = [parse(Float64, row[i]) for row in raw[start:end]]
     d = Experiment(col(3), col(2), 0.25; timestamps=10.0:0.25:10.75,
                    yunits=["rad/s"], availability=:scheduled)
-    m = fitted(NARX(Term[Y(1), U(1)]), d, [0.5, 2.0])
+    m = Model(NARX(Term[Y(1), U(1)]), d, [0.5, 2.0])
     p = predict(m, d)
     @test p isa Prediction
     @test p.values[1,2:end] == col(4; start=2) == [4., 8., -3.]
@@ -30,7 +30,11 @@ using NonlinearIdentification, Test
     ext = simulate(m, vec(d.u); history=prefix(d,2))
     @test ext.values[1,3:end] == [8., 2.]
     @test ext.initialization == 2
-    @test_throws ArgumentError simulate(m, d)
+    # A record alone gives its own start and inputs. Its later outputs do not matter.
+    @test isequal(simulate(m, d).values, s.values) && isequal(simulate(m, d; start=2).values, ext.values)
+    changed = Experiment([d.y[1,1], 99., -99., 99.], d.u, d.Ts; id=d.id, timestamps=d.timestamps, yunits=d.yunits, availability=d.availability)
+    @test isequal(simulate(m, changed).values, s.values)
+    @test_throws ArgumentError simulate(m, d; start=0)
     @test_throws ArgumentError simulate(m, d.u; history=d)
     @test_throws ArgumentError simulate(m, d.u; history=prefix(d,0))
     @test_throws ArgumentError simulate(m, d.u; history=prefix(d,4))
@@ -51,7 +55,7 @@ end
 @testset "Coupled recursion, autonomous and zero-history models" begin
     d = Experiment([1. 0 0 0; 2. 0 0 0], [1., 3., -2., 4.], 0.1)
     s = NARX([Term[Y(1,1), Y(1,2), U(1)], Term[Y(1,2), Y(1,1), U(1)^2]])
-    m = fitted(s, d, [[0.52,0.12,0.18], [0.35,-0.20,0.1]])
+    m = Model(s, d, [[0.52,0.12,0.18], [0.35,-0.20,0.1]])
     path = simulate(m, d.u; history=prefix(d,1))
     a, b = 1.0, 2.0
     for k in 2:4
@@ -62,7 +66,7 @@ end
     @test predict(m, d; horizon=2).values[:,3] ≈ path.values[:,3]
     @test :measured_inputs in path.warnings
     autonomous = Experiment([2., 0., 0., 0.], 1.0)
-    law = fitted(NARX(Term[Y(1)^2]), autonomous, [0.25])
+    law = Model(NARX(Term[Y(1)^2]), autonomous, [0.25])
     a1 = simulate(law, 4; history=prefix(autonomous,1))
     a2 = simulate(law, autonomous.u; history=prefix(autonomous,1))
     @test isequal(a1.values, a2.values)
@@ -70,7 +74,7 @@ end
     static = Experiment(zeros(Float32, 4), Float32[2,3,4,5], 0.5;
                         timestamps=2.0:0.5:3.5)
     s0 = NARX(Term[U(0)^2]; contemporaneous=[1])
-    law0 = fitted(s0, static, Float32[2])
+    law0 = Model(s0, static, Float32[2])
     base = simulate(law0, static.u)
     @test base.values == 2 .* static.u.^2
     @test base.initialization == 0 && all(base.valid)
@@ -80,7 +84,7 @@ end
 
 @testset "Instability is never clipped or hidden" begin
     d = Experiment([1., 2., 3., 4., 5.], 1.0)
-    m = fitted(NARX(Term[Y(1)]), d, [2.])
+    m = Model(NARX(Term[Y(1)]), d, [2.])
     p = simulate(m, length(d); history=prefix(d,1), limit=4)
     @test p.status === :diverged && p.first_invalid == p.failed_step == 4
     @test p.valid == [false,true,true,false,false]
@@ -89,18 +93,18 @@ end
     q = predict(m, d; horizon=3, limit=3.)
     @test q.first_invalid == 4 && q.failed_step == 3 && !any(q.valid)
     @test predict(m, d; limit=4).first_invalid == 4
-    blowup = fitted(NARX(Term[Y(1)^2]), d, [1e300])
+    blowup = Model(NARX(Term[Y(1)^2]), d, [1e300])
     fail = simulate(blowup, length(d); history=prefix(d,1))
     @test :nonfinite in fail.warnings && fail.first_invalid == 3
-    invalid = fitted(NARX(Term[basis(:bad, x -> log(-x), Y(1))]), d, [1.])
+    invalid = Model(NARX(Term[basis(:bad, x -> log(-x), Y(1))]), d, [1.])
     @test :domain_error in predict(invalid, d).warnings
-    buggy = fitted(NARX(Term[basis(:throws, x -> error("callback bug"), Y(1))]), d, [1.])
+    buggy = Model(NARX(Term[basis(:throws, x -> error("callback bug"), Y(1))]), d, [1.])
     @test_throws ErrorException predict(buggy, d)
 end
 
 @testset "Specified and seeded innovations" begin
     d = Experiment([0., 2., 0., 0.], zeros(4), 1.0)
-    m = fitted(NARX(Term[U(1), E(1)]), d, [0.2,0.5])
+    m = Model(NARX(Term[U(1), E(1)]), d, [0.2,0.5])
     h = prefix(d,1)
     path = simulate(m, d.u; history=h, noise=[2.,4.,8.])
     @test path.values[1,2:end] == [2., 5., 10.]

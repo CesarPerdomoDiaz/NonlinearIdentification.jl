@@ -92,7 +92,7 @@ end
     d = Experiment([0.,1.,1.],ones(3),1.)
     count = Ref(0)
     f = ParametricMap(:gain,(p,x)->(count[]+=1; p[1]*x),[U(1)])
-    base = fitted(NARX([U(1)]),d,[1.])
+    base = Model(NARX([U(1)]),d,[1.])
     for bad in ("1",['1'],Any['1'],missing,[missing],[true],[1+0im],[:a],
                 [NaN],Dict(:a=>1.),Set([1.]),reshape([1.],1,1),Iterators.repeated(1.))
         @test_throws ArgumentError map_residuals(f,d,bad)

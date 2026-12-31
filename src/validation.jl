@@ -101,7 +101,7 @@ function metrics(p::Prediction, d::Experiment; start::Integer=p.initialization +
                  stop::Integer=length(d))
     rows, nfinite = _score_window(p, d, start, stop)
     n = length(rows)
-    return map(axes(d.y, 1)) do j
+    return Table(:metrics, map(axes(d.y, 1)) do j
         y = Float64.(@view d.y[j, rows])
         e = Float64.(@view p.values[j, rows]) .- y
         if nfinite != n || !all(isfinite, e)
@@ -135,7 +135,7 @@ function metrics(p::Prediction, d::Experiment; start::Integer=p.initialization +
         end
         return (; rmse, mae, bias, p95=_empirical_quantile(sort!(abs.(e)), 0.95),
                 fit=quality, n, nfinite)
-    end
+    end)
 end
 
 # Rescaling the operands *before* squaring preserves Pearson correlations
@@ -412,7 +412,7 @@ function paired_bootstrap(a::AbstractVector, b::AbstractVector;
         end
         replicates[r] = _score_mean(sample)
     end
-    return (; estimate, lower, upper, block, draws, seed, level, replicates, stderr, dof)
+    return Report(:paired_bootstrap, (; estimate, lower, upper, block, draws, seed, level, replicates, stderr, dof))
 end
 
 function _validation_segment(d, rows)
@@ -627,7 +627,7 @@ function _validation_fold(spec, estimator, train, val, weighting, objective, hor
                 coefficients=Vector{Float64}[], scaling=nothing, scores=NamedTuple[], loss=Inf,
                 stops=Symbol[], ranks=Int[], conditions=Float64[], initial_stops=Symbol[])
     end
-    iterative = result isa NamedTuple
+    iterative = result isa Union{NamedTuple,Report}
     converged = !iterative || result.converged
     m = iterative || !isnothing(direct_opts) ? result.model : result
     scaling = isnothing(direct_opts) ? nothing : result.scaling
@@ -796,7 +796,7 @@ function tune(candidates, trials; refit::Bool=false, kwargs...)
     cv = _tune(candidates, records, nothing; kwargs...)
     model, refit_failure, refit_warnings = refit && !isnothing(cv.chosen) ?
         _refit_chosen(cv, records) : (nothing, nothing, Symbol[])
-    (; cv..., model, refit_failure, refit_warnings)
+    Report(:tune, (; cv..., model, refit_failure, refit_warnings))
 end
 
 # Report a failed refit as compare_direct does. The folds stay readable. The
@@ -812,7 +812,7 @@ function _refit_chosen(cv, records)
         _refit_failure(err) || rethrow()
         return nothing, err, Symbol[]
     end
-    iterative = result isa NamedTuple
+    iterative = result isa Union{NamedTuple,Report}
     iterative && !result.converged && return nothing,
         EstimationError(result.reason, "the refit on all records did not converge"), result.warnings
     m = iterative ? result.model : result

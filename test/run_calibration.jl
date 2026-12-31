@@ -171,21 +171,6 @@ end
     @test isfinite(first(failure.scores)) && isinf(last(failure.scores))
 end
 
-include(joinpath(@__DIR__,"..","examples","run_calibration_replay.jl"))
-@testset "Balanced calibration replay" begin
-    @test_throws ArgumentError CalibrationReplay.replay(0)
-    @test_throws ArgumentError CalibrationReplay.replay(true)
-    d,_ = CalibrationReplay.sample!(Ref(UInt32(418121)),1)
-    @test length(d) == 38 && iszero(d.y[1,1:2]) && iszero(d.u[1,end-1:end])
-    panel = CalibrationReplay.replay(1)
-    @test panel.hits == [1,0,0]
-    @test panel.linear == 0 && panel.quadratic == 1
-    @test all(x -> ismissing(x.se),panel.coverage)
-    @test [x.mean for x in panel.paired] == [0.,-1.,-1.]
-    @test [x.mean for x in panel.halfwidth] ≈
-        [0.2880013479177129,0.2880013479177129,0.16443288670488526]
-end
-
 @testset "Messages for unequal runs name a remedy that works" begin
     bench(i,n) = (u = sin.((1:n) .* (0.13+0.002i)); Experiment([0.;(1+0.02sin(i)) .* u[1:end-1]],u,0.1;id="run-$i",yunits="bar",unames=:valve))
     specs = (linear=NARX([constant(),U(1)]),)
