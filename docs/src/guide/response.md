@@ -79,7 +79,7 @@ runs = dye.(["run 1", "run 2", "run 3"], 11:13)
 candidates = [
     "straight" => Volterra(ulags=1:60, degree=1),
     "with squares" => Volterra(ulags=1:60, degree=2),
-    "equation" => (NARX(ylags=1:3, ulags=1:1, elags=1:3), ELS()),
+    "equation" => (NARX(ylags=1:3, ulags=1:3, elags=1:3), ELS()),
 ]
 tune(candidates, runs)
 ```
@@ -93,11 +93,18 @@ or 10 with `degree=3`.
 
 ## How sure are the kernels?
 
-The printed model shows the *likely error* of each kernel, relative to its size. In a program it is `model.series[1].uncertainty`. In 144 simulated fits with noise that is independent from
-sample to sample, the true error was at most 1.4 times this number. In 144 more with noise that changes slowly, it was more than 1.5 times this number in one of ten fits, and 5 times in the worst. All of these carried the
-warning `:dependent_errors`, so take the number as too small if you see it.
+The printed model shows the *likely error* of each kernel, relative to its size. In a program it is `model.series[1].uncertainty`. How far can you trust it? In simulated fits
+with 1,500 samples it depended on the input and the noise:
 
-It assumes that the system *is* such a series, so it knows nothing of what the series cannot express.
+| Input | Noise | The true error of a kernel was more than 1.5 times this number in |
+|:--|:--|:--|
+| changes quickly, or every five or ten samples | independent from sample to sample | 4 of 546 fits, 2 times at worst |
+| changes slowly (neighbouring samples correlate by 0.9 or more) | independent from sample to sample | 41 of 348 fits, 5 times at worst. Always kernel 2, and 16 of the 41 had no warning |
+| any | changes slowly | 21 of 144 fits, 3.4 times at worst. All of them carried `:dependent_errors` |
+
+So do not read kernel 2 if the input changes slowly.
+
+The number belongs to all inputs together, and the kernel of a weak input can be further off. It also assumes that the system *is* such a series, so it knows nothing of what the series cannot express.
 
 A kernel can be uncertain and the model still predict well. Slow inputs do not show the fine shape of the kernels, and for other slow inputs that shape does not matter.
 
@@ -113,9 +120,10 @@ They are printed with the model and stand in `model.series[1].warnings`:
 
 | Warning | Meaning | What to do |
 |:--|:--|:--|
-| `:dependent_errors` | Neighbouring errors are alike. Either the noise changes slowly, or the model misses something: older inputs, inputs before the first lag, a higher degree, or a system that is no such series. | Try a longer memory and a higher degree. If the unexplained part stays large, see the next section. If you know that the noise is slow, the kernels are fine, but their likely error is too small. |
+| `:dependent_errors` | Neighbouring errors are alike. Either the noise changes slowly, or the runs have different levels, or the model misses something: older inputs, a higher degree, or a system that is no such series. | Try a longer memory and a higher degree. If the unexplained part stays large, see the next section. If you know that the noise is slow and no controller was at work, the kernels are fine, but their likely error is too small. |
+| `:late_start` | Inputs that are more recent than the first lag act on the output. | Begin `ulags` earlier. If you left them out on purpose, for a forecast, ignore the warning. |
 | `:short_memory` | Inputs older than the last lag still act, or the output never forgets, or it drifts. | A longer range of `ulags`. If it takes more than 2,000 lags, [`downsample`](@ref) first. For an output that never forgets, take a [`NARX`](@ref). Subtract a drift that you know. |
-| `:feedback` | The errors are related to *later* inputs. A controller computes the input from the output, or the input of the same instant acts. | See [Use recordings from a control loop](@ref). Do not trust the kernels unless a set point moved the input a lot. |
+| `:feedback` | The errors foretell *later* inputs. A controller computes the input from the output, or the input of the same instant acts. Rarely, much noise on the measured input looks the same. | See [Use recordings from a control loop](@ref). The kernels can only be right if something else, such as a set point, moved the input a lot. |
 | `:weak_excitation` | The recording does not show the kernels well. The input moves in too few ways, or the range of lags begins with a long dead time. | Move the input more often and more irregularly, begin `ulags` behind the dead time. Do not read the kernels. |
 | `:few_levels` | The input has too few levels for this degree. | More levels. As long as the input keeps to the same levels, the model still predicts. |
 | `:rough_kernel` | Kernel 2 or 3 may be finer than its smooth functions. | Do not read it. If only a few single lags act, a [`NARX`](@ref) with [`FROLS`](@ref) finds them. |
@@ -125,8 +133,8 @@ They are printed with the model and stand in `model.series[1].warnings`:
 
 - **If a short equation does the job.** An equation has a few numbers that you can read and check against physics. It also learns from the last measured output, so its next-step forecast can correct for disturbances. This model never looks at the output.
 - **If the system never forgets.** The level of a tank without a drain is the sum of everything that went in. The same holds for a position driven by a speed.
-- **If a controller computes the input from the output.** The fit can then find the controller instead of the system, with the wrong sign. The warning `:feedback` came in all simulated loops in which `ulags` began at 1. Never begin at 0
-  there: the kernels were wrong, and in most loops no `:feedback` came.
+- **If a controller computes the input from the output** and nothing else moves it. The fit then finds the controller instead of the system, with the wrong sign. If a set point moves the input a lot, kernel 1 can be right:
+  it was off by more than 30 % in one of 135 simulated loops with slow noise of the simplest kind, and more often with other noise. The warning `:feedback` came in every loop that was wrong. Never begin `ulags` at 0 there: the kernels were always wrong, and often without `:feedback`.
 - **If the past decides which way it goes:** play in a gear, magnetic hysteresis, a relay, two positions of rest. In simulated tests with play and with a relay the series missed 25 to 40 % and more than 80 % of the output.
 - **If the curve has a sharp corner**, such as a dead zone or a hard stop. With `degree=3` it missed a quarter of the output behind a dead zone.
 - **Outside the range of the fit.** Powers grow fast. One model of a saturation had a `fit` of 98 within its range, and of 18, 6 and −4 at twice the input in three repeats. The prediction then carries `:outside_range`.
@@ -135,11 +143,10 @@ They are printed with the model and stand in `model.series[1].warnings`:
 - **If the input is measured with much noise, or the system changes** during the recording. Noise on the input makes the kernels too small, with a third of its spread by about a tenth. A gain that doubles half way comes out as something
   between the two.
 
-**One failure that we know has no warning:** a slow part that hides in the noise. In a simulated system 30 % of the gain acted slowly, over 200 samples. With quick random inputs and 10 % noise the fit found three quarters of the gain and reported an error of 1 to 2 %, with
-a longer memory too. Hold the input for long times now and then, or such a part cannot be seen.
+**One failure that we know has no warning:** a slow part that hides in the noise. In a simulated system 30 % of the gain acted slowly, over 200 samples. With quick random inputs, 10 % noise and 1,500 samples the fit found three quarters of the gain and
+reported an error of 1 to 2 %. A longer memory helped only together with more samples. Hold the input for long times now and then, which shows such a part and brings a warning.
 
-To forecast `h` samples ahead the model needs the inputs of these samples. `Volterra(ulags=h:60)` does without them. It forecasts from what is known now and is less accurate, because the last inputs count too. It warns with
-`:dependent_errors` for the same reason.
+To forecast `h` samples ahead the model needs the inputs of these samples. `Volterra(ulags=h:60)` does without them and forecasts from what is known now. It is less accurate, because the last inputs count too, and it warns with `:late_start`.
 
 ## Two names
 
@@ -151,6 +158,6 @@ The idea to expect kernels that are smooth and die out comes from Birpoutsoukis,
 affordable: 1,000 lags and 5,000 samples took 20 seconds. Products that form *before* the memory get functions of their own, because a curve at the input puts its whole kernel on the diagonal. And neighbouring errors may be alike.
 
 !!! details "How well is this tested? (synthetic evidence)"
-    All examples are simulated, with known kernels. The estimate was compared with an independently written calculation, and the sums over the kernels with the predictions of the model. The 288 fits had 1,500 samples and noise of 20 % of the
-    output: three kinds of memory, a curve behind or before it, three kinds of input, two kinds of noise, and 8 repeats of each. Of the 144 fits with independent noise, 4 carried a warning without need.
+    All examples are simulated, with known kernels. The estimate was compared with an independently written calculation, and the sums over the kernels with the predictions of the model. The 1,038 fits in the table had noise of 10 or 20 % of the
+    output, seven kinds of memory, a curve behind or before it, and 8 or 30 repeats of each. Of the 546 in the first row 4 carried a warning without need.
     No recording of a real machine has tested this yet.
