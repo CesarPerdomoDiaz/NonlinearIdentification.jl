@@ -870,268 +870,354 @@ function _light_null(B, w, d, cut)
     return N
 end
 
+# A least squares problem as `_solve` got it, and how precise its numbers are.
+struct _Problem{T, S, M <: AbstractMatrix{T}, V <: AbstractVector{T}, R}
+    X::M
+    y::V
+    model_type::Type{S}                   # of the records and coefficients. X can be wider.
+    spacing::Float64                      # of the coarsest signal, see `_design_spacing`
+    grades::Vector{Int}                   # of signals of unlike precision, see `_grades`
+    weighted::Bool                        # by records
+    online_factor::Bool                   # X is the triangular factor of a live fit
+    replay::R                             # how to read the records again, or nothing
+    compressed::Bool                      # X is a factor of more rows
+end
+
+# What the solver knows about a design before it solves. The design is A .* 2.0.^ex' and the response z .* 2.0^ey. The types M and V are
+# those of the design and response as given, so that Julia compiles each step once, and not again for a scaled copy.
+struct _Inspected{T, M <: AbstractMatrix{T}, V <: AbstractVector{T}}
+    A::Union{M, Matrix{T}}
+    z::Union{V, Vector{T}}
+    ex::Union{Int, Vector{Int}}           # one exponent for all columns, or one for each
+    ey::Int
+    penalty::Vector{T}                    # the root of the ridge penalty on each coefficient, empty without one
+    imbalanced::Bool                      # the penalty and the data are too far apart to stack them
+    values::Vector{T}                     # the singular values of A
+    largest::T                            # the largest of them before any shift of the columns
+    suspect::Bool                         # the design could be weak. Only then the fields below are known.
+    lengths::Vector{T}                    # of the columns of A
+    shifts::Union{Nothing, Vector{Int}}   # what gave the columns similar lengths, if they had not
+    floors::NTuple{2, Float64}            # rounding near the smallest number, in the records and in a factor of them
+    factors::Union{Nothing, LinearAlgebra.SVD{T, T, Matrix{T}, Vector{T}}}
+    refined::Union{Nothing, _Refined{T}}  # a better decomposition, if a direction is weak
+    rotation::Union{Nothing, Matrix{T}}   # what turned the columns in a replay of the records
+end
+
 # The rank is that of the design before ridge, with columns of unit length.
 # QR is fast on full-rank systems. When rank is lost, SVD gives the solution
 # of least norm in physical units.
 #
 # `spacings` are those of the signals in each term, if a record is coarser than the design, and `rounding`
 # is what their rounding does to each column beyond that, see `_RecordRounding`.
+#
+# Returns the coefficients, the rank, the condition and the rank decision.
 function _solve(
-        X, y, ts, opt::LeastSquares; online_factor = false, replay = nothing, model_type = eltype(X), wide = nothing,
+        X, y, ts, opt::LeastSquares; online_factor = false, replay = nothing, model_type::Type{S} = eltype(X), wide = nothing,
         weighted = false, spacings = nothing, rounding = nothing
-    )
-    T = eltype(X)
-    n, p = size(X)
+    ) where {S}
+    T, p = eltype(X), size(X, 2)
     p == 0 && return T[], 0, Inf, (; rank = 0, range = 0:0, ratio = 0.0, volume = 0.0, share = NaN, inner = 0:0, rtol = 0.0, plain = 0.0)
-    spacing, grades = _design_spacing(model_type, spacings), _grades(model_type, spacings)
+    compressed = !isnothing(replay) && _compressed(X, replay.ds, replay.w)
+    P = _Problem(X, y, model_type, _design_spacing(S, spacings), _grades(S, spacings), weighted, online_factor, replay, compressed)
+    s = _inspect(P, ts, opt)
+    decision, basis, sharp = _design_rank(P, s, rounding)
+    rank, condition = decision.rank, _condition(s, sharp, decision.rank)
+    if !isempty(s.penalty)
+        # A single column of zeros. The penalty alone decides, so it asks for zero.
+        rank < p && !s.suspect && return zeros(T, p), rank, condition, decision
+        # A design that is weak for its records and not for its own numbers has not been refined.
+        faint = P.spacing > eps(S) && decision.ratio < sqrt(P.spacing)
+        s.imbalanced || rank < p || !isnothing(s.refined) || faint || (opt.method === :svd && s.suspect) ||
+            return _strong_ridge(P, s, opt), rank, condition, decision
+        coefficients, decision = _weak_ridge(P, s, opt.ridge, decision, basis)
+        return coefficients, rank, condition, decision
+    end
+    # Columns that hold no data take no part in the choice of the solver.
+    live = !online_factor ? (1:0) : isempty(s.lengths) ? (1:p) : findall(!iszero, s.lengths)
+    if !isempty(live) && rank == length(live)
+        b = zeros(T, p)
+        b[live] = _triangular_solution(view(s.A, :, live), s.z)
+        return _unshift!(b, s.ex, s.ey), rank, condition, decision
+    end
+    b, left = _plain_solution(P, s, opt.method, rank, wide)
+    # The rows of an idle input can be so light that its share of the response is only
+    # rounding. A copy in a tiny unit gets its small share in the next step.
+    online_factor && s.suspect && (b[abs.(b) .* s.lengths .<= p * eps(T) * norm(s.z)] .= 0)
+    if !isnothing(s.shifts) && rank < p
+        spacing = isempty(P.grades) ? P.spacing : Float64(eps(T))
+        b = _least_norm(s.A, s.rotation, s.z, left, b, view(basis, :, 1:rank), s.shifts, s.lengths, spacing)::Vector{T}
+    end
+    # The solution of least norm gives an input that never moved no share.
+    s.suspect && (b[iszero.(s.lengths)] .= 0)
+    return _unshift!(b, s.ex, s.ey), rank, condition, decision
+end
+
+# From the numbers that the solver worked with back to coefficients.
+function _unshift!(b, ex, ey)
+    all(==(ey), ex) || (b .= _ls_restore.(b, ey .- ex))
+    all(isfinite, b) || throw(EstimationError(:overflow, "coefficient overflow, rescale the signals"))
+    return b
+end
+
+# The penalty and whether it is imbalanced, see `_Inspected`.
+function _ridge_weights(P::_Problem{T, S}, ts, opt) where {T, S}
+    weight = T(sqrt(opt.ridge))
+    isfinite(S(weight)) || throw(EstimationError(:overflow, "ridge weight above working range"))
+    iszero(S(weight)) && throw(EstimationError(:underflow, "ridge weight below working range"))
+    penalty = T[(!opt.penalize_intercept && t.kind == :one) ? 0 : weight for t in ts]
+    peaks = isnothing(P.replay) || isnothing(P.replay.ranges) ? P.X : _block_peaks(S, P.replay.ranges)
+    return penalty, _ridge_imbalance(peaks, penalty, _record_penalty(S(weight), P.replay))
+end
+
+# Find the singular values. If they, the units or the penalty leave a doubt about the design, bring its columns to similar length,
+# so that `_design_rank` can look closer.
+function _inspect(P::_Problem{T, S, M, V}, ts, opt) where {T, S, M, V}
+    (; X, y, replay) = P
+    n, p = size(X)
     A, ex = _ls_operand(X)
     z, ey = _ls_operand(y)
-    xpower = isnothing(replay) ? 0 : replay.powers[1]
-    ex += xpower
-    isnothing(replay) || (ey += replay.powers[2])
-    penalized, imbalanced = _penalized(ts, opt), false
-    if penalized
-        weight = T(sqrt(opt.ridge))
-        isfinite(model_type(weight)) || throw(EstimationError(:overflow, "ridge weight above working range"))
-        iszero(model_type(weight)) && throw(EstimationError(:underflow, "ridge weight below working range"))
-        penalty = T[(!opt.penalize_intercept && t.kind == :one) ? 0 : weight for t in ts]
-        peaks = isnothing(replay) || isnothing(replay.ranges) ? X : _block_peaks(model_type, replay.ranges)
-        imbalanced = _ridge_imbalance(peaks, penalty, _record_penalty(model_type(weight), replay))
-    end
+    xpower, ypower = isnothing(replay) ? (0, 0) : (replay.powers[1], replay.powers[2])
+    ex, ey = ex + xpower, ey + ypower
+    penalty, imbalanced = _penalized(ts, opt) ? _ridge_weights(P, ts, opt) : (T[], false)
     values = svdvals(A)
-    rotation = refined = first_svd = shifts = nothing
-    lengths, stored, factor = T[], 0.0, 0.0
-    compressed = !isnothing(replay) && _compressed(X, replay.ds, replay.w)
     largest = first(values)
     rows = isnothing(replay) ? n : sum(d -> length(d) - replay.w, replay.ds)
     # Near underflow rounding is absolute, and it can decide the rank of a strong design too. No
     # column is shorter than the smallest singular value.
-    suspect = _maybe_weak(n, p, values, spacing) ||
-        p > 1 && ldexp(Float64(last(values)), ex) * sqrt(eps(model_type)) < _stored_floor(model_type, rows)
+    suspect = _maybe_weak(n, p, values, P.spacing) ||
+        p > 1 && ldexp(Float64(last(values)), ex) * sqrt(eps(S)) < _stored_floor(S, rows)
     # An SVD of columns of very different length rounds the short ones.
     uneven = opt.method === :svd && p > 1 && !isnothing(_column_shifts(norm.(eachcol(A))))
-    if suspect || uneven || imbalanced
-        # Different units alone can make a sound design look weak. Work in
-        # columns of similar length, with the penalty in the same columns.
-        suspect = true
-        lengths = norm.(eachcol(A))
-        stored = _underflow_doubt(lengths, _stored_floor(model_type, rows), ex)
-        if online_factor || compressed
-            # A lift for record weights also scales rows that are already rounded.
-            lift = isnothing(replay) ? 0 : first(_weight_exponents(replay.weighting))
-            factor = _underflow_doubt(lengths, _factor_floor(T), ex - xpower - lift)
-        end
-        shifts = _column_shifts(lengths, grades)
-        if !isnothing(shifts)
-            A = ldexp.(A, transpose(shifts))
-            lengths = ldexp.(lengths, shifts)
-            ex = ex .- shifts
-        end
-        first_svd = _svd(A)
-        values = first_svd.S
+    suspect || uneven || imbalanced || return _Inspected{T, M, V}(
+        A, z, ex, ey, penalty, false, values, largest, false, T[], nothing, (0.0, 0.0), nothing, nothing, nothing
+    )
+    lengths = norm.(eachcol(A))
+    stored, factor = _underflow_doubt(lengths, _stored_floor(S, rows), ex), 0.0
+    if P.online_factor || P.compressed
+        # A lift for record weights also scales rows that are already rounded.
+        lift = isnothing(replay) ? 0 : first(_weight_exponents(replay.weighting))
+        factor = _underflow_doubt(lengths, _factor_floor(T), ex - xpower - lift)
     end
+    # Different units alone can make a sound design look weak. Work in
+    # columns of similar length, with the penalty in the same columns.
+    shifts = _column_shifts(lengths, P.grades)
+    if !isnothing(shifts)
+        A = ldexp.(A, transpose(shifts))
+        lengths = ldexp.(lengths, shifts)
+        ex = ex .- shifts
+    end
+    factors = _svd(A)
+    A, z, refined, rotation = _resolve_weak(P, A, z, ex, ey, factors, factor)
+    values = isnothing(refined) ? factors.S : refined.values
+    return _Inspected{T, M, V}(
+        A, z, ex, ey, penalty, imbalanced, values, largest, true, lengths, shifts, (stored, factor), factors, refined, rotation
+    )
+end
+
+# Turn a weak direction into a column of its own, which keeps its digits. A compressed design has lost them, so read the records again.
+# Returns the design and response to go on with, their decomposition and the rotation.
+function _resolve_weak(P::_Problem{T, S}, A, z, ex, ey, factors, factor) where {T, S}
     # Noise can make equal columns of a factor look independent.
-    if _weak_direction(A, values) || (compressed && factor > eps(T))
-        # The widened ridge factor already represents every original
-        # Float32 row in Float64. Its compact buffer is not a replay panel.
-        if !compressed || T !== model_type
-            refined = _refined_svd(A, first_svd)
-        else
-            rotation = first_svd.Vt
-            kx, ky = _weight_exponents(replay.weighting)
-            _replay_ls!(X, replay, rotation, ex .+ kx, ey + ky)
-            A, z = X, y
-            refined = _refinement(A)
-        end
-        values = refined.values
-    end
+    _weak_direction(A, factors.S) || (P.compressed && factor > eps(T)) || return A, z, nothing, nothing
+    # The widened ridge factor already represents every original
+    # Float32 row in Float64. Its compact buffer is not a replay panel.
+    P.compressed && T === S || return A, z, _refined_svd(A, factors), nothing
+    _replay_turned!(P, factors.Vt, ex, ey)
+    return P.X, P.y, _refinement(P.X), factors.Vt
+end
+# Overwrite X and y with a factor of the original rows in turned columns. With coefficients y becomes their residual.
+function _replay_turned!(P, rotation, ex, ey, coef = nothing)
+    kx, ky = _weight_exponents(P.replay.weighting)
+    return _replay_ls!(P.X, P.replay, rotation, ex .+ kx, ey + ky, coef)
+end
+
+# The rank decision, and for a suspect design its right singular vectors: those that belong to the solution, and
+# those that are precise in every column.
+function _design_rank(P, s, rounding)
+    s.suspect && return _suspect_rank(P, s, rounding)
+    (; spacing, grades) = P
+    p = size(P.X, 2)
     # A row-compressed QR factor has the same singular values as its original
     # design. Keep the physical model precision for both cutoffs and
     # for the QR/SVD choice even when the working factor was widened.
     decision = (;
-        rank = count(>(p * spacing * first(values)), values),
+        rank = count(>(p * spacing * first(s.values)), s.values),
         range = p:p, ratio = 1.0, volume = NaN, share = NaN, inner = p:p, rtol = p * spacing, plain = 1.0,
     )
-    basis = sharp = nothing
-    if suspect
-        # A replay has returned to the original rows. The factor is all there
-        # is for an online fit and for a widened ridge factor.
-        extra = _further_doubt(online_factor || T !== model_type ? max(stored, factor) : stored, p, T, model_type, online_factor, weighted, grades)
-        G = isnothing(refined) ? first_svd : refined
-        basis = _clear_idle!(isnothing(rotation) ? Matrix(G.V) : rotation' * G.V, lengths)
-        sharp = isnothing(refined) ? basis :
-            _clear_idle!(isnothing(rotation) ? refined.basis : rotation' * refined.basis, lengths)
-        moves = Float64[]
-        if !isnothing(rounding)
-            units = svdvals(_unit_columns(sharp, values, lengths))
-            moves = _asked_moves(rounding, units, p * spacing * first(units), lengths, ex, grades)
-        end
-        decision = _rank_decision(sharp, values, lengths, spacing; extra, grades, moves)
-    elseif decision.rank < p
+    if decision.rank < p
         decision = (; decision..., range = decision.rank:decision.rank, ratio = 0.0, inner = decision.rank:decision.rank, plain = 0.0)
-    elseif !isnothing(rounding)
+    elseif p > 1 && !isnothing(rounding)
         # A strong design can still lose a rank to the rounding of a level or in a function. The columns as they
         # are give a lower limit for the smallest value of columns of unit length, which often is enough.
-        unshifted = norm.(eachcol(A))
-        lowest = Float64(last(values)) / Float64(maximum(unshifted))
-        if p > 1 && _asked(rounding, lowest, p * spacing * sqrt(p), unshifted, ex, grades)
-            R = qr(A).R
-            units = svdvals(Float64.(R) ./ transpose(Float64.(unshifted)))
-            moves = _asked_moves(rounding, units, p * spacing * first(units), unshifted, ex, grades)
-            if !isempty(moves)
-                G = _svd(R)
-                decision = _rank_decision(
-                    Matrix(G.V), G.S, unshifted, spacing; grades, moves,
-                    extra = _further_doubt(0.0, p, T, model_type, online_factor, weighted, grades)
-                )
-            end
-        end
+        lengths = norm.(eachcol(s.A))
+        lowest = Float64(last(s.values)) / Float64(maximum(lengths))
+        _asked(rounding, lowest, p * spacing * sqrt(p), lengths, s.ex, grades) || return decision, nothing, nothing
+        R = qr(s.A).R
+        units = svdvals(Float64.(R) ./ transpose(Float64.(lengths)))
+        moves = _asked_moves(rounding, units, p * spacing * first(units), lengths, s.ex, grades)
+        isempty(moves) && return decision, nothing, nothing
+        G = _svd(R)
+        extra = _further_doubt(0.0, p, eltype(P.X), P.model_type, P.online_factor, P.weighted, grades)
+        decision = _rank_decision(Matrix(G.V), G.S, lengths, spacing; grades, moves, extra)
     end
-    rank = decision.rank
-    condition = if rank < p
-        Inf
-    elseif isnothing(shifts)
-        Float64(first(values) / last(values))
+    return decision, nothing, nothing
+end
+function _suspect_rank(P::_Problem{T, S}, s, rounding) where {T, S}
+    (; spacing, grades) = P
+    p = size(P.X, 2)
+    # A replay has returned to the original rows. The factor is all there
+    # is for an online fit and for a widened ridge factor.
+    floors = P.online_factor || T !== S ? maximum(s.floors) : first(s.floors)
+    extra = _further_doubt(floors, p, T, S, P.online_factor, P.weighted, grades)
+    G = isnothing(s.refined) ? s.factors : s.refined
+    basis = _clear_idle!(isnothing(s.rotation) ? Matrix(G.V) : s.rotation' * G.V, s.lengths)
+    sharp = isnothing(s.refined) ? basis :
+        _clear_idle!(isnothing(s.rotation) ? s.refined.basis : s.rotation' * s.refined.basis, s.lengths)
+    moves = Float64[]
+    if !isnothing(rounding)
+        units = svdvals(_unit_columns(sharp, s.values, s.lengths))
+        moves = _asked_moves(rounding, units, p * spacing * first(units), s.lengths, s.ex, grades)
+    end
+    return _rank_decision(sharp, s.values, s.lengths, spacing; extra, grades, moves), basis, sharp
+end
+
+# The largest singular value of the design in physical units over the smallest.
+function _condition(s, sharp, rank)
+    rank < size(s.A, 2) && return Inf
+    isnothing(s.shifts) && return Float64(first(s.values) / last(s.values))
+    # The smallest physical singular value is the reciprocal norm of the
+    # inverse, which the shifted factors give without cancellation.
+    inverse = ldexp.(Float64.(sharp), s.shifts) ./ transpose(Float64.(s.values))
+    return all(isfinite, inverse) ? min(floatmax(Float64), Float64(s.largest) * opnorm(inverse)) : floatmax(Float64)
+end
+
+# A ridge fit in which the penalty settles directions that the data hardly show, see `_ridge_system`.
+# Returns the coefficients and the rank decision.
+function _weak_ridge(P::_Problem{T, S}, s, ridge, decision, basis) where {T, S}
+    (; spacing, grades) = P
+    p = size(P.X, 2)
+    G = isnothing(s.refined) ? s.factors : s.refined
+    # Float32 factors know a weak direction only to about 1e-7 of the contributions
+    # along it, which can be thousands of times the response. Lost or not, the
+    # penalty then settles the wrong direction.
+    if T === Float32
+        G = _svd(Float64.(s.A))
+        basis = _clear_idle!(Matrix(G.V), s.lengths)
+    end
+    # The penalty alone decides about a column of zeros, so it asks for zero.
+    live = findall(!iszero, s.lengths)
+    isempty(live) && return zeros(T, p), decision
+    powers = (s.ex .* ones(Int, p))[live]
+    # Unit length for the coarsest columns, and the weights of the rank decision for finer ones.
+    units = isempty(grades) ? s.lengths : ldexp.(s.lengths, -grades)
+    K = _ridge_system(G.S, basis[live, :], units[live], decision, powers, s.penalty[live], ridge, spacing, decision.rtol, isempty(grades) ? grades : grades[live])
+    first_fit = _ridge_step(K, G.U' * s.z, zeros(T, length(live)))
+    # Directions taken out must not enter the residual, or the other terms would
+    # fit what they add.
+    u = first_fit .* K.lengths
+    kept = T.((u - K.null * (transpose(K.null) * u)) ./ K.lengths)
+    c = zeros(T, p)
+    c[live] = kept
+    # One correction from the residual of the original rows.
+    r = _residual_of(P, s, c, P.compressed && T === S)
+    # Go on from the first fit itself. Without its dropped part a copy in a tiny
+    # unit would hold a share that its penalty then has to cancel exactly.
+    step = _ridge_step(K, G.U' * r + K.B * (kept .* K.lengths - u), first_fit)
+    # A steady channel beside a constant has the coefficient zero. Extended precision
+    # leaves a residue that explains nothing, and its underflow is no loss.
+    share = abs.(step .* K.lengths)
+    step[(share .<= eps(S) * maximum(share)) .& iszero.(S.(ldexp.(step, s.ey .- powers)))] .= 0
+    coefficients = _ls_restore.(step, s.ey .- powers)
+    b = zeros(eltype(coefficients), p)
+    b[live] = coefficients
+    # The penalty may settle the weak directions of the design.
+    decision.rank == p && (decision = (; decision..., ratio = K.ratio, plain = K.plain))
+    return _ridge_result(T, b)::Vector{T}, decision
+end
+
+# A strong design in columns of unit length. QR treats every column
+# relative to its own length, so the physical ones will do, with the penalty in rows below them.
+function _strong_ridge(P::_Problem{T}, s, opt) where {T}
+    (; X, y, replay) = P
+    n, p = size(X)
+    A, ex = isnothing(replay) || iszero(replay.powers[1]) ? _ls_operand([X;Diagonal(s.penalty)]) :
+        _record_augmented(X, replay.powers[1], s.penalty, replay)
+    z = [s.z;zeros(T, p)]
+    b = if opt.method === :svd
+        _svd_solution(_refined_svd(A), z, p)
+    elseif T === Float32 && n > p && n + p >= 4 && isnothing(replay) && !P.online_factor && iszero(ex) && iszero(s.ey)
+        _ridge_qr32!(A, z, X, y, s.penalty, opt.ridge)
     else
-        # The smallest physical singular value is the reciprocal norm of the
-        # inverse, which the shifted factors give without cancellation.
-        inverse = ldexp.(Float64.(sharp), shifts) ./ transpose(Float64.(values))
-        all(isfinite, inverse) ? min(floatmax(Float64), Float64(largest) * opnorm(inverse)) : floatmax(Float64)
+        _full_solve!(qr(A, ColumnNorm()), z)
     end
-    # A single column of zeros. The penalty alone decides, so it asks for zero.
-    penalized && rank < p && !suspect && return zeros(T, p), rank, condition, decision
-    # A design that is weak for its records and not for its own numbers has not been refined.
-    faint = spacing > eps(model_type) && decision.ratio < sqrt(spacing)
-    if penalized && (imbalanced || rank < p || !isnothing(refined) || faint || (opt.method === :svd && suspect))
-        # Float32 factors know a weak direction only to about 1e-7 of the contributions
-        # along it, which can be thousands of times the response. Lost or not, the
-        # penalty then settles the wrong direction.
-        if T === Float32
-            G = _svd(Float64.(A))
-            basis = _clear_idle!(Matrix(G.V), lengths)
-        end
-        # The penalty alone decides about a column of zeros, so it asks for zero.
-        live = findall(!iszero, lengths)
-        isempty(live) && return zeros(T, p), rank, condition, decision
-        powers = (ex .* ones(Int, p))[live]
-        # Unit length for the coarsest columns, and the weights of the rank decision for finer ones.
-        units = isempty(grades) ? lengths : ldexp.(lengths, -grades)
-        K = _ridge_system(G.S, basis[live, :], units[live], decision, powers, penalty[live], opt.ridge, spacing, decision.rtol, isempty(grades) ? grades : grades[live])
-        first_fit = _ridge_step(K, G.U' * z, zeros(T, length(live)))
-        # Directions taken out must not enter the residual, or the other terms would
-        # fit what they add.
-        u = first_fit .* K.lengths
-        kept = T.((u - K.null * (transpose(K.null) * u)) ./ K.lengths)
-        c = zeros(T, p)
-        c[live] = kept
-        # One correction from the residual of the original rows.
-        if compressed && T === model_type
-            kx, ky = _weight_exponents(replay.weighting)
-            _replay_ls!(X, replay, rotation, ex .+ kx, ey + ky, c)
-            r = y
-        else
-            r = _ls_residual!(similar(z), A, z, c)
-        end
-        # Go on from the first fit itself. Without its dropped part a copy in a tiny
-        # unit would hold a share that its penalty then has to cancel exactly.
-        step = _ridge_step(K, G.U' * r + K.B * (kept .* K.lengths - u), first_fit)
-        # A steady channel beside a constant has the coefficient zero. Extended precision
-        # leaves a residue that explains nothing, and its underflow is no loss.
-        share = abs.(step .* K.lengths)
-        step[(share .<= eps(model_type) * maximum(share)) .& iszero.(model_type.(ldexp.(step, ey .- powers)))] .= 0
-        coefficients = _ls_restore.(step, ey .- powers)
-        b = zeros(eltype(coefficients), p)
-        b[live] = coefficients
-        # The penalty may settle the weak directions of the design.
-        rank == p && (decision = (; decision..., ratio = K.ratio, plain = K.plain))
-        return _ridge_result(T, b), rank, condition, decision
-    elseif penalized
-        # A strong design in columns of unit length. QR treats every column
-        # relative to its own length, so the physical ones will do.
-        A, ex = iszero(xpower) ? _ls_operand([X;Diagonal(penalty)]) :
-            _record_augmented(X, xpower, penalty, replay)
-        z = [z;zeros(T, p)]
+    return _unshift!(b, ex, s.ey)
+end
+
+# Least squares without a penalty, in the columns of A. Also returns the norm of the residual if a correction has found it.
+function _plain_solution(P::_Problem{T, S}, s, method, rank, wide) where {T, S}
+    p = size(P.X, 2)
+    usesvd = method == :svd || rank < p ||
+        (method == :auto && first(s.values) / last(s.values) > inv(sqrt(eps(S))))
+    if !isnothing(wide) && T === Float32 && !usesvd && isnothing(s.refined) && iszero(s.ex) && iszero(s.ey) &&
+            s.A === P.X && s.z === P.y && _weight_exponents(P.replay.weighting) == (0, 0) && _score_range(wide)
+        return _score_solve(P.replay, wide), nothing
     end
-    # Columns that hold no data take no part in the choice of the solver.
-    live = online_factor && !penalized ? (isempty(lengths) ? (1:p) : findall(!iszero, lengths)) : 1:0
-    if !isempty(live) && rank == length(live)
-        b = zeros(T, p)
-        b[live] = _triangular_solution(view(A, :, live), z)
-        all(==(ey), ex) || (b .= _ls_restore.(b, ey .- ex))
-        all(isfinite, b) || throw(EstimationError(:overflow, "coefficient overflow, rescale the signals"))
-        return b, rank, condition, decision
-    end
-    usesvd = opt.method == :svd || rank < p ||
-        (opt.method == :auto && !penalized && first(values) / last(values) > inv(sqrt(eps(model_type))))
-    score = !isnothing(wide) && T === Float32 && !penalized && !usesvd && isnothing(refined) &&
-        iszero(ex) && iszero(ey) && A === X && z === y &&
-        _weight_exponents(replay.weighting) == (0, 0) && _score_range(wide)
-    if usesvd
-        F = !isnothing(refined) ? refined : suspect ? first_svd : _refined_svd(A)
-        a = F.U' * z
-        for i in eachindex(a)
-            a[i] = i <= rank ? a[i] / F.S[i] : zero(T)
-        end
-        b = F.V * a
-    elseif penalized && T === Float32 && n > p && n + p >= 4 && isnothing(refined) &&
-            isnothing(replay) && !online_factor && iszero(ex) && iszero(ey)
-        b = _ridge_qr32!(A, z, X, y, penalty, opt.ridge)
-    elseif !penalized && !isnothing(refined)
+    F = if usesvd
+        !isnothing(s.refined) ? s.refined : s.suspect ? s.factors : _refined_svd(s.A)
+    elseif !isnothing(s.refined)
         # A rank-revealing QR may declare a different rank a second time.
         # Rotate into the validated basis and solve the full triangular
         # system there when the caller explicitly requests QR.
-        B = _rotate_design!(similar(A), A, refined.Vt)
-        G = qr!(B)
-        b = refined.V * (G.R \ (G.Q' * z)[1:p])
-    elseif score
-        b = _score_solve(replay, wide)
+        qr!(_rotate_design!(similar(s.A), s.A, s.refined.Vt))
     else
-        G = qr(A, ColumnNorm())
-        b = penalized ? _full_solve!(G, copy(z)) : G \ z
+        qr(s.A, ColumnNorm())
     end
-    isnothing(rotation) || (b = rotation' * b)
+    b = usesvd ? _svd_solution(F, s.z, rank) : _qr_solution(F, s.refined, s.z)
+    isnothing(s.rotation) || (b = s.rotation' * b)
     # A compressed Float64 fit that lost a direction spends a pass on it only if the
     # directions it kept are weak too. An exact copy or an idle input alone needs none.
-    correctable = rank == p || !compressed ||
-        (rank > 1 && (T === Float32 || _weak_direction(A, view(values, 1:rank))))
-    left = nothing # residual norm
-    if !score && !penalized && correctable && (!isnothing(refined) || (T === Float32 && !online_factor))
-        # One correction also helps single precision on well-conditioned
-        # tall designs. For compressed fits, only the response in [X*V y]
-        # changes on replay, so the same left factors still apply.
-        for _ in 1:_LS_PASSES
-            if !compressed
-                r = _ls_residual!(similar(z), A, z, b)
-            else
-                kx, ky = _weight_exponents(replay.weighting)
-                _replay_ls!(X, replay, rotation, ex .+ kx, ey + ky, b)
-                r = y
-            end
-            left = norm(r)
-            correction = if usesvd
-                # A direction that the data cannot separate stays out.
-                F.V[:, 1:rank] * ((F.U' * r) ./ F.S)[1:rank]
-            elseif !isnothing(refined)
-                refined.V * (G.R \ (G.Q' * r)[1:p])
-            else
-                G \ r
-            end
-            isnothing(rotation) || (correction = rotation' * correction)
-            b .+= correction
-            _ls_settled(correction, b) && break
+    correctable = rank == p || !P.compressed ||
+        (rank > 1 && (T === Float32 || _weak_direction(s.A, view(s.values, 1:rank))))
+    # One correction also helps single precision on well-conditioned
+    # tall designs.
+    correctable && (!isnothing(s.refined) || (T === Float32 && !P.online_factor)) || return b, nothing
+    return b, _correct!(b, P, s, F, usesvd, rank)
+end
+# The solution of least norm in the first `rank` directions.
+function _svd_solution(F, z, rank)
+    a = F.U' * z
+    for i in eachindex(a)
+        a[i] = i <= rank ? a[i] / F.S[i] : zero(eltype(a))
+    end
+    return F.V * a
+end
+# `G` is a factorization of the design, or of the design in the basis of a refined decomposition.
+_qr_solution(G, ::Nothing, z) = G \ z
+_qr_solution(G, refined, z) = refined.V * (G.R \ (G.Q' * z)[1:size(G, 2)])
+
+# Correct a solution from the residual of the original rows until it settles, see `_LS_PASSES`. For compressed fits, only the
+# response in [X*V y] changes on replay, so the same left factors still apply. Returns the norm of the last residual.
+function _correct!(b, P, s, F, usesvd, rank)
+    left = 0.0
+    for _ in 1:_LS_PASSES
+        r = _residual_of(P, s, b, P.compressed)
+        left = norm(r)
+        correction = if usesvd
+            # A direction that the data cannot separate stays out.
+            F.V[:, 1:rank] * ((F.U' * r) ./ F.S)[1:rank]
+        else
+            _qr_solution(F, s.refined, r)
         end
+        isnothing(s.rotation) || (correction = s.rotation' * correction)
+        b .+= correction
+        _ls_settled(correction, b) && break
     end
-    # The rows of an idle input can be so light that its share of the response is only
-    # rounding. A copy in a tiny unit gets its small share in the next step.
-    online_factor && !penalized && suspect && (b[abs.(b) .* lengths .<= p * eps(T) * norm(z)] .= 0)
-    if !penalized && !isnothing(shifts) && rank < p
-        b = _least_norm(A, rotation, z, left, b, view(basis, :, 1:rank), shifts, lengths, isempty(grades) ? spacing : Float64(eps(T)))
-    end
-    # The solution of least norm gives an input that never moved no share.
-    suspect && (b[iszero.(lengths)] .= 0)
-    all(==(ey), ex) || (b .= _ls_restore.(b, ey .- ex))
-    all(isfinite, b) || throw(EstimationError(:overflow, "coefficient overflow, rescale the signals"))
-    return b, rank, condition, decision
+    return left
+end
+function _residual_of(P, s, b, replayed)
+    replayed || return _ls_residual!(similar(s.z), s.A, s.z, b)
+    _replay_turned!(P, s.rotation, s.ex, s.ey, b)
+    return P.y
 end
 
 function _estimate(
