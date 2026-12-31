@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 190" role="img" font-family="system-ui,-apple-system,'Segoe UI',sans-serif">
+<title>Prediction error of six possible delays. Only 0.3 s has a small one. Simulated data.</title>
+<style>
+.bg{fill:#0d1117;stroke:#3d444d}.ink{fill:#f0f6fc}.soft{fill:#9198a1}.grid{stroke:#262c36}.axis{stroke:#3d444d}
+.first{stroke:#338ced}.second{stroke:#e76624}.dots{fill:#7d8590}.quiet{fill:#4b535d}.chip{fill:#21262d}.lost{fill:#262c36}.line{stroke:#9198a1}
+.firstfill{fill:#338ced}.secondfill{fill:#e76624}.ring{stroke:#0d1117}
+</style>
+<rect class="bg" x="0.5" y="0.5" width="319" height="189" rx="10"/>
+<text class="soft" x="60.0" y="27.0" text-anchor="end" font-size="13" font-weight="400">0.1 s</text>
+<path class="quiet" d="M70 14h209.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-209.0z"/>
+<text class="soft" x="60.0" y="51.0" text-anchor="end" font-size="13" font-weight="400">0.2 s</text>
+<path class="quiet" d="M70 38h197.8a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-197.8z"/>
+<text class="ink" x="60.0" y="75.0" text-anchor="end" font-size="13" font-weight="600">0.3 s</text>
+<path class="firstfill" d="M70 62h1.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-1.0z"/>
+<text class="ink" x="84.1" y="75.0" text-anchor="start" font-size="13" font-weight="400">the delay that fits</text>
+<text class="soft" x="60.0" y="99.0" text-anchor="end" font-size="13" font-weight="400">0.4 s</text>
+<path class="quiet" d="M70 86h191.6a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-191.6z"/>
+<text class="soft" x="60.0" y="123.0" text-anchor="end" font-size="13" font-weight="400">0.5 s</text>
+<path class="quiet" d="M70 110h212.0a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-212.0z"/>
+<text class="soft" x="60.0" y="147.0" text-anchor="end" font-size="13" font-weight="400">0.6 s</text>
+<path class="quiet" d="M70 134h207.1a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-207.1z"/>
+<path class="axis" d="M70.0 8.0L70.0 158.0"/>
+<text class="soft" x="70.0" y="177.0" text-anchor="start" font-size="13" font-weight="400">error of each delay on new sessions</text>
+</svg>

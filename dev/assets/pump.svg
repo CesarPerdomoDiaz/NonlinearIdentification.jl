@@ -1,0 +1,801 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="970" viewBox="0 0 1400 970" font-family="Arial, sans-serif">
+<title>Pump forecasts on held-out rig C</title><desc>Two synthetic runs. Each panel shows observations, direct forecasts, aligned persistence and signed errors. The drive table retains failed targets.</desc>
+<rect x="0.0" y="0.0" width="1400.0" height="970.0" fill="#FFFFFF"><title></title></rect>
+<rect x="50.0" y="27.0" width="6.0" height="45.0" fill="#007870"><title></title></rect>
+<text x="73.0" y="43.0" font-size="14" fill="#007870" font-weight="700" text-anchor="start">SYNTHETIC PUMP STUDY     /     HELD-OUT RIG C</text>
+<text x="70.0" y="78.0" font-size="32" fill="#183249" font-weight="700" text-anchor="start">Pressure and flow, 0.50 seconds ahead</text>
+<text x="1346.0" y="45.0" font-size="17" fill="#183249" font-weight="700" text-anchor="end">Dynamic direct forecast    /    2 steps of 0.25 s</text>
+<text x="1346.0" y="75.0" font-size="15" fill="#486177" font-weight="400" text-anchor="end">Lower strips show measurement minus forecast, in the same units.</text>
+<circle cx="56.0" cy="110.0" r="3" fill="white" stroke="#183249" stroke-width="1.7"><title></title></circle>
+<text x="70.0" y="115.0" font-size="15" fill="#183249" font-weight="400" text-anchor="start">Measurement</text>
+<line x1="221.0" y1="110.0" x2="256.0" y2="110.0" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<text x="265.0" y="115.0" font-size="15" fill="#183249" font-weight="400" text-anchor="start">Forecast</text>
+<line x1="392.0" y1="110.0" x2="427.0" y2="110.0" stroke="#B95711" stroke-width="3" stroke-dasharray="6 4"/>
+<text x="436.0" y="115.0" font-size="15" fill="#183249" font-weight="400" text-anchor="start">Hold (persistence)</text>
+<rect x="602.0" y="102.0" width="18.0" height="16.0" fill="#E1EDFB"><title></title></rect>
+<text x="629.0" y="115.0" font-size="15" fill="#183249" font-weight="400" text-anchor="start">Before scoring</text>
+<rect x="766.0" y="102.0" width="18.0" height="16.0" fill="#FCE2CA"><title></title></rect>
+<text x="793.0" y="115.0" font-size="15" fill="#183249" font-weight="400" text-anchor="start">Excluded row</text>
+<rect x="934.0" y="102.0" width="18.0" height="16.0" fill="#BEC9D4"><title></title></rect>
+<text x="961.0" y="115.0" font-size="15" fill="#183249" font-weight="400" text-anchor="start">Clock gap</text>
+<line x1="1104.0" y1="106.0" x2="1096.0" y2="114.0" stroke="#BE1844" stroke-width="2.6" stroke-dasharray="none"/>
+<line x1="1096.0" y1="106.0" x2="1104.0" y2="114.0" stroke="#BE1844" stroke-width="2.6" stroke-dasharray="none"/>
+<text x="1116.0" y="115.0" font-size="15" fill="#183249" font-weight="400" text-anchor="start">Invalid</text>
+<line x1="1200.0" y1="110.0" x2="1211.0" y2="110.0" stroke="#BE1844" stroke-width="2.5" stroke-dasharray="none"/>
+<text x="1220.0" y="115.0" font-size="15" fill="#183249" font-weight="400" text-anchor="start">Stopped</text>
+<rect x="50.0" y="140.0" width="624.0" height="37.0" fill="#EBF2F5"><title></title></rect>
+<text x="62.0" y="165.0" font-size="18" fill="#183249" font-weight="700" text-anchor="start">Run C1</text>
+<text x="659.0" y="164.0" font-size="14" fill="#183249" font-weight="400" text-anchor="end">17.75 s   /   58 targets per output    /    3 fragments</text>
+<text x="52.0" y="205.0" font-size="16" fill="#183249" font-weight="700" text-anchor="start">Pressure (kPa)</text>
+<text x="672.0" y="205.0" font-size="14" fill="#486177" font-weight="400" text-anchor="end">Forecast RMSE  0.0565   /   Hold  6.2582</text>
+<rect x="104.0" y="337.0" width="568.0" height="48.0" fill="#F2F6F8"><title></title></rect>
+<rect x="104.0" y="218.0" width="7.68" height="167.0" fill="#FCE2CA"><title>Row 1  unavailable</title></rect>
+<rect x="111.68" y="218.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 2  before_scoring</title></rect>
+<rect x="119.35" y="218.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 3  before_scoring</title></rect>
+<rect x="127.03" y="218.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 4  before_scoring</title></rect>
+<rect x="196.11" y="218.0" width="7.68" height="167.0" fill="#FCE2CA"><title>Row 13  stale</title></rect>
+<rect x="203.78" y="218.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 14  before_scoring</title></rect>
+<rect x="211.46" y="218.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 15  before_scoring</title></rect>
+<rect x="219.14" y="218.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 16  before_scoring</title></rect>
+<rect x="357.3" y="218.0" width="7.68" height="167.0" fill="#FCE2CA"><title>Row 34  invalid_signal</title></rect>
+<rect x="364.97" y="218.0" width="7.68" height="167.0" fill="#FCE2CA"><title>Row 35  short_segment</title></rect>
+<rect x="372.65" y="218.0" width="7.68" height="167.0" fill="#FCE2CA"><title>Row 36  invalid_signal</title></rect>
+<rect x="380.32" y="218.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 37  before_scoring</title></rect>
+<rect x="388.0" y="218.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 38  before_scoring</title></rect>
+<rect x="395.68" y="218.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 39  before_scoring</title></rect>
+<line x1="107.84" y1="218.0" x2="107.84" y2="326.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<line x1="199.95" y1="218.0" x2="199.95" y2="326.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<line x1="292.05" y1="218.0" x2="292.05" y2="326.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<line x1="384.16" y1="218.0" x2="384.16" y2="326.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<line x1="476.27" y1="218.0" x2="476.27" y2="326.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<line x1="568.38" y1="218.0" x2="568.38" y2="326.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<line x1="660.49" y1="218.0" x2="660.49" y2="326.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<line x1="104.0" y1="326.0" x2="672.0" y2="326.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="94.0" y="330.0" font-size="13" fill="#486177" font-weight="400" text-anchor="end">60</text>
+<line x1="104.0" y1="299.0" x2="672.0" y2="299.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="94.0" y="303.0" font-size="13" fill="#486177" font-weight="400" text-anchor="end">70</text>
+<line x1="104.0" y1="272.0" x2="672.0" y2="272.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="94.0" y="276.0" font-size="13" fill="#486177" font-weight="400" text-anchor="end">80</text>
+<line x1="104.0" y1="245.0" x2="672.0" y2="245.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="94.0" y="249.0" font-size="13" fill="#486177" font-weight="400" text-anchor="end">90</text>
+<line x1="104.0" y1="218.0" x2="672.0" y2="218.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="94.0" y="222.0" font-size="13" fill="#486177" font-weight="400" text-anchor="end">100</text>
+<line x1="104.0" y1="361.0" x2="672.0" y2="361.0" stroke="#98ABBA" stroke-width="1" stroke-dasharray="none"/>
+<text x="95.0" y="387.0" font-size="12" fill="#486177" font-weight="400" text-anchor="end">-0.1</text>
+<text x="95.0" y="343.0" font-size="12" fill="#486177" font-weight="400" text-anchor="end">+0.1</text>
+<polyline data-series="hold" data-fragment="1" points="138.54,278.11 146.22,276.53 153.89,272.33 161.57,261.26 169.24,243.95 176.92,231.58 184.59,236.99 192.27,255.26" fill="none" stroke="#B95711" stroke-width="2.5" stroke-dasharray="6 4"/>
+<polyline data-series="forecast" data-fragment="1" points="138.54,272.54 146.22,261.19 153.89,243.75 161.57,231.71 169.24,237.12 176.92,255.07 184.59,270.17 192.27,275.02" fill="none" stroke="#007870" stroke-width="2.5" stroke-dasharray="none"/>
+<polyline data-series="hold" data-fragment="2" points="230.65,277.44 238.32,290.6 246.0,301.62 253.68,306.87 261.35,306.64 269.03,301.22 276.7,295.2 284.38,293.75 292.05,295.72 299.73,296.22 307.41,289.25 315.08,272.84 322.76,257.41 330.43,255.23 338.11,263.14 345.78,269.51 353.46,268.82" fill="none" stroke="#B95711" stroke-width="2.5" stroke-dasharray="6 4"/>
+<polyline data-series="forecast" data-fragment="2" points="230.65,301.47 238.32,306.73 246.0,306.82 253.68,301.29 261.35,294.99 269.03,293.76 276.7,295.93 284.38,296.14 292.05,289.07 299.73,273.0 307.41,257.54 315.08,255.04 322.76,263.08 330.43,269.73 338.11,268.8 345.78,262.92 353.46,261.61" fill="none" stroke="#007870" stroke-width="2.5" stroke-dasharray="none"/>
+<polyline data-series="hold" data-fragment="3" points="407.19,297.71 414.86,292.04 422.54,289.69 430.22,293.01 437.89,297.8 445.57,298.95 453.24,292.23 460.92,276.44 468.59,260.25 476.27,254.47 483.95,258.0 491.62,261.52 499.3,257.71 506.97,247.31 514.65,242.01 522.32,251.92 530.0,270.21 537.68,283.93 545.35,289.93 553.03,291.19 560.7,292.36 568.38,298.71 576.05,307.98 583.73,313.0 591.41,312.47 599.08,307.23 606.76,296.89 614.43,287.46 622.11,286.2 629.78,289.91 637.46,289.09 645.14,277.17 652.81,256.37" fill="none" stroke="#B95711" stroke-width="2.5" stroke-dasharray="6 4"/>
+<polyline data-series="forecast" data-fragment="3" points="407.19,289.71 414.86,293.21 422.54,297.69 430.22,298.78 437.89,292.39 445.57,276.54 453.24,260.04 460.92,254.42 468.59,258.21 476.27,261.48 483.95,257.5 491.62,247.41 499.3,242.17 506.97,251.75 514.65,270.11 522.32,284.13 530.0,289.96 537.68,290.97 545.35,292.4 553.03,298.91 560.7,307.86 568.38,312.84 576.05,312.64 583.73,307.33 591.41,296.68 599.08,287.44 606.76,286.42 614.43,289.86 622.11,288.89 629.78,277.3 637.46,256.52 645.14,240.18 652.81,241.32" fill="none" stroke="#007870" stroke-width="2.5" stroke-dasharray="none"/>
+<circle cx="107.84" cy="294.43" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 1   0.0 s   71.6940 kPa</title></circle>
+<circle cx="115.51" cy="283.54" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 2   0.25 s   75.7265 kPa</title></circle>
+<circle cx="123.19" cy="278.11" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 3   0.5 s   77.7379 kPa</title></circle>
+<circle cx="130.86" cy="276.53" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 4   0.75 s   78.3212 kPa</title></circle>
+<line x1="138.54" y1="361.0" x2="138.54" y2="343.96" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="138.54" cy="272.33" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 5   1.0 s   79.8769 kPa   origin 3   inlet row 2   forecast 79.7995   hold 77.7379   ok</title></circle>
+<line x1="146.22" y1="361.0" x2="146.22" y2="367.06" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="146.22" cy="261.26" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 6   1.25 s   83.9762 kPa   origin 4   inlet row 3   forecast 84.0038   hold 78.3212   ok</title></circle>
+<line x1="153.89" y1="361.0" x2="153.89" y2="376.91" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="153.89" cy="243.95" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 7   1.5 s   90.3906 kPa   origin 5   inlet row 4   forecast 90.4629   hold 79.8769   ok</title></circle>
+<line x1="161.57" y1="361.0" x2="161.57" y2="350.43" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="161.57" cy="231.58" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 8   1.75 s   94.9686 kPa   origin 6   inlet row 5   forecast 94.9206   hold 83.9762   ok</title></circle>
+<line x1="169.24" y1="361.0" x2="169.24" y2="349.99" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="169.24" cy="236.99" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 9   2.0 s   92.9684 kPa   origin 7   inlet row 6   forecast 92.9183   hold 90.3906   ok</title></circle>
+<line x1="176.92" y1="361.0" x2="176.92" y2="376.46" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="176.92" cy="255.26" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 10   2.25 s   86.2014 kPa   origin 8   inlet row 7   forecast 86.2717   hold 94.9686   ok</title></circle>
+<line x1="184.59" y1="361.0" x2="184.59" y2="367.27" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="184.59" cy="270.24" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 11   2.5 s   80.6511 kPa   origin 9   inlet row 8   forecast 80.6796   hold 92.9684   ok</title></circle>
+<line x1="192.27" y1="361.0" x2="192.27" y2="343.98" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="192.27" cy="274.81" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 12   2.75 s   78.9603 kPa   origin 10   inlet row 9   forecast 78.8829   hold 86.2014   ok</title></circle>
+<circle cx="199.95" cy="272.38" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 13   3.0 s   79.8595 kPa</title></circle>
+<circle cx="207.62" cy="270.78" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 14   3.25 s   80.4536 kPa</title></circle>
+<circle cx="215.3" cy="277.44" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 15   3.5 s   77.9841 kPa</title></circle>
+<circle cx="222.97" cy="290.6" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 16   3.75 s   73.1109 kPa</title></circle>
+<line x1="230.65" y1="361.0" x2="230.65" y2="373.34" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="230.65" cy="301.62" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 17   4.0 s   69.0296 kPa   origin 15   inlet row 14   forecast 69.0856   hold 77.9841   ok</title></circle>
+<line x1="238.32" y1="361.0" x2="238.32" y2="372.49" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="238.32" cy="306.87" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 18   4.25 s   67.0840 kPa   origin 16   inlet row 15   forecast 67.1362   hold 73.1109   ok</title></circle>
+<line x1="246.0" y1="361.0" x2="246.0" y2="345.79" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="246.0" cy="306.64" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 19   4.5 s   67.1713 kPa   origin 17   inlet row 16   forecast 67.1021   hold 69.0296   ok</title></circle>
+<line x1="253.68" y1="361.0" x2="253.68" y2="355.77" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="253.68" cy="301.22" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 20   4.75 s   69.1773 kPa   origin 18   inlet row 17   forecast 69.1535   hold 67.0840   ok</title></circle>
+<line x1="261.35" y1="361.0" x2="261.35" y2="378.51" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="261.35" cy="295.2" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 21   5.0 s   71.4064 kPa   origin 19   inlet row 18   forecast 71.4860   hold 67.1713   ok</title></circle>
+<line x1="269.03" y1="361.0" x2="269.03" y2="360.24" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<line x1="253.68" y1="218.0" x2="253.68" y2="326.0" stroke="#6941AF" stroke-width="1.6" stroke-dasharray="3 3"/>
+<circle cx="269.03" cy="293.75" r="7" fill="white" stroke="#6941AF" stroke-width="1.7"><title>Target row 22</title></circle>
+<circle cx="269.03" cy="293.75" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 22   5.25 s   71.9433 kPa   origin 20   inlet row 19   forecast 71.9399   hold 69.1773   ok</title></circle>
+<line x1="276.7" y1="361.0" x2="276.7" y2="344.04" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="276.7" cy="295.72" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 23   5.5 s   71.2132 kPa   origin 21   inlet row 20   forecast 71.1361   hold 71.4064   ok</title></circle>
+<line x1="284.38" y1="361.0" x2="284.38" y2="368.02" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="284.38" cy="296.22" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 24   5.75 s   71.0285 kPa   origin 22   inlet row 21   forecast 71.0604   hold 71.9433   ok</title></circle>
+<line x1="292.05" y1="361.0" x2="292.05" y2="375.35" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="292.05" cy="289.25" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 25   6.0 s   73.6112 kPa   origin 23   inlet row 22   forecast 73.6765   hold 71.2132   ok</title></circle>
+<line x1="299.73" y1="361.0" x2="299.73" y2="348.34" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="299.73" cy="272.84" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 26   6.25 s   79.6877 kPa   origin 24   inlet row 23   forecast 79.6301   hold 71.0285   ok</title></circle>
+<line x1="307.41" y1="361.0" x2="307.41" y2="350.33" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="307.41" cy="257.41" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 27   6.5 s   85.4054 kPa   origin 25   inlet row 24   forecast 85.3569   hold 73.6112   ok</title></circle>
+<line x1="315.08" y1="361.0" x2="315.08" y2="376.58" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="315.08" cy="255.23" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 28   6.75 s   86.2114 kPa   origin 26   inlet row 25   forecast 86.2822   hold 79.6877   ok</title></circle>
+<line x1="322.76" y1="361.0" x2="322.76" y2="365.38" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="322.76" cy="263.14" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 29   7.0 s   83.2832 kPa   origin 27   inlet row 26   forecast 83.3031   hold 85.4054   ok</title></circle>
+<line x1="330.43" y1="361.0" x2="330.43" y2="343.32" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="330.43" cy="269.51" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 30   7.25 s   80.9219 kPa   origin 28   inlet row 27   forecast 80.8416   hold 86.2114   ok</title></circle>
+<line x1="338.11" y1="361.0" x2="338.11" y2="362.55" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="338.11" cy="268.82" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 31   7.5 s   81.1764 kPa   origin 29   inlet row 28   forecast 81.1835   hold 83.2832   ok</title></circle>
+<line x1="345.78" y1="361.0" x2="345.78" y2="377.89" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="345.78" cy="263.13" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 32   7.75 s   83.2865 kPa   origin 30   inlet row 29   forecast 83.3633   hold 80.9219   ok</title></circle>
+<line x1="353.46" y1="361.0" x2="353.46" y2="353.23" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="353.46" cy="261.51" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 33   8.0 s   83.8847 kPa   origin 31   inlet row 30   forecast 83.8494   hold 81.1764   ok</title></circle>
+<circle cx="368.81" cy="289.76" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 35   8.5 s   73.4209 kPa</title></circle>
+<circle cx="384.16" cy="301.68" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 37   9.0 s   69.0071 kPa</title></circle>
+<circle cx="391.84" cy="297.71" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 38   9.25 s   70.4773 kPa</title></circle>
+<circle cx="399.51" cy="292.04" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 39   9.5 s   72.5785 kPa</title></circle>
+<line x1="407.19" y1="361.0" x2="407.19" y2="359.24" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="407.19" cy="289.69" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 40   9.75 s   73.4480 kPa   origin 38   inlet row 37   forecast 73.4400   hold 70.4773   ok</title></circle>
+<line x1="414.86" y1="361.0" x2="414.86" y2="344.97" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="414.86" cy="293.01" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 41   10.0 s   72.2167 kPa   origin 39   inlet row 38   forecast 72.1438   hold 72.5785   ok</title></circle>
+<line x1="422.54" y1="361.0" x2="422.54" y2="370.11" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="422.54" cy="297.8" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 42   10.25 s   70.4450 kPa   origin 40   inlet row 39   forecast 70.4864   hold 73.4480   ok</title></circle>
+<line x1="430.22" y1="361.0" x2="430.22" y2="375.39" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="430.22" cy="298.95" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 43   10.5 s   70.0176 kPa   origin 41   inlet row 40   forecast 70.0831   hold 72.2167   ok</title></circle>
+<line x1="437.89" y1="361.0" x2="437.89" y2="348.09" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="437.89" cy="292.23" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 44   10.75 s   72.5064 kPa   origin 42   inlet row 41   forecast 72.4478   hold 70.4450   ok</title></circle>
+<line x1="445.57" y1="361.0" x2="445.57" y2="352.17" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="445.57" cy="276.44" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 45   11.0 s   78.3569 kPa   origin 43   inlet row 42   forecast 78.3168   hold 70.0176   ok</title></circle>
+<line x1="453.24" y1="361.0" x2="453.24" y2="377.81" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="453.24" cy="260.25" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 46   11.25 s   84.3515 kPa   origin 44   inlet row 43   forecast 84.4279   hold 72.5064   ok</title></circle>
+<line x1="460.92" y1="361.0" x2="460.92" y2="364.66" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="460.92" cy="254.47" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 47   11.5 s   86.4939 kPa   origin 45   inlet row 44   forecast 86.5105   hold 78.3569   ok</title></circle>
+<line x1="468.59" y1="361.0" x2="468.59" y2="343.91" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="468.59" cy="258.0" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 48   11.75 s   85.1840 kPa   origin 46   inlet row 45   forecast 85.1063   hold 84.3515   ok</title></circle>
+<line x1="476.27" y1="361.0" x2="476.27" y2="364.53" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="476.27" cy="261.52" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 49   12.0 s   83.8804 kPa   origin 47   inlet row 46   forecast 83.8964   hold 86.4939   ok</title></circle>
+<line x1="483.95" y1="361.0" x2="483.95" y2="377.78" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="483.95" cy="257.71" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 50   12.25 s   85.2924 kPa   origin 48   inlet row 47   forecast 85.3686   hold 85.1840   ok</title></circle>
+<line x1="491.62" y1="361.0" x2="491.62" y2="352.22" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="491.62" cy="247.31" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 51   12.5 s   89.1456 kPa   origin 49   inlet row 48   forecast 89.1057   hold 83.8804   ok</title></circle>
+<line x1="499.3" y1="361.0" x2="499.3" y2="347.87" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="499.3" cy="242.01" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 52   12.75 s   91.1073 kPa   origin 50   inlet row 49   forecast 91.0476   hold 85.2924   ok</title></circle>
+<line x1="506.97" y1="361.0" x2="506.97" y2="374.81" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="506.97" cy="251.92" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 53   13.0 s   87.4386 kPa   origin 51   inlet row 50   forecast 87.5014   hold 89.1456   ok</title></circle>
+<line x1="514.65" y1="361.0" x2="514.65" y2="369.48" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="514.65" cy="270.21" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 54   13.25 s   80.6620 kPa   origin 52   inlet row 51   forecast 80.7006   hold 91.1073   ok</title></circle>
+<line x1="522.32" y1="361.0" x2="522.32" y2="344.48" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="522.32" cy="283.93" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 55   13.5 s   75.5827 kPa   origin 53   inlet row 52   forecast 75.5076   hold 87.4386   ok</title></circle>
+<line x1="530.0" y1="361.0" x2="530.0" y2="358.82" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="530.0" cy="289.93" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 56   13.75 s   73.3583 kPa   origin 54   inlet row 53   forecast 73.3484   hold 80.6620   ok</title></circle>
+<line x1="537.68" y1="361.0" x2="537.68" y2="378.75" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="537.68" cy="291.19" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 57   14.0 s   72.8942 kPa   origin 55   inlet row 54   forecast 72.9749   hold 75.5827   ok</title></circle>
+<line x1="545.35" y1="361.0" x2="545.35" y2="357.17" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="545.35" cy="292.36" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 58   14.25 s   72.4604 kPa   origin 56   inlet row 55   forecast 72.4430   hold 73.3583   ok</title></circle>
+<line x1="553.03" y1="361.0" x2="553.03" y2="344.69" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="553.03" cy="298.71" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 59   14.5 s   70.1091 kPa   origin 57   inlet row 56   forecast 70.0350   hold 72.8942   ok</title></circle>
+<line x1="560.7" y1="361.0" x2="560.7" y2="370.63" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="560.7" cy="307.98" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 60   14.75 s   66.6738 kPa   origin 58   inlet row 57   forecast 66.7176   hold 72.4604   ok</title></circle>
+<line x1="568.38" y1="361.0" x2="568.38" y2="374.05" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="568.38" cy="313.0" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 61   15.0 s   64.8161 kPa   origin 59   inlet row 58   forecast 64.8754   hold 70.1091   ok</title></circle>
+<line x1="576.05" y1="361.0" x2="576.05" y2="347.14" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="576.05" cy="312.47" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 62   15.25 s   65.0097 kPa   origin 60   inlet row 59   forecast 64.9467   hold 66.6738   ok</title></circle>
+<line x1="583.73" y1="361.0" x2="583.73" y2="353.37" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="583.73" cy="307.23" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 63   15.5 s   66.9505 kPa   origin 61   inlet row 60   forecast 66.9158   hold 64.8161   ok</title></circle>
+<line x1="591.41" y1="361.0" x2="591.41" y2="377.86" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="591.41" cy="296.89" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 64   15.75 s   70.7808 kPa   origin 62   inlet row 61   forecast 70.8574   hold 65.0097   ok</title></circle>
+<line x1="599.08" y1="361.0" x2="599.08" y2="362.59" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="599.08" cy="287.46" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 65   16.0 s   74.2742 kPa   origin 63   inlet row 62   forecast 74.2814   hold 66.9505   ok</title></circle>
+<line x1="606.76" y1="361.0" x2="606.76" y2="343.3" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="606.76" cy="286.2" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 66   16.25 s   74.7409 kPa   origin 64   inlet row 63   forecast 74.6604   hold 70.7808   ok</title></circle>
+<line x1="614.43" y1="361.0" x2="614.43" y2="365.32" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="614.43" cy="289.91" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 67   16.5 s   73.3672 kPa   origin 65   inlet row 64   forecast 73.3869   hold 74.2742   ok</title></circle>
+<line x1="622.11" y1="361.0" x2="622.11" y2="376.6" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="622.11" cy="289.09" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 68   16.75 s   73.6721 kPa   origin 66   inlet row 65   forecast 73.7430   hold 74.7409   ok</title></circle>
+<line x1="629.78" y1="361.0" x2="629.78" y2="350.42" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="629.78" cy="277.17" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 69   17.0 s   78.0841 kPa   origin 67   inlet row 66   forecast 78.0360   hold 73.3672   ok</title></circle>
+<line x1="637.46" y1="361.0" x2="637.46" y2="348.54" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="637.46" cy="256.37" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 70   17.25 s   85.7892 kPa   origin 68   inlet row 67   forecast 85.7326   hold 73.6721   ok</title></circle>
+<line x1="645.14" y1="361.0" x2="645.14" y2="375.71" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="645.14" cy="240.36" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 71   17.5 s   91.7181 kPa   origin 69   inlet row 68   forecast 91.7850   hold 78.0841   ok</title></circle>
+<line x1="652.81" y1="361.0" x2="652.81" y2="368.35" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="652.81" cy="241.41" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 72   17.75 s   91.3298 kPa   origin 70   inlet row 69   forecast 91.3632   hold 85.7892   ok</title></circle>
+<text x="52.0" y="424.0" font-size="16" fill="#183249" font-weight="700" text-anchor="start">Flow (L/min)</text>
+<text x="672.0" y="424.0" font-size="14" fill="#486177" font-weight="400" text-anchor="end">Forecast RMSE  0.0064   /   Hold  1.1200</text>
+<rect x="104.0" y="556.0" width="568.0" height="48.0" fill="#F2F6F8"><title></title></rect>
+<rect x="104.0" y="437.0" width="7.68" height="167.0" fill="#FCE2CA"><title>Row 1  unavailable</title></rect>
+<rect x="111.68" y="437.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 2  before_scoring</title></rect>
+<rect x="119.35" y="437.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 3  before_scoring</title></rect>
+<rect x="127.03" y="437.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 4  before_scoring</title></rect>
+<rect x="196.11" y="437.0" width="7.68" height="167.0" fill="#FCE2CA"><title>Row 13  stale</title></rect>
+<rect x="203.78" y="437.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 14  before_scoring</title></rect>
+<rect x="211.46" y="437.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 15  before_scoring</title></rect>
+<rect x="219.14" y="437.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 16  before_scoring</title></rect>
+<rect x="357.3" y="437.0" width="7.68" height="167.0" fill="#FCE2CA"><title>Row 34  invalid_signal</title></rect>
+<rect x="364.97" y="437.0" width="7.68" height="167.0" fill="#FCE2CA"><title>Row 35  short_segment</title></rect>
+<rect x="372.65" y="437.0" width="7.68" height="167.0" fill="#FCE2CA"><title>Row 36  invalid_signal</title></rect>
+<rect x="380.32" y="437.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 37  before_scoring</title></rect>
+<rect x="388.0" y="437.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 38  before_scoring</title></rect>
+<rect x="395.68" y="437.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 39  before_scoring</title></rect>
+<line x1="107.84" y1="437.0" x2="107.84" y2="545.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<text x="107.84" y="624.0" font-size="13" fill="#486177" font-weight="400" text-anchor="middle">0</text>
+<line x1="199.95" y1="437.0" x2="199.95" y2="545.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<text x="199.95" y="624.0" font-size="13" fill="#486177" font-weight="400" text-anchor="middle">3</text>
+<line x1="292.05" y1="437.0" x2="292.05" y2="545.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<text x="292.05" y="624.0" font-size="13" fill="#486177" font-weight="400" text-anchor="middle">6</text>
+<line x1="384.16" y1="437.0" x2="384.16" y2="545.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<text x="384.16" y="624.0" font-size="13" fill="#486177" font-weight="400" text-anchor="middle">9</text>
+<line x1="476.27" y1="437.0" x2="476.27" y2="545.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<text x="476.27" y="624.0" font-size="13" fill="#486177" font-weight="400" text-anchor="middle">12</text>
+<line x1="568.38" y1="437.0" x2="568.38" y2="545.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<text x="568.38" y="624.0" font-size="13" fill="#486177" font-weight="400" text-anchor="middle">15</text>
+<line x1="660.49" y1="437.0" x2="660.49" y2="545.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<text x="660.49" y="624.0" font-size="13" fill="#486177" font-weight="400" text-anchor="middle">18</text>
+<line x1="104.0" y1="545.0" x2="672.0" y2="545.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="94.0" y="549.0" font-size="13" fill="#486177" font-weight="400" text-anchor="end">0</text>
+<line x1="104.0" y1="518.0" x2="672.0" y2="518.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="94.0" y="522.0" font-size="13" fill="#486177" font-weight="400" text-anchor="end">2</text>
+<line x1="104.0" y1="491.0" x2="672.0" y2="491.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="94.0" y="495.0" font-size="13" fill="#486177" font-weight="400" text-anchor="end">4</text>
+<line x1="104.0" y1="464.0" x2="672.0" y2="464.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="94.0" y="468.0" font-size="13" fill="#486177" font-weight="400" text-anchor="end">6</text>
+<line x1="104.0" y1="437.0" x2="672.0" y2="437.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="94.0" y="441.0" font-size="13" fill="#486177" font-weight="400" text-anchor="end">8</text>
+<line x1="104.0" y1="580.0" x2="672.0" y2="580.0" stroke="#98ABBA" stroke-width="1" stroke-dasharray="none"/>
+<text x="95.0" y="606.0" font-size="12" fill="#486177" font-weight="400" text-anchor="end">-0.01</text>
+<text x="95.0" y="562.0" font-size="12" fill="#486177" font-weight="400" text-anchor="end">+0.01</text>
+<polyline data-series="hold" data-fragment="1" points="138.54,500.78 146.22,500.67 153.89,499.36 161.57,491.3 169.24,475.86 176.92,463.25 184.59,465.3 192.27,479.23" fill="none" stroke="#B95711" stroke-width="2.5" stroke-dasharray="6 4"/>
+<polyline data-series="forecast" data-fragment="1" points="138.54,499.45 146.22,491.18 153.89,475.86 161.57,463.36 169.24,465.21 176.92,479.19 184.59,493.17 192.27,499.79" fill="none" stroke="#007870" stroke-width="2.5" stroke-dasharray="none"/>
+<polyline data-series="hold" data-fragment="2" points="230.65,503.27 238.32,513.6 246.0,522.46 253.68,527.54 261.35,527.81 269.03,522.37 276.7,516.29 284.38,514.86 292.05,516.32 299.73,516.02 307.41,508.72 315.08,492.55 322.76,476.97 330.43,473.71 338.11,481.0 345.78,488.69 353.46,490.19" fill="none" stroke="#B95711" stroke-width="2.5" stroke-dasharray="6 4"/>
+<polyline data-series="forecast" data-fragment="2" points="230.65,522.57 238.32,527.54 246.0,527.71 253.68,522.46 261.35,516.32 269.03,514.74 276.7,516.39 284.38,516.09 292.05,508.6 299.73,492.58 307.41,477.06 315.08,473.6 322.76,481.01 330.43,488.8 338.11,490.09 345.78,485.59 353.46,483.25" fill="none" stroke="#007870" stroke-width="2.5" stroke-dasharray="none"/>
+<polyline data-series="hold" data-fragment="3" points="407.19,522.23 414.86,518.29 422.54,516.39 430.22,518.82 437.89,522.3 445.57,523.52 453.24,518.23 460.92,504.17 468.59,489.49 476.27,484.24 483.95,486.95 491.62,489.36 499.3,485.2 506.97,474.59 514.65,467.73 522.32,474.54 530.0,490.5 537.68,504.5 545.35,511.84 553.03,513.06 560.7,512.44 568.38,515.84 576.05,522.55 583.73,527.8 591.41,530.01 599.08,527.12 606.76,517.79 614.43,508.49 622.11,505.81 629.78,507.25 637.46,506.14 645.14,496.76 652.81,479.34" fill="none" stroke="#B95711" stroke-width="2.5" stroke-dasharray="6 4"/>
+<polyline data-series="forecast" data-fragment="3" points="407.19,516.38 414.86,518.71 422.54,522.39 430.22,523.55 437.89,518.11 445.57,504.24 453.24,489.55 460.92,484.12 468.59,486.98 476.27,489.44 483.95,485.08 491.62,474.6 499.3,467.84 506.97,474.44 514.65,490.47 522.32,504.62 530.0,511.77 537.68,512.99 545.35,512.55 553.03,515.8 560.7,522.46 568.38,527.91 576.05,530.01 583.73,527.01 591.41,517.88 599.08,508.52 606.76,505.69 614.43,507.32 622.11,506.2 629.78,496.63 637.46,479.38 645.14,465.77 652.81,467.02" fill="none" stroke="#007870" stroke-width="2.5" stroke-dasharray="none"/>
+<circle cx="107.84" cy="516.91" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 1   0.0 s   2.0806 L/min</title></circle>
+<circle cx="115.51" cy="505.94" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 2   0.25 s   2.8933 L/min</title></circle>
+<circle cx="123.19" cy="500.78" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 3   0.5 s   3.2758 L/min</title></circle>
+<circle cx="130.86" cy="500.67" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 4   0.75 s   3.2835 L/min</title></circle>
+<line x1="138.54" y1="580.0" x2="138.54" y2="565.76" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="138.54" cy="499.36" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 5   1.0 s   3.3806 L/min   origin 3   inlet row 2   forecast 3.3741   hold 3.2758   ok</title></circle>
+<line x1="146.22" y1="580.0" x2="146.22" y2="598.56" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="146.22" cy="491.3" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 6   1.25 s   3.9781 L/min   origin 4   inlet row 3   forecast 3.9866   hold 3.2835   ok</title></circle>
+<line x1="153.89" y1="580.0" x2="153.89" y2="579.87" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="153.89" cy="475.86" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 7   1.5 s   5.1213 L/min   origin 5   inlet row 4   forecast 5.1212   hold 3.3806   ok</title></circle>
+<line x1="161.57" y1="580.0" x2="161.57" y2="561.44" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="161.57" cy="463.25" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 8   1.75 s   6.0559 L/min   origin 6   inlet row 5   forecast 6.0474   hold 3.9781   ok</title></circle>
+<line x1="169.24" y1="580.0" x2="169.24" y2="594.68" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="169.24" cy="465.3" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 9   2.0 s   5.9038 L/min   origin 7   inlet row 6   forecast 5.9105   hold 5.1213   ok</title></circle>
+<line x1="176.92" y1="580.0" x2="176.92" y2="585.78" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="176.92" cy="479.23" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 10   2.25 s   4.8720 L/min   origin 8   inlet row 7   forecast 4.8747   hold 6.0559   ok</title></circle>
+<line x1="184.59" y1="580.0" x2="184.59" y2="561.12" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="184.59" cy="493.06" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 11   2.5 s   3.8478 L/min   origin 9   inlet row 8   forecast 3.8392   hold 5.9038   ok</title></circle>
+<line x1="192.27" y1="580.0" x2="192.27" y2="591.56" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="192.27" cy="499.86" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 12   2.75 s   3.3435 L/min   origin 10   inlet row 9   forecast 3.3488   hold 4.8720   ok</title></circle>
+<circle cx="199.95" cy="499.58" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 13   3.0 s   3.3646 L/min</title></circle>
+<circle cx="207.62" cy="498.19" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 14   3.25 s   3.4672 L/min</title></circle>
+<circle cx="215.3" cy="503.27" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 15   3.5 s   3.0910 L/min</title></circle>
+<circle cx="222.97" cy="513.6" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 16   3.75 s   2.3256 L/min</title></circle>
+<line x1="230.65" y1="580.0" x2="230.65" y2="561.53" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="230.65" cy="522.46" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 17   4.0 s   1.6698 L/min   origin 15   inlet row 14   forecast 1.6614   hold 3.0910   ok</title></circle>
+<line x1="238.32" y1="580.0" x2="238.32" y2="579.44" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="238.32" cy="527.54" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 18   4.25 s   1.2935 L/min   origin 16   inlet row 15   forecast 1.2932   hold 2.3256   ok</title></circle>
+<line x1="246.0" y1="580.0" x2="246.0" y2="597.42" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="246.0" cy="527.81" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 19   4.5 s   1.2731 L/min   origin 17   inlet row 16   forecast 1.2810   hold 1.6698   ok</title></circle>
+<line x1="253.68" y1="580.0" x2="253.68" y2="564.93" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="253.68" cy="522.37" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 20   4.75 s   1.6766 L/min   origin 18   inlet row 17   forecast 1.6697   hold 1.2935   ok</title></circle>
+<line x1="261.35" y1="580.0" x2="261.35" y2="575.09" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="261.35" cy="516.29" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 21   5.0 s   2.1265 L/min   origin 19   inlet row 18   forecast 2.1242   hold 1.2731   ok</title></circle>
+<line x1="269.03" y1="580.0" x2="269.03" y2="599.97" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="269.03" cy="514.86" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 22   5.25 s   2.2327 L/min   origin 20   inlet row 19   forecast 2.2418   hold 1.6766   ok</title></circle>
+<line x1="276.7" y1="580.0" x2="276.7" y2="569.36" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="276.7" cy="516.32" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 23   5.5 s   2.1242 L/min   origin 21   inlet row 20   forecast 2.1193   hold 2.1265   ok</title></circle>
+<line x1="284.38" y1="580.0" x2="284.38" y2="569.97" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="284.38" cy="516.02" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 24   5.75 s   2.1463 L/min   origin 22   inlet row 21   forecast 2.1417   hold 2.2327   ok</title></circle>
+<line x1="292.05" y1="580.0" x2="292.05" y2="600.09" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="292.05" cy="508.72" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 25   6.0 s   2.6874 L/min   origin 23   inlet row 22   forecast 2.6965   hold 2.1242   ok</title></circle>
+<line x1="299.73" y1="580.0" x2="299.73" y2="574.14" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="299.73" cy="492.55" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 26   6.25 s   3.8855 L/min   origin 24   inlet row 23   forecast 3.8828   hold 2.1463   ok</title></circle>
+<line x1="307.41" y1="580.0" x2="307.41" y2="564.86" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="307.41" cy="476.97" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 27   6.5 s   5.0394 L/min   origin 25   inlet row 24   forecast 5.0325   hold 2.6874   ok</title></circle>
+<line x1="315.08" y1="580.0" x2="315.08" y2="597.78" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="315.08" cy="473.71" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 28   6.75 s   5.2808 L/min   origin 26   inlet row 25   forecast 5.2889   hold 3.8855   ok</title></circle>
+<line x1="322.76" y1="580.0" x2="322.76" y2="579.65" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="322.76" cy="481.0" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 29   7.0 s   4.7405 L/min   origin 27   inlet row 26   forecast 4.7404   hold 5.0394   ok</title></circle>
+<line x1="330.43" y1="580.0" x2="330.43" y2="562.57" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="330.43" cy="488.69" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 30   7.25 s   4.1710 L/min   origin 28   inlet row 27   forecast 4.1630   hold 5.2808   ok</title></circle>
+<line x1="338.11" y1="580.0" x2="338.11" y2="595.65" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="338.11" cy="490.19" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 31   7.5 s   4.0603 L/min   origin 29   inlet row 28   forecast 4.0674   hold 4.7405   ok</title></circle>
+<line x1="345.78" y1="580.0" x2="345.78" y2="585.3" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="345.78" cy="485.62" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 32   7.75 s   4.3984 L/min   origin 30   inlet row 29   forecast 4.4008   hold 4.1710   ok</title></circle>
+<line x1="353.46" y1="580.0" x2="353.46" y2="560.6" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="353.46" cy="483.13" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 33   8.0 s   4.5829 L/min   origin 31   inlet row 30   forecast 4.5741   hold 4.0603   ok</title></circle>
+<circle cx="361.14" cy="491.06" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 34   8.25 s   3.9952 L/min</title></circle>
+<circle cx="368.81" cy="505.59" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 35   8.5 s   2.9189 L/min</title></circle>
+<circle cx="376.49" cy="517.14" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 36   8.75 s   2.0638 L/min</title></circle>
+<circle cx="384.16" cy="522.54" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 37   9.0 s   1.6639 L/min</title></circle>
+<circle cx="391.84" cy="522.23" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 38   9.25 s   1.6870 L/min</title></circle>
+<circle cx="399.51" cy="518.29" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 39   9.5 s   1.9786 L/min</title></circle>
+<line x1="407.19" y1="580.0" x2="407.19" y2="580.97" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="407.19" cy="516.39" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 40   9.75 s   2.1195 L/min   origin 38   inlet row 37   forecast 2.1200   hold 1.6870   ok</title></circle>
+<line x1="414.86" y1="580.0" x2="414.86" y2="597.87" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="414.86" cy="518.82" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 41   10.0 s   1.9389 L/min   origin 39   inlet row 38   forecast 1.9471   hold 1.9786   ok</title></circle>
+<line x1="422.54" y1="580.0" x2="422.54" y2="564.38" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="422.54" cy="522.3" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 42   10.25 s   1.6818 L/min   origin 40   inlet row 39   forecast 1.6747   hold 2.1195   ok</title></circle>
+<line x1="430.22" y1="580.0" x2="430.22" y2="574.87" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="430.22" cy="523.52" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 43   10.5 s   1.5912 L/min   origin 41   inlet row 40   forecast 1.5889   hold 1.9389   ok</title></circle>
+<line x1="437.89" y1="580.0" x2="437.89" y2="599.82" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="437.89" cy="518.23" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 44   10.75 s   1.9826 L/min   origin 42   inlet row 41   forecast 1.9916   hold 1.6818   ok</title></circle>
+<line x1="445.57" y1="580.0" x2="445.57" y2="569.28" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="445.57" cy="504.17" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 45   11.0 s   3.0244 L/min   origin 43   inlet row 42   forecast 3.0195   hold 1.5912   ok</title></circle>
+<line x1="453.24" y1="580.0" x2="453.24" y2="570.31" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="453.24" cy="489.49" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 46   11.25 s   4.1117 L/min   origin 44   inlet row 43   forecast 4.1073   hold 1.9826   ok</title></circle>
+<line x1="460.92" y1="580.0" x2="460.92" y2="600.11" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="460.92" cy="484.24" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 47   11.5 s   4.5008 L/min   origin 45   inlet row 44   forecast 4.5100   hold 3.0244   ok</title></circle>
+<line x1="468.59" y1="580.0" x2="468.59" y2="574.3" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="468.59" cy="486.95" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 48   11.75 s   4.3004 L/min   origin 46   inlet row 45   forecast 4.2978   hold 4.1117   ok</title></circle>
+<line x1="476.27" y1="580.0" x2="476.27" y2="566.13" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="476.27" cy="489.36" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 49   12.0 s   4.1215 L/min   origin 47   inlet row 46   forecast 4.1152   hold 4.5008   ok</title></circle>
+<line x1="483.95" y1="580.0" x2="483.95" y2="598.63" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="483.95" cy="485.2" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 50   12.25 s   4.4298 L/min   origin 48   inlet row 47   forecast 4.4382   hold 4.3004   ok</title></circle>
+<line x1="491.62" y1="580.0" x2="491.62" y2="579.0" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="491.62" cy="474.59" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 51   12.5 s   5.2155 L/min   origin 49   inlet row 48   forecast 5.2151   hold 4.1215   ok</title></circle>
+<line x1="499.3" y1="580.0" x2="499.3" y2="561.84" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="499.3" cy="467.73" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 52   12.75 s   5.7238 L/min   origin 50   inlet row 49   forecast 5.7156   hold 4.4298   ok</title></circle>
+<line x1="506.97" y1="580.0" x2="506.97" y2="595.46" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="506.97" cy="474.54" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 53   13.0 s   5.2194 L/min   origin 51   inlet row 50   forecast 5.2264   hold 5.2155   ok</title></circle>
+<line x1="514.65" y1="580.0" x2="514.65" y2="585.38" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="514.65" cy="490.5" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 54   13.25 s   4.0368 L/min   origin 52   inlet row 51   forecast 4.0393   hold 5.7238   ok</title></circle>
+<line x1="522.32" y1="580.0" x2="522.32" y2="561.24" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="522.32" cy="504.5" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 55   13.5 s   3.0000 L/min   origin 53   inlet row 52   forecast 2.9915   hold 5.2194   ok</title></circle>
+<line x1="530.0" y1="580.0" x2="530.0" y2="591.96" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="530.0" cy="511.84" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 56   13.75 s   2.4560 L/min   origin 54   inlet row 53   forecast 2.4614   hold 4.0368   ok</title></circle>
+<line x1="537.68" y1="580.0" x2="537.68" y2="590.44" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="537.68" cy="513.06" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 57   14.0 s   2.3660 L/min   origin 55   inlet row 54   forecast 2.3707   hold 3.0000   ok</title></circle>
+<line x1="545.35" y1="580.0" x2="545.35" y2="560.77" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="545.35" cy="512.44" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 58   14.25 s   2.4121 L/min   origin 56   inlet row 55   forecast 2.4034   hold 2.4560   ok</title></circle>
+<line x1="553.03" y1="580.0" x2="553.03" y2="586.81" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="553.03" cy="515.84" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 59   14.5 s   2.1602 L/min   origin 57   inlet row 56   forecast 2.1633   hold 2.3660   ok</title></circle>
+<line x1="560.7" y1="580.0" x2="560.7" y2="594.23" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="560.7" cy="522.55" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 60   14.75 s   1.6629 L/min   origin 58   inlet row 57   forecast 1.6694   hold 2.4121   ok</title></circle>
+<line x1="568.38" y1="580.0" x2="568.38" y2="560.82" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="568.38" cy="527.8" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 61   15.0 s   1.2743 L/min   origin 59   inlet row 58   forecast 1.2656   hold 2.1602   ok</title></circle>
+<line x1="576.05" y1="580.0" x2="576.05" y2="580.05" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="576.05" cy="530.01" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 62   15.25 s   1.1102 L/min   origin 60   inlet row 59   forecast 1.1103   hold 1.6629   ok</title></circle>
+<line x1="583.73" y1="580.0" x2="583.73" y2="597.31" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="583.73" cy="527.12" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 63   15.5 s   1.3244 L/min   origin 61   inlet row 60   forecast 1.3323   hold 1.2743   ok</title></circle>
+<line x1="591.41" y1="580.0" x2="591.41" y2="564.72" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="591.41" cy="517.79" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 64   15.75 s   2.0158 L/min   origin 62   inlet row 61   forecast 2.0088   hold 1.1102   ok</title></circle>
+<line x1="599.08" y1="580.0" x2="599.08" y2="575.9" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="599.08" cy="508.49" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 65   16.0 s   2.7041 L/min   origin 63   inlet row 62   forecast 2.7023   hold 1.3244   ok</title></circle>
+<line x1="606.76" y1="580.0" x2="606.76" y2="599.97" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="606.76" cy="505.81" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 66   16.25 s   2.9028 L/min   origin 64   inlet row 63   forecast 2.9119   hold 2.0158   ok</title></circle>
+<line x1="614.43" y1="580.0" x2="614.43" y2="568.97" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="614.43" cy="507.25" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 67   16.5 s   2.7965 L/min   origin 65   inlet row 64   forecast 2.7914   hold 2.7041   ok</title></circle>
+<line x1="622.11" y1="580.0" x2="622.11" y2="570.69" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="622.11" cy="506.14" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 68   16.75 s   2.8782 L/min   origin 66   inlet row 65   forecast 2.8740   hold 2.9028   ok</title></circle>
+<line x1="629.78" y1="580.0" x2="629.78" y2="600.02" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="629.78" cy="496.76" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 69   17.0 s   3.5736 L/min   origin 67   inlet row 66   forecast 3.5827   hold 2.7965   ok</title></circle>
+<line x1="637.46" y1="580.0" x2="637.46" y2="573.12" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="637.46" cy="479.34" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 70   17.25 s   4.8635 L/min   origin 68   inlet row 67   forecast 4.8604   hold 2.8782   ok</title></circle>
+<line x1="645.14" y1="580.0" x2="645.14" y2="565.08" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="645.14" cy="465.68" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 71   17.5 s   5.8753 L/min   origin 69   inlet row 68   forecast 5.8685   hold 3.5736   ok</title></circle>
+<line x1="652.81" y1="580.0" x2="652.81" y2="598.1" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="652.81" cy="467.14" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 72   17.75 s   5.7677 L/min   origin 70   inlet row 69   forecast 5.7759   hold 4.8635   ok</title></circle>
+<text x="388.0" y="648.0" font-size="14" fill="#486177" font-weight="400" text-anchor="middle">Time in run (s)</text>
+<rect x="724.0" y="140.0" width="624.0" height="37.0" fill="#EBF2F5"><title></title></rect>
+<text x="736.0" y="165.0" font-size="18" fill="#183249" font-weight="700" text-anchor="start">Run C2</text>
+<text x="1333.0" y="164.0" font-size="14" fill="#183249" font-weight="400" text-anchor="end">18.25 s   /   61 targets per output    /    3 fragments</text>
+<text x="726.0" y="205.0" font-size="16" fill="#183249" font-weight="700" text-anchor="start">Pressure (kPa)</text>
+<text x="1346.0" y="205.0" font-size="14" fill="#486177" font-weight="400" text-anchor="end">Forecast RMSE  0.0571   /   Hold  6.4710</text>
+<rect x="778.0" y="337.0" width="568.0" height="48.0" fill="#F2F6F8"><title></title></rect>
+<rect x="778.0" y="218.0" width="7.68" height="167.0" fill="#FCE2CA"><title>Row 289  unavailable</title></rect>
+<rect x="785.68" y="218.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 290  before_scoring</title></rect>
+<rect x="793.35" y="218.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 291  before_scoring</title></rect>
+<rect x="801.03" y="218.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 292  before_scoring</title></rect>
+<rect x="870.11" y="218.0" width="7.68" height="167.0" fill="#FCE2CA"><title>Row 301  stale</title></rect>
+<rect x="877.78" y="218.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 302  before_scoring</title></rect>
+<rect x="885.46" y="218.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 303  before_scoring</title></rect>
+<rect x="893.14" y="218.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 304  before_scoring</title></rect>
+<rect x="1100.38" y="218.0" width="15.35" height="167.0" fill="#BEC9D4"><title>Clock gap before row 331</title></rect>
+<rect x="1115.73" y="218.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 331  before_scoring</title></rect>
+<rect x="1123.41" y="218.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 332  before_scoring</title></rect>
+<rect x="1131.08" y="218.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 333  before_scoring</title></rect>
+<line x1="781.84" y1="218.0" x2="781.84" y2="326.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<line x1="873.95" y1="218.0" x2="873.95" y2="326.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<line x1="966.05" y1="218.0" x2="966.05" y2="326.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<line x1="1058.16" y1="218.0" x2="1058.16" y2="326.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<line x1="1150.27" y1="218.0" x2="1150.27" y2="326.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<line x1="1242.38" y1="218.0" x2="1242.38" y2="326.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<line x1="1334.49" y1="218.0" x2="1334.49" y2="326.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<line x1="778.0" y1="326.0" x2="1346.0" y2="326.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="768.0" y="330.0" font-size="13" fill="#486177" font-weight="400" text-anchor="end">60</text>
+<line x1="778.0" y1="299.0" x2="1346.0" y2="299.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="768.0" y="303.0" font-size="13" fill="#486177" font-weight="400" text-anchor="end">70</text>
+<line x1="778.0" y1="272.0" x2="1346.0" y2="272.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="768.0" y="276.0" font-size="13" fill="#486177" font-weight="400" text-anchor="end">80</text>
+<line x1="778.0" y1="245.0" x2="1346.0" y2="245.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="768.0" y="249.0" font-size="13" fill="#486177" font-weight="400" text-anchor="end">90</text>
+<line x1="778.0" y1="218.0" x2="1346.0" y2="218.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="768.0" y="222.0" font-size="13" fill="#486177" font-weight="400" text-anchor="end">100</text>
+<line x1="778.0" y1="361.0" x2="1346.0" y2="361.0" stroke="#98ABBA" stroke-width="1" stroke-dasharray="none"/>
+<text x="769.0" y="387.0" font-size="12" fill="#486177" font-weight="400" text-anchor="end">-0.1</text>
+<text x="769.0" y="343.0" font-size="12" fill="#486177" font-weight="400" text-anchor="end">+0.1</text>
+<polyline data-series="hold" data-fragment="11" points="812.54,281.21 820.22,260.84 827.89,250.34 835.57,254.34 843.24,263.63 850.92,268.61 858.59,267.79 866.27,269.03" fill="none" stroke="#B95711" stroke-width="2.5" stroke-dasharray="6 4"/>
+<polyline data-series="forecast" data-fragment="11" points="812.54,250.22 820.22,254.54 827.89,263.68 835.57,268.39 843.24,267.82 850.92,269.24 858.59,280.04 866.27,295.4" fill="none" stroke="#007870" stroke-width="2.5" stroke-dasharray="none"/>
+<polyline data-series="hold" data-fragment="12" points="904.65,306.89 912.32,303.16 920.0,299.01 927.68,298.54 935.35,298.23 943.03,291.54 950.7,274.85 958.38,251.26 966.05,235.5 973.73,241.19 981.41,261.72 989.08,279.47 996.76,286.48 1004.43,285.78 1012.11,284.23 1019.78,286.59 1027.46,291.15 1035.14,294.88 1042.81,296.7 1050.49,291.95 1058.16,278.35 1065.84,265.14 1073.51,260.88 1081.19,261.92 1088.86,260.8 1096.54,254.74" fill="none" stroke="#B95711" stroke-width="2.5" stroke-dasharray="6 4"/>
+<polyline data-series="forecast" data-fragment="12" points="904.65,299.23 912.32,298.51 920.0,298.04 927.68,291.65 935.35,275.02 943.03,251.09 950.7,235.39 958.38,241.39 966.05,261.74 973.73,279.25 981.41,286.52 989.08,285.98 996.76,284.11 1004.43,286.43 1012.11,291.32 1019.78,294.96 1027.46,296.48 1035.14,291.93 1042.81,278.56 1050.49,265.08 1058.16,260.68 1065.84,262.05 1073.51,260.94 1081.19,254.55 1088.86,248.85 1096.54,255.32" fill="none" stroke="#007870" stroke-width="2.5" stroke-dasharray="none"/>
+<polyline data-series="hold" data-fragment="13" points="1142.59,306.29 1150.27,303.27 1157.95,299.3 1165.62,299.1 1173.3,302.92 1180.97,304.9 1188.65,298.15 1196.32,278.91 1204.0,254.94 1211.68,243.53 1219.35,250.99 1227.03,266.18 1234.7,277.02 1242.38,280.49 1250.05,281.31 1257.73,286.27 1265.41,294.08 1273.08,297.83 1280.76,297.42 1288.43,295.0 1296.11,287.44 1303.78,276.87 1311.46,271.86 1319.14,272.35 1326.81,269.94 1334.49,259.39 1342.16,243.46" fill="none" stroke="#B95711" stroke-width="2.5" stroke-dasharray="6 4"/>
+<polyline data-series="forecast" data-fragment="13" points="1142.59,299.16 1150.27,299.29 1157.95,302.99 1165.62,304.69 1173.3,298.15 1180.97,279.12 1188.65,254.86 1196.32,243.35 1204.0,251.13 1211.68,266.32 1219.35,276.83 1227.03,280.42 1234.7,281.53 1242.38,286.26 1250.05,293.86 1257.73,297.9 1265.41,297.58 1273.08,294.84 1280.76,287.3 1288.43,277.06 1296.11,271.91 1303.78,272.13 1311.46,269.96 1319.14,259.6 1326.81,243.36 1334.49,234.45 1342.16,245.3" fill="none" stroke="#007870" stroke-width="2.5" stroke-dasharray="none"/>
+<circle cx="781.84" cy="300.71" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 289   0.0 s   69.3682 kPa</title></circle>
+<circle cx="789.51" cy="296.65" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 290   0.25 s   70.8718 kPa</title></circle>
+<circle cx="797.19" cy="281.21" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 291   0.5 s   76.5880 kPa</title></circle>
+<circle cx="804.86" cy="260.84" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 292   0.75 s   84.1337 kPa</title></circle>
+<line x1="812.54" y1="361.0" x2="812.54" y2="370.68" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="812.54" cy="250.34" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 293   1.0 s   88.0215 kPa   origin 291   inlet row 290   forecast 88.0655   hold 76.5880   ok</title></circle>
+<line x1="820.22" y1="361.0" x2="820.22" y2="344.93" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="820.22" cy="254.34" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 294   1.25 s   86.5400 kPa   origin 292   inlet row 291   forecast 86.4670   hold 84.1337   ok</title></circle>
+<line x1="827.89" y1="361.0" x2="827.89" y2="357.47" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="827.89" cy="263.63" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 295   1.5 s   83.0986 kPa   origin 293   inlet row 292   forecast 83.0826   hold 88.0215   ok</title></circle>
+<line x1="835.57" y1="361.0" x2="835.57" y2="378.52" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="835.57" cy="268.61" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 296   1.75 s   81.2570 kPa   origin 294   inlet row 293   forecast 81.3367   hold 86.5400   ok</title></circle>
+<line x1="843.24" y1="361.0" x2="843.24" y2="358.12" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="843.24" cy="267.79" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 297   2.0 s   81.5607 kPa   origin 295   inlet row 294   forecast 81.5477   hold 83.0986   ok</title></circle>
+<line x1="850.92" y1="361.0" x2="850.92" y2="344.01" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="850.92" cy="269.03" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 298   2.25 s   81.1004 kPa   origin 296   inlet row 295   forecast 81.0231   hold 81.2570   ok</title></circle>
+<line x1="858.59" y1="361.0" x2="858.59" y2="369.22" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="858.59" cy="280.14" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 299   2.5 s   76.9857 kPa   origin 297   inlet row 296   forecast 77.0231   hold 81.5607   ok</title></circle>
+<line x1="866.27" y1="361.0" x2="866.27" y2="374.44" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="866.27" cy="295.56" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 300   2.75 s   71.2740 kPa   origin 298   inlet row 297   forecast 71.3351   hold 81.1004   ok</title></circle>
+<circle cx="873.95" cy="304.62" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 301   3.0 s   67.9203 kPa</title></circle>
+<circle cx="881.62" cy="307.2" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 302   3.25 s   66.9616 kPa</title></circle>
+<circle cx="889.3" cy="306.89" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 303   3.5 s   67.0796 kPa</title></circle>
+<circle cx="896.97" cy="303.16" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 304   3.75 s   68.4598 kPa</title></circle>
+<line x1="904.65" y1="361.0" x2="904.65" y2="343.18" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="904.65" cy="299.01" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 305   4.0 s   69.9958 kPa   origin 303   inlet row 302   forecast 69.9148   hold 67.0796   ok</title></circle>
+<line x1="912.32" y1="361.0" x2="912.32" y2="364.08" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="912.32" cy="298.54" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 306   4.25 s   70.1686 kPa   origin 304   inlet row 303   forecast 70.1826   hold 68.4598   ok</title></circle>
+<line x1="920.0" y1="361.0" x2="920.0" y2="377.14" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="920.0" cy="298.23" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 307   4.5 s   70.2840 kPa   origin 305   inlet row 304   forecast 70.3573   hold 69.9958   ok</title></circle>
+<line x1="927.68" y1="361.0" x2="927.68" y2="351.57" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="927.68" cy="291.54" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 308   4.75 s   72.7643 kPa   origin 306   inlet row 305   forecast 72.7215   hold 70.1686   ok</title></circle>
+<line x1="935.35" y1="361.0" x2="935.35" y2="347.76" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="935.35" cy="274.85" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 309   5.0 s   78.9429 kPa   origin 307   inlet row 306   forecast 78.8827   hold 70.2840   ok</title></circle>
+<line x1="943.03" y1="361.0" x2="943.03" y2="375.0" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="943.03" cy="251.26" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 310   5.25 s   87.6801 kPa   origin 308   inlet row 307   forecast 87.7438   hold 72.7643   ok</title></circle>
+<line x1="950.7" y1="361.0" x2="950.7" y2="369.51" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="950.7" cy="235.5" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 311   5.5 s   93.5202 kPa   origin 309   inlet row 308   forecast 93.5588   hold 78.9429   ok</title></circle>
+<line x1="958.38" y1="361.0" x2="958.38" y2="344.52" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="958.38" cy="241.19" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 312   5.75 s   91.4124 kPa   origin 310   inlet row 309   forecast 91.3375   hold 87.6801   ok</title></circle>
+<line x1="966.05" y1="361.0" x2="966.05" y2="358.98" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="966.05" cy="261.72" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 313   6.0 s   83.8090 kPa   origin 311   inlet row 310   forecast 83.7998   hold 93.5202   ok</title></circle>
+<line x1="973.73" y1="361.0" x2="973.73" y2="378.68" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="973.73" cy="279.47" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 314   6.25 s   77.2345 kPa   origin 312   inlet row 311   forecast 77.3149   hold 91.4124   ok</title></circle>
+<line x1="981.41" y1="361.0" x2="981.41" y2="357.05" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="981.41" cy="286.48" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 315   6.5 s   74.6386 kPa   origin 313   inlet row 312   forecast 74.6207   hold 83.8090   ok</title></circle>
+<line x1="989.08" y1="361.0" x2="989.08" y2="345.1" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="989.08" cy="285.78" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 316   6.75 s   74.8963 kPa   origin 314   inlet row 313   forecast 74.8240   hold 77.2345   ok</title></circle>
+<line x1="996.76" y1="361.0" x2="996.76" y2="371.21" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="996.76" cy="284.23" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 317   7.0 s   75.4689 kPa   origin 315   inlet row 314   forecast 75.5153   hold 74.6386   ok</title></circle>
+<line x1="1004.43" y1="361.0" x2="1004.43" y2="374.26" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1004.43" cy="286.59" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 318   7.25 s   74.5961 kPa   origin 316   inlet row 315   forecast 74.6564   hold 74.8963   ok</title></circle>
+<line x1="1012.11" y1="361.0" x2="1012.11" y2="347.65" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1012.11" cy="291.15" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 319   7.5 s   72.9060 kPa   origin 317   inlet row 316   forecast 72.8453   hold 75.4689   ok</title></circle>
+<line x1="1019.78" y1="361.0" x2="1019.78" y2="354.67" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1019.78" cy="294.88" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 320   7.75 s   71.5251 kPa   origin 318   inlet row 317   forecast 71.4963   hold 74.5961   ok</title></circle>
+<line x1="1027.46" y1="361.0" x2="1027.46" y2="378.94" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1027.46" cy="296.7" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 321   8.0 s   70.8505 kPa   origin 319   inlet row 318   forecast 70.9320   hold 72.9060   ok</title></circle>
+<line x1="1035.14" y1="361.0" x2="1035.14" y2="362.88" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1035.14" cy="291.95" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 322   8.25 s   72.6104 kPa   origin 320   inlet row 319   forecast 72.6189   hold 71.5251   ok</title></circle>
+<line x1="1042.81" y1="361.0" x2="1042.81" y2="343.62" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1042.81" cy="278.35" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 323   8.5 s   77.6484 kPa   origin 321   inlet row 320   forecast 77.5694   hold 70.8505   ok</title></circle>
+<line x1="1050.49" y1="361.0" x2="1050.49" y2="365.93" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1050.49" cy="265.14" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 324   8.75 s   82.5423 kPa   origin 322   inlet row 321   forecast 82.5647   hold 72.6104   ok</title></circle>
+<line x1="1058.16" y1="361.0" x2="1058.16" y2="377.02" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1058.16" cy="260.88" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 325   9.0 s   84.1197 kPa   origin 323   inlet row 322   forecast 84.1925   hold 77.6484   ok</title></circle>
+<line x1="1065.84" y1="361.0" x2="1065.84" y2="350.85" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1065.84" cy="261.92" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 326   9.25 s   83.7318 kPa   origin 324   inlet row 323   forecast 83.6857   hold 82.5423   ok</title></circle>
+<line x1="1073.51" y1="361.0" x2="1073.51" y2="349.24" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1073.51" cy="260.8" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 327   9.5 s   84.1493 kPa   origin 325   inlet row 324   forecast 84.0959   hold 84.1197   ok</title></circle>
+<line x1="1081.19" y1="361.0" x2="1081.19" y2="376.04" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1081.19" cy="254.74" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 328   9.75 s   86.3935 kPa   origin 326   inlet row 325   forecast 86.4618   hold 83.7318   ok</title></circle>
+<line x1="1088.86" y1="361.0" x2="1088.86" y2="368.04" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1088.86" cy="248.94" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 329   10.0 s   88.5414 kPa   origin 327   inlet row 326   forecast 88.5734   hold 84.1493   ok</title></circle>
+<line x1="1096.54" y1="361.0" x2="1096.54" y2="343.86" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1096.54" cy="255.11" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 330   10.25 s   86.2550 kPa   origin 328   inlet row 327   forecast 86.1771   hold 86.3935   ok</title></circle>
+<circle cx="1119.57" cy="305.32" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 331   11.0 s   67.6608 kPa</title></circle>
+<circle cx="1127.24" cy="306.29" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 332   11.25 s   67.2988 kPa</title></circle>
+<circle cx="1134.92" cy="303.27" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 333   11.5 s   68.4170 kPa</title></circle>
+<line x1="1142.59" y1="361.0" x2="1142.59" y2="372.64" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1142.59" cy="299.3" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 334   11.75 s   69.8890 kPa   origin 332   inlet row 331   forecast 69.9419   hold 67.2988   ok</title></circle>
+<line x1="1150.27" y1="361.0" x2="1150.27" y2="345.9" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1150.27" cy="299.1" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 335   12.0 s   69.9616 kPa   origin 333   inlet row 332   forecast 69.8929   hold 68.4170   ok</title></circle>
+<line x1="1157.95" y1="361.0" x2="1157.95" y2="354.83" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1157.95" cy="302.92" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 336   12.25 s   68.5494 kPa   origin 334   inlet row 333   forecast 68.5214   hold 69.8890   ok</title></circle>
+<line x1="1165.62" y1="361.0" x2="1165.62" y2="378.14" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1165.62" cy="304.9" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 337   12.5 s   67.8160 kPa   origin 335   inlet row 334   forecast 67.8939   hold 69.9616   ok</title></circle>
+<line x1="1173.3" y1="361.0" x2="1173.3" y2="360.55" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1173.3" cy="298.15" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 338   12.75 s   70.3160 kPa   origin 336   inlet row 335   forecast 70.3140   hold 68.5494   ok</title></circle>
+<line x1="1180.97" y1="361.0" x2="1180.97" y2="343.23" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1180.97" cy="278.91" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 339   13.0 s   77.4422 kPa   origin 337   inlet row 336   forecast 77.3614   hold 67.8160   ok</title></circle>
+<line x1="1188.65" y1="361.0" x2="1188.65" y2="367.0" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1188.65" cy="254.94" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 340   13.25 s   86.3196 kPa   origin 338   inlet row 337   forecast 86.3468   hold 70.3160   ok</title></circle>
+<line x1="1196.32" y1="361.0" x2="1196.32" y2="376.14" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1196.32" cy="243.53" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 341   13.5 s   90.5428 kPa   origin 339   inlet row 338   forecast 90.6116   hold 77.4422   ok</title></circle>
+<line x1="1204.0" y1="361.0" x2="1204.0" y2="349.51" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1204.0" cy="250.99" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 342   13.75 s   87.7812 kPa   origin 340   inlet row 339   forecast 87.7290   hold 86.3196   ok</title></circle>
+<line x1="1211.68" y1="361.0" x2="1211.68" y2="350.11" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1211.68" cy="266.18" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 343   14.0 s   82.1546 kPa   origin 341   inlet row 340   forecast 82.1051   hold 90.5428   ok</title></circle>
+<line x1="1219.35" y1="361.0" x2="1219.35" y2="376.53" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1219.35" cy="277.02" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 344   14.25 s   78.1400 kPa   origin 342   inlet row 341   forecast 78.2106   hold 87.7812   ok</title></circle>
+<line x1="1227.03" y1="361.0" x2="1227.03" y2="366.39" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1227.03" cy="280.49" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 345   14.5 s   76.8563 kPa   origin 343   inlet row 342   forecast 76.8808   hold 82.1546   ok</title></circle>
+<line x1="1234.7" y1="361.0" x2="1234.7" y2="343.48" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1234.7" cy="281.31" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 346   14.75 s   76.5506 kPa   origin 344   inlet row 343   forecast 76.4709   hold 78.1400   ok</title></circle>
+<line x1="1242.38" y1="361.0" x2="1242.38" y2="361.81" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1242.38" cy="286.27" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 347   15.0 s   74.7156 kPa   origin 345   inlet row 344   forecast 74.7193   hold 76.8563   ok</title></circle>
+<line x1="1250.05" y1="361.0" x2="1250.05" y2="378.53" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1250.05" cy="294.08" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 348   15.25 s   71.8222 kPa   origin 346   inlet row 345   forecast 71.9019   hold 76.5506   ok</title></circle>
+<line x1="1257.73" y1="361.0" x2="1257.73" y2="354.97" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1257.73" cy="297.83" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 349   15.5 s   70.4347 kPa   origin 347   inlet row 346   forecast 70.4073   hold 74.7156   ok</title></circle>
+<line x1="1265.41" y1="361.0" x2="1265.41" y2="347.44" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1265.41" cy="297.42" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 350   15.75 s   70.5864 kPa   origin 348   inlet row 347   forecast 70.5247   hold 71.8222   ok</title></circle>
+<line x1="1273.08" y1="361.0" x2="1273.08" y2="374.08" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1273.08" cy="295.0" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 351   16.0 s   71.4804 kPa   origin 349   inlet row 348   forecast 71.5399   hold 70.4347   ok</title></circle>
+<line x1="1280.76" y1="361.0" x2="1280.76" y2="371.93" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1280.76" cy="287.44" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 352   16.25 s   74.2827 kPa   origin 350   inlet row 349   forecast 74.3324   hold 70.5864   ok</title></circle>
+<line x1="1288.43" y1="361.0" x2="1288.43" y2="345.47" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1288.43" cy="276.87" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 353   16.5 s   78.1948 kPa   origin 351   inlet row 350   forecast 78.1243   hold 71.4804   ok</title></circle>
+<line x1="1296.11" y1="361.0" x2="1296.11" y2="356.48" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1296.11" cy="271.86" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 354   16.75 s   80.0522 kPa   origin 352   inlet row 351   forecast 80.0317   hold 74.2827   ok</title></circle>
+<line x1="1303.78" y1="361.0" x2="1303.78" y2="378.72" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1303.78" cy="272.35" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 355   17.0 s   79.8709 kPa   origin 353   inlet row 352   forecast 79.9514   hold 78.1948   ok</title></circle>
+<line x1="1311.46" y1="361.0" x2="1311.46" y2="359.71" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1311.46" cy="269.94" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 356   17.25 s   80.7615 kPa   origin 354   inlet row 353   forecast 80.7557   hold 80.0522   ok</title></circle>
+<line x1="1319.14" y1="361.0" x2="1319.14" y2="344.33" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1319.14" cy="259.39" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 357   17.5 s   84.6701 kPa   origin 355   inlet row 354   forecast 84.5944   hold 79.8709   ok</title></circle>
+<line x1="1326.81" y1="361.0" x2="1326.81" y2="369.04" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1326.81" cy="243.46" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 358   17.75 s   90.5708 kPa   origin 356   inlet row 355   forecast 90.6074   hold 80.7615   ok</title></circle>
+<line x1="1334.49" y1="361.0" x2="1334.49" y2="375.86" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1334.49" cy="234.63" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 359   18.0 s   93.8414 kPa   origin 357   inlet row 356   forecast 93.9089   hold 84.6701   ok</title></circle>
+<line x1="1342.16" y1="361.0" x2="1342.16" y2="348.78" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1342.16" cy="245.15" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 360   18.25 s   89.9452 kPa   origin 358   inlet row 357   forecast 89.8897   hold 90.5708   ok</title></circle>
+<text x="726.0" y="424.0" font-size="16" fill="#183249" font-weight="700" text-anchor="start">Flow (L/min)</text>
+<text x="1346.0" y="424.0" font-size="14" fill="#486177" font-weight="400" text-anchor="end">Forecast RMSE  0.0063   /   Hold  1.1606</text>
+<rect x="778.0" y="556.0" width="568.0" height="48.0" fill="#F2F6F8"><title></title></rect>
+<rect x="778.0" y="437.0" width="7.68" height="167.0" fill="#FCE2CA"><title>Row 289  unavailable</title></rect>
+<rect x="785.68" y="437.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 290  before_scoring</title></rect>
+<rect x="793.35" y="437.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 291  before_scoring</title></rect>
+<rect x="801.03" y="437.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 292  before_scoring</title></rect>
+<rect x="870.11" y="437.0" width="7.68" height="167.0" fill="#FCE2CA"><title>Row 301  stale</title></rect>
+<rect x="877.78" y="437.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 302  before_scoring</title></rect>
+<rect x="885.46" y="437.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 303  before_scoring</title></rect>
+<rect x="893.14" y="437.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 304  before_scoring</title></rect>
+<rect x="1100.38" y="437.0" width="15.35" height="167.0" fill="#BEC9D4"><title>Clock gap before row 331</title></rect>
+<rect x="1115.73" y="437.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 331  before_scoring</title></rect>
+<rect x="1123.41" y="437.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 332  before_scoring</title></rect>
+<rect x="1131.08" y="437.0" width="7.68" height="167.0" fill="#E1EDFB"><title>Row 333  before_scoring</title></rect>
+<line x1="781.84" y1="437.0" x2="781.84" y2="545.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<text x="781.84" y="624.0" font-size="13" fill="#486177" font-weight="400" text-anchor="middle">0</text>
+<line x1="873.95" y1="437.0" x2="873.95" y2="545.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<text x="873.95" y="624.0" font-size="13" fill="#486177" font-weight="400" text-anchor="middle">3</text>
+<line x1="966.05" y1="437.0" x2="966.05" y2="545.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<text x="966.05" y="624.0" font-size="13" fill="#486177" font-weight="400" text-anchor="middle">6</text>
+<line x1="1058.16" y1="437.0" x2="1058.16" y2="545.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<text x="1058.16" y="624.0" font-size="13" fill="#486177" font-weight="400" text-anchor="middle">9</text>
+<line x1="1150.27" y1="437.0" x2="1150.27" y2="545.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<text x="1150.27" y="624.0" font-size="13" fill="#486177" font-weight="400" text-anchor="middle">12</text>
+<line x1="1242.38" y1="437.0" x2="1242.38" y2="545.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<text x="1242.38" y="624.0" font-size="13" fill="#486177" font-weight="400" text-anchor="middle">15</text>
+<line x1="1334.49" y1="437.0" x2="1334.49" y2="545.0" stroke="#DFE6EC" stroke-width="1" stroke-dasharray="none"/>
+<text x="1334.49" y="624.0" font-size="13" fill="#486177" font-weight="400" text-anchor="middle">18</text>
+<line x1="778.0" y1="545.0" x2="1346.0" y2="545.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="768.0" y="549.0" font-size="13" fill="#486177" font-weight="400" text-anchor="end">0</text>
+<line x1="778.0" y1="518.0" x2="1346.0" y2="518.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="768.0" y="522.0" font-size="13" fill="#486177" font-weight="400" text-anchor="end">2</text>
+<line x1="778.0" y1="491.0" x2="1346.0" y2="491.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="768.0" y="495.0" font-size="13" fill="#486177" font-weight="400" text-anchor="end">4</text>
+<line x1="778.0" y1="464.0" x2="1346.0" y2="464.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="768.0" y="468.0" font-size="13" fill="#486177" font-weight="400" text-anchor="end">6</text>
+<line x1="778.0" y1="437.0" x2="1346.0" y2="437.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="768.0" y="441.0" font-size="13" fill="#486177" font-weight="400" text-anchor="end">8</text>
+<line x1="778.0" y1="580.0" x2="1346.0" y2="580.0" stroke="#98ABBA" stroke-width="1" stroke-dasharray="none"/>
+<text x="769.0" y="606.0" font-size="12" fill="#486177" font-weight="400" text-anchor="end">-0.01</text>
+<text x="769.0" y="562.0" font-size="12" fill="#486177" font-weight="400" text-anchor="end">+0.01</text>
+<polyline data-series="hold" data-fragment="11" points="812.54,506.61 820.22,487.69 827.89,477.46 835.57,479.66 843.24,486.49 850.92,489.76 858.59,487.71 866.27,487.09" fill="none" stroke="#B95711" stroke-width="2.5" stroke-dasharray="6 4"/>
+<polyline data-series="forecast" data-fragment="11" points="812.54,477.34 820.22,479.69 827.89,486.58 835.57,489.65 843.24,487.71 850.92,487.2 858.59,495.49 866.27,509.76" fill="none" stroke="#007870" stroke-width="2.5" stroke-dasharray="none"/>
+<polyline data-series="hold" data-fragment="12" points="904.65,527.37 912.32,522.92 920.0,517.24 927.68,514.75 935.35,514.08 943.03,510.29 950.7,498.02 958.38,478.24 966.05,464.15 973.73,467.65 981.41,483.72 989.08,499.32 996.76,507.61 1004.43,509.04 1012.11,509.06 1019.78,512.72 1027.46,518.5 1035.14,523.07 1042.81,524.81 1050.49,519.28 1058.16,505.15 1065.84,491.49 1073.51,486.59 1081.19,487.91 1088.86,487.99 1096.54,482.47" fill="none" stroke="#B95711" stroke-width="2.5" stroke-dasharray="6 4"/>
+<polyline data-series="forecast" data-fragment="12" points="904.65,517.2 912.32,514.66 920.0,514.19 927.68,510.28 935.35,497.91 943.03,478.33 950.7,464.18 958.38,467.54 966.05,483.79 973.73,499.38 981.41,507.49 989.08,509.07 996.76,509.14 1004.43,512.61 1012.11,518.5 1019.78,523.18 1027.46,524.72 1035.14,519.24 1042.81,505.27 1050.49,491.42 1058.16,486.53 1065.84,488.02 1073.51,487.95 1081.19,482.38 1088.86,475.62 1096.54,478.05" fill="none" stroke="#007870" stroke-width="2.5" stroke-dasharray="none"/>
+<polyline data-series="hold" data-fragment="13" points="1142.59,525.41 1150.27,523.85 1157.95,519.96 1165.62,518.57 1173.3,519.97 1180.97,520.53 1188.65,514.87 1196.32,498.42 1204.0,477.47 1211.68,467.52 1219.35,473.97 1227.03,487.37 1234.7,497.47 1242.38,501.0 1250.05,501.7 1257.73,506.2 1265.41,514.61 1273.08,521.5 1280.76,525.1 1288.43,524.51 1296.11,516.75 1303.78,505.2 1311.46,498.03 1319.14,496.64 1326.81,495.31 1334.49,487.97 1342.16,474.57" fill="none" stroke="#B95711" stroke-width="2.5" stroke-dasharray="6 4"/>
+<polyline data-series="forecast" data-fragment="13" points="1142.59,520.02 1150.27,518.45 1157.95,520.01 1165.62,520.62 1173.3,514.75 1180.97,498.42 1188.65,477.58 1196.32,467.43 1204.0,473.94 1211.68,487.48 1219.35,497.39 1227.03,500.94 1234.7,501.82 1242.38,506.15 1250.05,514.52 1257.73,521.62 1265.41,525.1 1273.08,524.4 1280.76,516.85 1288.43,505.23 1296.11,497.91 1303.78,496.7 1311.46,495.37 1319.14,487.85 1326.81,474.61 1334.49,465.97 1342.16,472.92" fill="none" stroke="#007870" stroke-width="2.5" stroke-dasharray="none"/>
+<circle cx="781.84" cy="524.39" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 289   0.0 s   1.5266 L/min</title></circle>
+<circle cx="789.51" cy="520.82" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 290   0.25 s   1.7908 L/min</title></circle>
+<circle cx="797.19" cy="506.61" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 291   0.5 s   2.8434 L/min</title></circle>
+<circle cx="804.86" cy="487.69" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 292   0.75 s   4.2455 L/min</title></circle>
+<line x1="812.54" y1="580.0" x2="812.54" y2="599.59" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="812.54" cy="477.46" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 293   1.0 s   5.0031 L/min   origin 291   inlet row 290   forecast 5.0120   hold 2.8434   ok</title></circle>
+<line x1="820.22" y1="580.0" x2="820.22" y2="574.6" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="820.22" cy="479.66" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 294   1.25 s   4.8399 L/min   origin 292   inlet row 291   forecast 4.8375   hold 4.2455   ok</title></circle>
+<line x1="827.89" y1="580.0" x2="827.89" y2="565.5" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="827.89" cy="486.49" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 295   1.5 s   4.3344 L/min   origin 293   inlet row 292   forecast 4.3278   hold 5.0031   ok</title></circle>
+<line x1="835.57" y1="580.0" x2="835.57" y2="598.42" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="835.57" cy="489.76" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 296   1.75 s   4.0916 L/min   origin 294   inlet row 293   forecast 4.1000   hold 4.8399   ok</title></circle>
+<line x1="843.24" y1="580.0" x2="843.24" y2="580.1" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="843.24" cy="487.71" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 297   2.0 s   4.2440 L/min   origin 295   inlet row 294   forecast 4.2440   hold 4.3344   ok</title></circle>
+<line x1="850.92" y1="580.0" x2="850.92" y2="562.2" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="850.92" cy="487.09" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 298   2.25 s   4.2898 L/min   origin 296   inlet row 295   forecast 4.2817   hold 4.0916   ok</title></circle>
+<line x1="858.59" y1="580.0" x2="858.59" y2="595.52" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="858.59" cy="495.59" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 299   2.5 s   3.6601 L/min   origin 297   inlet row 296   forecast 3.6672   hold 4.2440   ok</title></circle>
+<line x1="866.27" y1="580.0" x2="866.27" y2="585.99" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="866.27" cy="509.79" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 300   2.75 s   2.6079 L/min   origin 298   inlet row 297   forecast 2.6107   hold 4.2898   ok</title></circle>
+<circle cx="873.95" cy="520.9" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 301   3.0 s   1.7852 L/min</title></circle>
+<circle cx="881.62" cy="526.62" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 302   3.25 s   1.3615 L/min</title></circle>
+<circle cx="889.3" cy="527.37" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 303   3.5 s   1.3059 L/min</title></circle>
+<circle cx="896.97" cy="522.92" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 304   3.75 s   1.6358 L/min</title></circle>
+<line x1="904.65" y1="580.0" x2="904.65" y2="586.11" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="904.65" cy="517.24" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 305   4.0 s   2.0562 L/min   origin 303   inlet row 302   forecast 2.0589   hold 1.3059   ok</title></circle>
+<line x1="912.32" y1="580.0" x2="912.32" y2="595.2" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="912.32" cy="514.75" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 306   4.25 s   2.2404 L/min   origin 304   inlet row 303   forecast 2.2473   hold 1.6358   ok</title></circle>
+<line x1="920.0" y1="580.0" x2="920.0" y2="562.29" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="920.0" cy="514.08" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 307   4.5 s   2.2904 L/min   origin 305   inlet row 304   forecast 2.2824   hold 2.0562   ok</title></circle>
+<line x1="927.68" y1="580.0" x2="927.68" y2="580.74" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="927.68" cy="510.29" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 308   4.75 s   2.5714 L/min   origin 306   inlet row 305   forecast 2.5718   hold 2.2404   ok</title></circle>
+<line x1="935.35" y1="580.0" x2="935.35" y2="598.29" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="935.35" cy="498.02" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 309   5.0 s   3.4800 L/min   origin 307   inlet row 306   forecast 3.4884   hold 2.2904   ok</title></circle>
+<line x1="943.03" y1="580.0" x2="943.03" y2="564.66" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="943.03" cy="478.24" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 310   5.25 s   4.9455 L/min   origin 308   inlet row 307   forecast 4.9385   hold 2.5714   ok</title></circle>
+<line x1="950.7" y1="580.0" x2="950.7" y2="574.05" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="950.7" cy="464.15" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 311   5.5 s   5.9892 L/min   origin 309   inlet row 308   forecast 5.9865   hold 3.4800   ok</title></circle>
+<line x1="958.38" y1="580.0" x2="958.38" y2="599.27" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="958.38" cy="467.65" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 312   5.75 s   5.7293 L/min   origin 310   inlet row 309   forecast 5.7380   hold 4.9455   ok</title></circle>
+<line x1="966.05" y1="580.0" x2="966.05" y2="569.47" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="966.05" cy="483.72" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 313   6.0 s   4.5390 L/min   origin 311   inlet row 310   forecast 4.5342   hold 5.9892   ok</title></circle>
+<line x1="973.73" y1="580.0" x2="973.73" y2="570.31" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="973.73" cy="499.32" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 314   6.25 s   3.3840 L/min   origin 312   inlet row 311   forecast 3.3796   hold 5.7293   ok</title></circle>
+<line x1="981.41" y1="580.0" x2="981.41" y2="600.28" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="981.41" cy="507.61" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 315   6.5 s   2.7696 L/min   origin 313   inlet row 312   forecast 2.7788   hold 4.5390   ok</title></circle>
+<line x1="989.08" y1="580.0" x2="989.08" y2="574.65" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="989.08" cy="509.04" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 316   6.75 s   2.6640 L/min   origin 314   inlet row 313   forecast 2.6615   hold 3.3840   ok</title></circle>
+<line x1="996.76" y1="580.0" x2="996.76" y2="565.93" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="996.76" cy="509.06" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 317   7.0 s   2.6625 L/min   origin 315   inlet row 314   forecast 2.6561   hold 2.7696   ok</title></circle>
+<line x1="1004.43" y1="580.0" x2="1004.43" y2="598.7" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1004.43" cy="512.72" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 318   7.25 s   2.3908 L/min   origin 316   inlet row 315   forecast 2.3993   hold 2.6640   ok</title></circle>
+<line x1="1012.11" y1="580.0" x2="1012.11" y2="579.58" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1012.11" cy="518.5" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 319   7.5 s   1.9629 L/min   origin 317   inlet row 316   forecast 1.9627   hold 2.6625   ok</title></circle>
+<line x1="1019.78" y1="580.0" x2="1019.78" y2="561.62" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1019.78" cy="523.07" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 320   7.75 s   1.6245 L/min   origin 318   inlet row 317   forecast 1.6162   hold 2.3908   ok</title></circle>
+<line x1="1027.46" y1="580.0" x2="1027.46" y2="594.87" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1027.46" cy="524.81" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 321   8.0 s   1.4958 L/min   origin 319   inlet row 318   forecast 1.5026   hold 1.9629   ok</title></circle>
+<line x1="1035.14" y1="580.0" x2="1035.14" y2="585.39" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1035.14" cy="519.28" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 322   8.25 s   1.9053 L/min   origin 320   inlet row 319   forecast 1.9078   hold 1.6245   ok</title></circle>
+<line x1="1042.81" y1="580.0" x2="1042.81" y2="561.01" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1042.81" cy="505.15" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 323   8.5 s   2.9517 L/min   origin 321   inlet row 320   forecast 2.9431   hold 1.4958   ok</title></circle>
+<line x1="1050.49" y1="580.0" x2="1050.49" y2="591.5" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1050.49" cy="491.49" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 324   8.75 s   3.9637 L/min   origin 322   inlet row 321   forecast 3.9689   hold 1.9053   ok</title></circle>
+<line x1="1058.16" y1="580.0" x2="1058.16" y2="590.63" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1058.16" cy="486.59" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 325   9.0 s   4.3266 L/min   origin 323   inlet row 322   forecast 4.3314   hold 2.9517   ok</title></circle>
+<line x1="1065.84" y1="580.0" x2="1065.84" y2="560.84" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1065.84" cy="487.91" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 326   9.25 s   4.2292 L/min   origin 324   inlet row 323   forecast 4.2205   hold 3.9637   ok</title></circle>
+<line x1="1073.51" y1="580.0" x2="1073.51" y2="586.61" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1073.51" cy="487.99" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 327   9.5 s   4.2231 L/min   origin 325   inlet row 324   forecast 4.2261   hold 4.3266   ok</title></circle>
+<line x1="1081.19" y1="580.0" x2="1081.19" y2="594.8" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1081.19" cy="482.47" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 328   9.75 s   4.6316 L/min   origin 326   inlet row 325   forecast 4.6383   hold 4.2292   ok</title></circle>
+<line x1="1088.86" y1="580.0" x2="1088.86" y2="561.65" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1088.86" cy="475.51" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 329   10.0 s   5.1474 L/min   origin 327   inlet row 326   forecast 5.1390   hold 4.2231   ok</title></circle>
+<line x1="1096.54" y1="580.0" x2="1096.54" y2="580.65" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1096.54" cy="478.06" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 330   10.25 s   4.9587 L/min   origin 328   inlet row 327   forecast 4.9590   hold 4.6316   ok</title></circle>
+<circle cx="1119.57" cy="521.27" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 331   11.0 s   1.7578 L/min</title></circle>
+<circle cx="1127.24" cy="525.41" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 332   11.25 s   1.4514 L/min</title></circle>
+<circle cx="1134.92" cy="523.85" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 333   11.5 s   1.5664 L/min</title></circle>
+<line x1="1142.59" y1="580.0" x2="1142.59" y2="570.1" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1142.59" cy="519.96" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 334   11.75 s   1.8548 L/min   origin 332   inlet row 331   forecast 1.8503   hold 1.4514   ok</title></circle>
+<line x1="1150.27" y1="580.0" x2="1150.27" y2="599.95" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1150.27" cy="518.57" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 335   12.0 s   1.9579 L/min   origin 333   inlet row 332   forecast 1.9670   hold 1.5664   ok</title></circle>
+<line x1="1157.95" y1="580.0" x2="1157.95" y2="573.87" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1157.95" cy="519.97" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 336   12.25 s   1.8539 L/min   origin 334   inlet row 333   forecast 1.8511   hold 1.8548   ok</title></circle>
+<line x1="1165.62" y1="580.0" x2="1165.62" y2="565.7" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1165.62" cy="520.53" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 337   12.5 s   1.8124 L/min   origin 335   inlet row 334   forecast 1.8059   hold 1.9579   ok</title></circle>
+<line x1="1173.3" y1="580.0" x2="1173.3" y2="598.68" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1173.3" cy="514.87" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 338   12.75 s   2.2319 L/min   origin 336   inlet row 335   forecast 2.2404   hold 1.8539   ok</title></circle>
+<line x1="1180.97" y1="580.0" x2="1180.97" y2="579.44" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1180.97" cy="498.42" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 339   13.0 s   3.4505 L/min   origin 337   inlet row 336   forecast 3.4502   hold 1.8124   ok</title></circle>
+<line x1="1188.65" y1="580.0" x2="1188.65" y2="561.94" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1188.65" cy="477.47" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 340   13.25 s   5.0019 L/min   origin 338   inlet row 337   forecast 4.9937   hold 2.2319   ok</title></circle>
+<line x1="1196.32" y1="580.0" x2="1196.32" y2="594.89" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1196.32" cy="467.52" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 341   13.5 s   5.7390 L/min   origin 339   inlet row 338   forecast 5.7458   hold 3.4505   ok</title></circle>
+<line x1="1204.0" y1="580.0" x2="1204.0" y2="584.74" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1204.0" cy="473.97" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 342   13.75 s   5.2615 L/min   origin 340   inlet row 339   forecast 5.2636   hold 5.0019   ok</title></circle>
+<line x1="1211.68" y1="580.0" x2="1211.68" y2="561.05" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1211.68" cy="487.37" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 343   14.0 s   4.2693 L/min   origin 341   inlet row 340   forecast 4.2606   hold 5.7390   ok</title></circle>
+<line x1="1219.35" y1="580.0" x2="1219.35" y2="592.06" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1219.35" cy="497.47" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 344   14.25 s   3.5210 L/min   origin 342   inlet row 341   forecast 3.5265   hold 5.2615   ok</title></circle>
+<line x1="1227.03" y1="580.0" x2="1227.03" y2="590.54" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1227.03" cy="501.0" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 345   14.5 s   3.2592 L/min   origin 343   inlet row 342   forecast 3.2640   hold 4.2693   ok</title></circle>
+<line x1="1234.7" y1="580.0" x2="1234.7" y2="560.87" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1234.7" cy="501.7" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 346   14.75 s   3.2070 L/min   origin 344   inlet row 343   forecast 3.1983   hold 3.5210   ok</title></circle>
+<line x1="1242.38" y1="580.0" x2="1242.38" y2="587.07" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1242.38" cy="506.2" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 347   15.0 s   2.8743 L/min   origin 345   inlet row 344   forecast 2.8775   hold 3.2592   ok</title></circle>
+<line x1="1250.05" y1="580.0" x2="1250.05" y2="594.73" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1250.05" cy="514.61" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 348   15.25 s   2.2513 L/min   origin 346   inlet row 345   forecast 2.2580   hold 3.2070   ok</title></circle>
+<line x1="1257.73" y1="580.0" x2="1257.73" y2="561.28" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1257.73" cy="521.5" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 349   15.5 s   1.7406 L/min   origin 347   inlet row 346   forecast 1.7321   hold 2.8743   ok</title></circle>
+<line x1="1265.41" y1="580.0" x2="1265.41" y2="580.19" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1265.41" cy="525.1" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 350   15.75 s   1.4742 L/min   origin 348   inlet row 347   forecast 1.4742   hold 2.2513   ok</title></circle>
+<line x1="1273.08" y1="580.0" x2="1273.08" y2="597.29" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1273.08" cy="524.51" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 351   16.0 s   1.5179 L/min   origin 349   inlet row 348   forecast 1.5257   hold 1.7406   ok</title></circle>
+<line x1="1280.76" y1="580.0" x2="1280.76" y2="564.8" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1280.76" cy="516.75" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 352   16.25 s   2.0923 L/min   origin 350   inlet row 349   forecast 2.0854   hold 1.4742   ok</title></circle>
+<line x1="1288.43" y1="580.0" x2="1288.43" y2="576.0" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1288.43" cy="505.2" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 353   16.5 s   2.9479 L/min   origin 351   inlet row 350   forecast 2.9461   hold 1.5179   ok</title></circle>
+<line x1="1296.11" y1="580.0" x2="1296.11" y2="600.01" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1296.11" cy="498.03" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 354   16.75 s   3.4791 L/min   origin 352   inlet row 351   forecast 3.4882   hold 2.0923   ok</title></circle>
+<line x1="1303.78" y1="580.0" x2="1303.78" y2="569.05" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1303.78" cy="496.64" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 355   17.0 s   3.5825 L/min   origin 353   inlet row 352   forecast 3.5775   hold 2.9479   ok</title></circle>
+<line x1="1311.46" y1="580.0" x2="1311.46" y2="570.8" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1311.46" cy="495.31" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 356   17.25 s   3.6808 L/min   origin 354   inlet row 353   forecast 3.6766   hold 3.4791   ok</title></circle>
+<line x1="1319.14" y1="580.0" x2="1319.14" y2="600.12" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1319.14" cy="487.97" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 357   17.5 s   4.2242 L/min   origin 355   inlet row 354   forecast 4.2333   hold 3.5825   ok</title></circle>
+<line x1="1326.81" y1="580.0" x2="1326.81" y2="573.3" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1326.81" cy="474.57" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 358   17.75 s   5.2170 L/min   origin 356   inlet row 355   forecast 5.2140   hold 3.6808   ok</title></circle>
+<line x1="1334.49" y1="580.0" x2="1334.49" y2="565.41" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1334.49" cy="465.88" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 359   18.0 s   5.8604 L/min   origin 357   inlet row 356   forecast 5.8538   hold 4.2242   ok</title></circle>
+<line x1="1342.16" y1="580.0" x2="1342.16" y2="598.54" stroke="#007870" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="1342.16" cy="473.03" r="2.7" fill="white" stroke="#183249" stroke-width="1.7"><title>Row 360   18.25 s   5.3308 L/min   origin 358   inlet row 357   forecast 5.3392   hold 5.2170   ok</title></circle>
+<text x="1062.0" y="648.0" font-size="14" fill="#486177" font-weight="400" text-anchor="middle">Time in run (s)</text>
+<line x1="50.0" y1="663.0" x2="1346.0" y2="663.0" stroke="#CBD8E0" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="50.0" y="697.0" font-size="22" fill="#183249" font-weight="700" text-anchor="start">RMSE by drive at the origin</text>
+<text x="50.0" y="724.0" font-size="14" fill="#486177" font-weight="400" text-anchor="start">Both runs pooled by target. Any invalid target fails its forecast group.</text>
+<text x="50.0" y="761.0" font-size="14" fill="#486177" font-weight="700" text-anchor="start">Output</text>
+<text x="234.0" y="761.0" font-size="14" fill="#486177" font-weight="700" text-anchor="end">Drive</text>
+<text x="356.0" y="761.0" font-size="14" fill="#486177" font-weight="700" text-anchor="end">Targets</text>
+<text x="438.0" y="761.0" font-size="14" fill="#486177" font-weight="700" text-anchor="end">Invalid</text>
+<text x="552.0" y="761.0" font-size="14" fill="#486177" font-weight="700" text-anchor="end">Forecast</text>
+<text x="670.0" y="761.0" font-size="14" fill="#486177" font-weight="700" text-anchor="end">Hold</text>
+<line x1="50.0" y1="773.0" x2="670.0" y2="773.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="50.0" y="797.0" font-size="14" fill="#183249" font-weight="700" text-anchor="start">Pressure (kPa)</text>
+<text x="234.0" y="797.0" font-size="15" fill="#183249" font-weight="400" text-anchor="end">≤ 2.5 V</text>
+<text x="356.0" y="797.0" font-size="15" fill="#183249" font-weight="400" text-anchor="end">49</text>
+<text x="438.0" y="797.0" font-size="15" fill="#183249" font-weight="400" text-anchor="end">0</text>
+<text x="552.0" y="797.0" font-size="15" fill="#007870" font-weight="700" text-anchor="end">0.0546</text>
+<text x="670.0" y="797.0" font-size="15" fill="#B95711" font-weight="400" text-anchor="end">4.1671</text>
+<line x1="50.0" y1="808.0" x2="670.0" y2="808.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="50.0" y="832.0" font-size="14" fill="#183249" font-weight="700" text-anchor="start">Pressure (kPa)</text>
+<text x="234.0" y="832.0" font-size="15" fill="#183249" font-weight="400" text-anchor="end">&gt; 2.5 V</text>
+<text x="356.0" y="832.0" font-size="15" fill="#183249" font-weight="400" text-anchor="end">70</text>
+<text x="438.0" y="832.0" font-size="15" fill="#183249" font-weight="400" text-anchor="end">0</text>
+<text x="552.0" y="832.0" font-size="15" fill="#007870" font-weight="700" text-anchor="end">0.0583</text>
+<text x="670.0" y="832.0" font-size="15" fill="#B95711" font-weight="400" text-anchor="end">7.5357</text>
+<line x1="50.0" y1="843.0" x2="670.0" y2="843.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="50.0" y="867.0" font-size="14" fill="#183249" font-weight="700" text-anchor="start">Flow (L/min)</text>
+<text x="234.0" y="867.0" font-size="15" fill="#183249" font-weight="400" text-anchor="end">≤ 2.5 V</text>
+<text x="356.0" y="867.0" font-size="15" fill="#183249" font-weight="400" text-anchor="end">49</text>
+<text x="438.0" y="867.0" font-size="15" fill="#183249" font-weight="400" text-anchor="end">0</text>
+<text x="552.0" y="867.0" font-size="15" fill="#007870" font-weight="700" text-anchor="end">0.0062</text>
+<text x="670.0" y="867.0" font-size="15" fill="#B95711" font-weight="400" text-anchor="end">0.7848</text>
+<line x1="50.0" y1="878.0" x2="670.0" y2="878.0" stroke="#D5E0E7" stroke-width="1" stroke-dasharray="none"/>
+<text x="50.0" y="902.0" font-size="14" fill="#183249" font-weight="700" text-anchor="start">Flow (L/min)</text>
+<text x="234.0" y="902.0" font-size="15" fill="#183249" font-weight="400" text-anchor="end">&gt; 2.5 V</text>
+<text x="356.0" y="902.0" font-size="15" fill="#183249" font-weight="400" text-anchor="end">70</text>
+<text x="438.0" y="902.0" font-size="15" fill="#183249" font-weight="400" text-anchor="end">0</text>
+<text x="552.0" y="902.0" font-size="15" fill="#007870" font-weight="700" text-anchor="end">0.0065</text>
+<text x="670.0" y="902.0" font-size="15" fill="#B95711" font-weight="400" text-anchor="end">1.3350</text>
+<circle cx="731.0" cy="690.0" r="6" fill="white" stroke="#6941AF" stroke-width="1.7"><title></title></circle>
+<text x="750.0" y="697.0" font-size="22" fill="#183249" font-weight="700" text-anchor="start">C1   /   From origin 20 to target 22</text>
+<line x1="731.0" y1="727.0" x2="731.0" y2="863.0" stroke="#C6B9E4" stroke-width="2" stroke-dasharray="none"/>
+<circle cx="731.0" cy="726.0" r="4" fill="white" stroke="#6941AF" stroke-width="1.7"><title></title></circle>
+<text x="750.0" y="730.0" font-size="15" fill="#6941AF" font-weight="700" text-anchor="start">4.500 s</text>
+<text x="849.0" y="730.0" font-size="15" fill="#183249" font-weight="400" text-anchor="start">Row 19  ·  Inlet measured at 94.4181 kPa</text>
+<circle cx="731.0" cy="760.0" r="4" fill="white" stroke="#6941AF" stroke-width="1.7"><title></title></circle>
+<text x="750.0" y="764.0" font-size="15" fill="#6941AF" font-weight="700" text-anchor="start">4.575 s</text>
+<text x="849.0" y="764.0" font-size="15" fill="#183249" font-weight="400" text-anchor="start">Packet 19 arrived</text>
+<circle cx="731.0" cy="794.0" r="4" fill="white" stroke="#6941AF" stroke-width="1.7"><title></title></circle>
+<text x="750.0" y="798.0" font-size="15" fill="#6941AF" font-weight="700" text-anchor="start">4.750 s</text>
+<text x="849.0" y="798.0" font-size="15" fill="#183249" font-weight="700" text-anchor="start">Origin 20  ·  Drive 1.8989 V  ·  Previous 1.9230 V</text>
+<circle cx="731.0" cy="828.0" r="4" fill="white" stroke="#6941AF" stroke-width="1.7"><title></title></circle>
+<text x="750.0" y="832.0" font-size="15" fill="#6941AF" font-weight="700" text-anchor="start">4.825 s</text>
+<text x="849.0" y="832.0" font-size="15" fill="#183249" font-weight="400" text-anchor="start">Packet 20 arrived after the decision</text>
+<circle cx="731.0" cy="862.0" r="4" fill="white" stroke="#6941AF" stroke-width="1.7"><title></title></circle>
+<text x="750.0" y="866.0" font-size="15" fill="#6941AF" font-weight="700" text-anchor="start">5.250 s</text>
+<text x="849.0" y="866.0" font-size="15" fill="#183249" font-weight="400" text-anchor="start">Target at row 22  ·  Pressure 71.9433 kPa</text>
+<text x="750.0" y="902.0" font-size="15" fill="#183249" font-weight="700" text-anchor="start">Forecast  71.9399 kPa    /    Hold  69.1773 kPa</text>
+<line x1="50.0" y1="925.0" x2="1346.0" y2="925.0" stroke="#CBD8E0" stroke-width="1" stroke-dasharray="none"/>
+<text x="50.0" y="952.0" font-size="14" fill="#486177" font-weight="400" text-anchor="start">Dots include unused readings. The hold uses the measurement two steps earlier. Purple marks the origin (dashed) and target (ring).</text>
+<text x="1346.0" y="952.0" font-size="15" fill="#007870" font-weight="700" text-anchor="end">All targets scored</text>
+</svg>

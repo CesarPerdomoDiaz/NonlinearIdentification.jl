@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 358" role="img" font-family="system-ui,-apple-system,'Segoe UI',sans-serif">
+<title>Only one delay explains the held-out sessions</title>
+<style>
+.bg{fill:#fff;stroke:#d1d9e0}.ink{fill:#191919}.soft{fill:#59636e}.grid{stroke:#e7e7e7}.axis{stroke:#c2c2c2}
+.first{stroke:#257de0}.second{stroke:#f47230}.dots{fill:#8c959f}.quiet{fill:#b9c2cc}.chip{fill:#eef1f4}.lost{fill:#e4e8ec}.line{stroke:#59636e}
+.firstfill{fill:#257de0}.secondfill{fill:#f47230}.ring{stroke:#fff}
+</style>
+<rect class="bg" x="0.5" y="0.5" width="699" height="357" rx="10"/>
+<text class="ink" x="24.0" y="34.0" text-anchor="start" font-size="18" font-weight="600">Only one delay explains the held-out sessions</text>
+<text class="soft" x="24.0" y="56.0" text-anchor="start" font-size="14" font-weight="400">Synthetic data. Mean simulation RMSE by candidate model, lower is better.</text>
+<path class="grid" d="M120.0 78.0L120.0 322.0"/>
+<text class="soft" x="120.0" y="342.0" text-anchor="middle" font-size="14" font-weight="400">0.0</text>
+<path class="grid" d="M268.6 78.0L268.6 322.0"/>
+<text class="soft" x="268.6" y="342.0" text-anchor="middle" font-size="14" font-weight="400">0.2</text>
+<path class="grid" d="M417.1 78.0L417.1 322.0"/>
+<text class="soft" x="417.1" y="342.0" text-anchor="middle" font-size="14" font-weight="400">0.4</text>
+<path class="grid" d="M565.7 78.0L565.7 322.0"/>
+<text class="soft" x="565.7" y="342.0" text-anchor="middle" font-size="14" font-weight="400">0.6</text>
+<text class="ink" x="108.0" y="99.0" text-anchor="end" font-size="14" font-weight="400">linear ARX</text>
+<path class="quiet" d="M120 84h91.8a4.0 4.0 0 0 1 4.0 4.0v12.0a4.0 4.0 0 0 1 -4.0 4.0h-91.8z"/>
+<text class="ink" x="223.8" y="99.0" text-anchor="start" font-size="14" font-weight="400">0.129</text>
+<text class="ink" x="108.0" y="133.0" text-anchor="end" font-size="14" font-weight="400">delay 0.1 s</text>
+<path class="quiet" d="M120 118h443.2a4.0 4.0 0 0 1 4.0 4.0v12.0a4.0 4.0 0 0 1 -4.0 4.0h-443.2z"/>
+<text class="ink" x="575.2" y="133.0" text-anchor="start" font-size="14" font-weight="400">0.602</text>
+<text class="ink" x="108.0" y="167.0" text-anchor="end" font-size="14" font-weight="400">delay 0.2 s</text>
+<path class="quiet" d="M120 152h419.6a4.0 4.0 0 0 1 4.0 4.0v12.0a4.0 4.0 0 0 1 -4.0 4.0h-419.6z"/>
+<text class="ink" x="551.6" y="167.0" text-anchor="start" font-size="14" font-weight="400">0.570</text>
+<text class="ink" x="108.0" y="201.0" text-anchor="end" font-size="14" font-weight="400">delay 0.3 s</text>
+<path class="firstfill" d="M120 186h4.7a4.0 4.0 0 0 1 4.0 4.0v12.0a4.0 4.0 0 0 1 -4.0 4.0h-4.7z"/>
+<text class="ink" x="136.7" y="201.0" text-anchor="start" font-size="14" font-weight="400">0.012</text>
+<text class="ink" x="108.0" y="235.0" text-anchor="end" font-size="14" font-weight="400">delay 0.4 s</text>
+<path class="quiet" d="M120 220h406.5a4.0 4.0 0 0 1 4.0 4.0v12.0a4.0 4.0 0 0 1 -4.0 4.0h-406.5z"/>
+<text class="ink" x="538.5" y="235.0" text-anchor="start" font-size="14" font-weight="400">0.553</text>
+<text class="ink" x="108.0" y="269.0" text-anchor="end" font-size="14" font-weight="400">delay 0.5 s</text>
+<path class="quiet" d="M120 254h449.5a4.0 4.0 0 0 1 4.0 4.0v12.0a4.0 4.0 0 0 1 -4.0 4.0h-449.5z"/>
+<text class="ink" x="581.5" y="269.0" text-anchor="start" font-size="14" font-weight="400">0.611</text>
+<text class="ink" x="108.0" y="303.0" text-anchor="end" font-size="14" font-weight="400">delay 0.6 s</text>
+<path class="quiet" d="M120 288h439.1a4.0 4.0 0 0 1 4.0 4.0v12.0a4.0 4.0 0 0 1 -4.0 4.0h-439.1z"/>
+<text class="ink" x="571.1" y="303.0" text-anchor="start" font-size="14" font-weight="400">0.596</text>
+</svg>
