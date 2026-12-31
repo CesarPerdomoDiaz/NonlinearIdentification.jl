@@ -50,7 +50,12 @@ function _tutorial_path()
     push!(state, 0.1, 0.2)
     fit(state)
     errors = ols_uncertainty(terms, train)
-    for x in (train, terms, lags, m, p, plan, noise, chosen, refined, state, errors)
+    memory = Volterra(ulags = 1:6)
+    series = fit(memory, train)
+    metrics(simulate(series, test), test)
+    kernel(series, 1)
+    kernel(series, 2)
+    for x in (train, terms, lags, m, p, plan, noise, chosen, refined, state, errors, memory, series)
         sprint(show, MIME"text/plain"(), x; context = :limit => true)
     end
     return nothing

@@ -9,7 +9,7 @@ function _fitted_model(r::Report)
         throw(ArgumentError("the fit did not converge ($(r.reason)). Pass result.model to use its last model anyway"))
     return r.model
 end
-_fitted_model(m::Union{Model, DirectModel}) = m
+_fitted_model(m::_AnyModel) = m
 # One-step errors enter the next prediction through the noise terms. A free run sets them to zero and is safe.
 function _predicting_model(r::Report)
     m = _fitted_model(r)
@@ -212,6 +212,8 @@ _estimator_name(x::LeastSquares) = iszero(x.ridge) ? "LeastSquares" : "LeastSqua
 # The terms of a candidate, and how many of them the folds kept.
 _term_counts(x) = [sum(length, f.selected; init = 0) for f in x.folds if f.converged]
 function _kept_terms(x)
+    # A model of kernels has no terms to count.
+    x.candidate[1] isa NARX || return missing
     offered, kept = sum(length, x.candidate[1].terms), _term_counts(x)
     return isempty(kept) || all(==(offered), kept) ? string(offered) :
         allequal(kept) ? "$(first(kept)) of $offered" : "$(minimum(kept)) to $(maximum(kept)) of $offered"
@@ -253,7 +255,7 @@ function _summary(io::IO, r::Report{:tune})
 end
 # Among nearly equal losses the shorter equation is the better choice.
 function _shorter(r)
-    terms = [maximum(_term_counts(x); init = 0) for x in r.history]
+    terms = [x.candidate[1] isa NARX ? maximum(_term_counts(x); init = 0) : typemax(Int) for x in r.history]
     good = findall(i -> r.history[i].loss <= 1.01r.history[r.best].loss && terms[i] < terms[r.best], eachindex(terms))
     return isempty(good) ? nothing : argmin(i -> (terms[i], r.history[i].loss), good)
 end

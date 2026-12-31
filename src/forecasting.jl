@@ -29,7 +29,8 @@ dropped by selection are ignored. For coupled outputs the result covers every
 equation along the whole path, even if one output alone would need less.
 For a simulation, pass the number of simulated samples as `horizon`.
 """
-function input_requirements(m::Model; horizon::Integer = 1)
+input_requirements(m::Model; horizon::Integer = 1) = _input_needs(m, horizon)
+function _input_needs(m, horizon)
     !(horizon isa Bool) && horizon >= 1 || throw(ArgumentError("horizon must be a positive sample count"))
     lags, leads = _input_lags(m), _input_leads(m, Int(horizon))
     return Table(:requirements, _InputNeed[_InputNeed((i, m.unames[i], lags[i], leads[i], collect(1:leads[i]))) for i in eachindex(m.unames)])
@@ -356,6 +357,16 @@ function _replay_window(m, d, h, first_origin, last_origin, limit)
     )
 end
 
+function _check_known_inputs(m, need, h)
+    c = findfirst(>(0), need)
+    return isnothing(c) || throw(
+        ArgumentError(
+            "a $h-step forecast needs $(m.unames[c]) up to " *
+                "lead $(need[c]), supply an input plan as the third argument, as in forecast(m, d, plan; horizon=$h)"
+        )
+    )
+end
+
 """
     forecast(model, observed, plan=nothing; horizon, limit=Inf)
 
@@ -376,17 +387,7 @@ function forecast(
     _check_prediction_limit(limit)
     h, n = Int(horizon), length(d)
     need = _input_leads(m, h)
-    if isnothing(plan)
-        c = findfirst(>(0), need)
-        isnothing(c) || throw(
-            ArgumentError(
-                "a $h-step forecast needs $(m.unames[c]) up to " *
-                    "lead $(need[c]), supply an input plan as the third argument, as in forecast(m, d, plan; horizon=$h)"
-            )
-        )
-    else
-        _check_plan(plan, d)
-    end
+    isnothing(plan) ? _check_known_inputs(m, need, h) : _check_plan(plan, d)
     times = _path_timestamps(first(d.timestamps), d.Ts, d.timestamps, Base.Checked.checked_add(n, h), d.atol)
     w = _forecast_work(_forecast_type(T, d, plan, need, n), m, d, length(times); single_origin = true)
     bad = isempty(w.e) ? nothing : _filter_errors!(w.e0, w.buf, m, w.y0, w.u0, n)

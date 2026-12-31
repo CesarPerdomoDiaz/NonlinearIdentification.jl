@@ -2,7 +2,7 @@
 # what to do instead. Add one sentence where the argument types identify the
 # mistake, and stay silent otherwise: the handler sees every MethodError of
 # the session. Compare functions with === only, since == can be anything there.
-_holds_model(x) = x isa Union{NamedTuple, Report} && haskey(x, :model) && x.model isa Union{Model, DirectModel}
+_holds_model(x) = x isa Union{NamedTuple, Report} && haskey(x, :model) && x.model isa _AnyModel
 function _result_hint(r)
     checks = ["result.$k" for k in (:converged, :warnings) if haskey(r, k)]
     return "This result holds the model. " * (isempty(checks) ? "Pass" : "Check $(join(checks, " and ")), then pass") * " result.model"
@@ -80,19 +80,19 @@ function _model_hint(f, args)
     if !isnothing(i)
         # Name only functions of this package that accept a model there.
         f isa Function && parentmodule(f) === @__MODULE__() || return nothing
-        accepts = Tuple{ntuple(_ -> Any, i - 1)..., Union{Model, DirectModel}, Vararg}
+        accepts = Tuple{ntuple(_ -> Any, i - 1)..., _AnyModel, Vararg}
         return isempty(methods(f, accepts)) ? nothing : _result_hint(args[i])
     end
     x = first(args)
     i = findfirst(a -> a isa Union{NamedTuple, Report} && haskey(a, :records), args)
-    if x isa Union{Model, DirectModel, Prediction} && any(g -> f === g, (predict, metrics, diagnostics, innovation_check, simulate, forecast, scorecard))
+    if x isa Union{_AnyModel, Prediction} && any(g -> f === g, (predict, metrics, diagnostics, innovation_check, simulate, forecast, scorecard))
         isnothing(i) || return "Pass one record of this result, as in result.records[1], or write a dot for all of them: $f.(..., result.records)"
         any(a -> a isa AbstractVector{<:Experiment}, args) && return "Pass one record, or write a dot for all of them, as in $f.(..., records)"
     end
     x isa DirectModel && f === simulate &&
         return "A direct model has one horizon and cannot be simulated. Use predict(model, d) for every target " *
         "or forecast(model, d) for the next one"
-    x isa Union{Model, DirectModel} && any(g -> f === g, (metrics, diagnostics)) &&
+    x isa _AnyModel && any(g -> f === g, (metrics, diagnostics)) &&
         return "Score a prediction instead of the model: $f(predict(m, d), d)"
     return nothing
 end
@@ -124,10 +124,21 @@ function _hint(f, args)
     if f === fit && length(args) > 1
         args[1] isa NARX && args[2] isa AbstractArray{<:Real} &&
             return "Collect the signals of one recording first: d = Experiment(y, u, Ts), then fit(spec, d)"
-        args[1] isa Union{Experiment, AbstractVector{<:Experiment}} && args[2] isa NARX &&
+        args[1] isa Union{Experiment, AbstractVector{<:Experiment}} && args[2] isa Union{NARX, Volterra} &&
             return "The specification comes first: fit(spec, records)"
     end
+    f === Volterra && return "The lags have a name, as in Volterra(ulags=1:200, degree=2)"
+    any(x -> x isa Union{Volterra, SmoothDecay}, args) && return _volterra_hint(f, args)
     return _model_hint(f, args)
+end
+
+function _volterra_hint(f, args)
+    f === fit && return "A Volterra series is fitted by SmoothDecay(), as in fit(Volterra(ulags=1:200), records), and an equation by LeastSquares(), FROLS() or ELS()"
+    any(g -> f === g, (fitdirect, compare_direct, assess_direct)) &&
+        return "A Volterra series whose lags begin at the horizon needs no later input. For 5 steps ahead use fit(Volterra(ulags=5:200), records)"
+    any(g -> f === g, (design_report, designmatrix, ols_uncertainty, hac_uncertainty)) &&
+        return "It works on the terms of a NARX. What the data say about a Volterra series is in model.series[1].uncertainty and .warnings after the fit"
+    return nothing
 end
 
 function _method_hint(io, exc, argtypes, kwargs)

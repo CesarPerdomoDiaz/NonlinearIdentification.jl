@@ -204,6 +204,7 @@ function _decode_model(d, registry)
         # A direct file has exactly one ordinary equation document inside.
         return DirectModel(m, _model_int(d["horizon"]), s)
     end
+    get(d, "format", nothing) == _VOLTERRA_FORMAT && return _unpack_volterra(d)
     return _unpack_model(d, registry)
 end
 
@@ -275,6 +276,11 @@ function save_model(path::AbstractString, model::Union{Model{T}, DirectModel{T}}
             )
         end
     end
+    return _write_model(path, doc, registry)
+end
+
+# Read the text back before anything is replaced.
+function _write_model(path, doc, registry)
     io = IOBuffer()
     TOML.print(io, doc; sorted = true)
     content = String(take!(io))

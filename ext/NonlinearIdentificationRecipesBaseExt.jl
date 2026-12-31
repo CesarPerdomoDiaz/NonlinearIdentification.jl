@@ -111,4 +111,38 @@ end
     end
 end
 
+# The kernels of a Volterra series over time: the response to one push of each input, and that to two pushes as a map. The words
+# `output`, `inputs` and `lags` mean the same as for `kernel`. Without `lags` the picture ends where the kernels have died out.
+@recipe function f(m::NI.VolterraModel)
+    output, inputs, lags = pop!(plotattributes, :output, 1), pop!(plotattributes, :inputs, (1, 1)), pop!(plotattributes, :lags, nothing)
+    first_lag, last_lag = extrema(m.ulags)
+    shown = isnothing(lags) ? (first_lag:min(last_lag, first_lag + ceil(Int, 5m.series[output].decay))) : lags
+    layout := (1, min(m.degree, 2))
+    time = shown .* m.Ts
+    for i in eachindex(m.unames)
+        @series begin
+            seriestype := :path
+            subplot := 1
+            xguide --> "Time after a push (s)"
+            yguide --> "Kernel 1 of " * m.ynames[output]
+            label --> m.unames[i]
+            time, NI.kernel(m, 1; inputs = (i,), output, lags = shown)
+        end
+    end
+    if m.degree > 1
+        values = NI.kernel(m, 2; inputs, output, lags = shown)
+        top = maximum(abs, values)
+        @series begin
+            seriestype := :heatmap
+            subplot := 2
+            xguide --> "Time after a push of $(m.unames[inputs[2]]) (s)"
+            yguide --> "Time after a push of $(m.unames[inputs[1]]) (s)"
+            # White is zero.
+            seriescolor --> :balance
+            clims --> (top > 0 ? (-top, top) : (-1.0, 1.0))
+            time, time, values
+        end
+    end
+end
+
 end
