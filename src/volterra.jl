@@ -224,27 +224,30 @@ end
 function _choose_fit(method, lags, nu, counts, blocks)
     n = length(lags)
     # Some 10,000 samples from all over the recordings are enough to find the settings.
-    part = blocks[1:max(1, fld(sum(d -> length(d.samples), blocks), _SEARCH_ROWS)):end]
-    trials = _Trials(method, lags, nu, counts, part)
+    trials = _Trials(method, lags, nu, counts, _some_blocks(blocks))
     start = _coarse_shape(shape -> _score(trials, shape, 0.0), n)
     rough = _coarse_correlation(c -> _score(trials, start, c))
     shape = _fine_shape(x -> _score(trials, x, rough), n, start)
     correlation = _fine_correlation(c -> _score(trials, shape, c), rough)
     estimate(shape, correlation, data) = _fit_kernels(_given(method, shape), correlation, lags, nu, counts, data)
     slow = estimate(shape, correlation, blocks)
-    slow = (; slow..., unsettled = _unsettled(trials, shape, rough), feedback = _answers(blocks, _whitened_errors(slow), lags))
-    correlation > 0.2 && !slow.feedback || return slow
+    slow = (; slow..., unsettled = _unsettled(trials, shape, rough), feedback = false)
+    correlation > 0.2 || return slow
     plain = _fine_shape(x -> _score(trials, x, 0.0), n, start)
     held_back(shape, correlation) = (a, b) -> _free_run(estimate(shape, correlation, a), lags, b).errors
-    _misses_more(held_back(shape, correlation), held_back(plain, 0.0), blocks) || return slow
+    keep_plain, feedback = _plain_is_better(_whitened_errors(slow), held_back(shape, correlation), held_back(plain, 0.0), blocks, lags)
+    keep_plain || return (; slow..., feedback)
     return (; estimate(plain, 0.0, blocks)..., unsettled = _unsettled(trials, plain, 0.0), feedback = false)
 end
-# `one` and `other` fit the first data and return their errors in a free run over the second.
-function _misses_more(one, other, blocks)
+# `slow` and `plain` fit the first data and return their errors in a free run over the second. `white` has the errors of the fit
+# that allows for slow noise. Return whether the plain fit is the better one, and whether a controller was found.
+function _plain_is_better(white, slow, plain, blocks, lags)
+    _answers(blocks, white, lags) && return false, true
     a, b = _halves(blocks)
     missed(f) = _root_mean_square([f(a, b); f(b, a)])
-    return missed(one) > 1.1missed(other)
+    return missed(slow) > 1.1missed(plain), false
 end
+_some_blocks(blocks) = blocks[1:max(1, fld(sum(d -> length(d.samples), blocks), _SEARCH_ROWS)):end]
 function _halves(blocks)
     cut(d) = fld(first(d.samples) + last(d.samples), 2)
     part(d, samples) = _KernelBlock(d.v, d.y, samples, d.weight)
@@ -318,7 +321,7 @@ function _fit_kernels((decay, smoothness), correlation, lags, nu, counts, blocks
     M = _kernel_moments(basis, lags, blocks, correlation)
     found = _shrink(M, first(_groups(basis)))
     offset = (M.ymean - dot(M.means, found.w)) / (1 - correlation)
-    return _free_run((; basis, found, offset, smoothness, correlation), lags, blocks)
+    return _free_run((; basis, found, offset, decay, smoothness, correlation), lags, blocks)
 end
 # What each degree adds, and the errors of the sum, for each block with the sample before the first.
 function _free_run(fitted, lags, blocks)

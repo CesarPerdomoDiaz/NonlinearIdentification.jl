@@ -43,7 +43,7 @@ function Base.show(io::IO, ::MIME"text/plain", m::BlockModel)
             "likely error" => s.error[points]; indent = "    "
         )
         print(io, "\n  ", name, ": memory ends after about ", _count(s.memory, "sample"), ", likely error ", _percent(s.uncertainty), ", unexplained ", _with_unit(_digits(s.noise), unit))
-        s.steady || print(io, "\n  ", name, ": the memory forgets a constant input, so the output does not settle at the curve")
+        s.steady || print(io, "\n  ", name, ": the memory adds up to about zero, so only the shape of the curve is known, not its size and sign")
         isempty(s.warnings) || print(io, "\n  ", name, " warnings: ", join(s.warnings, ", "))
     end
     return
@@ -59,7 +59,7 @@ end
 const _VOLTERRA_FORMAT = "NonlinearIdentification.Volterra"
 const _BLOCKS_FORMAT = "NonlinearIdentification.Blocks"
 const _INPUT_MODEL_WARNINGS = (
-    :weak_excitation, :few_levels, :short_memory, :rough_kernel, :dependent_errors, :late_start, :feedback, :variation_ignored,
+    :weak_excitation, :few_levels, :short_memory, :rough_kernel, :dependent_errors, :late_start, :feedback, :variation_ignored, :not_converged,
 )
 
 """

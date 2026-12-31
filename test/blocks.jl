@@ -54,6 +54,35 @@ end
     end
 end
 
+@testset "Short recordings" begin
+    # One of the two starts of the fit is noise here. It must not win because it fits the noise best.
+    for seed in 1:6
+        m = fit(Blocks(ulags = 1:60, curve = :before), BS.noisy(u -> BS.slow(tanh.(u)), seed; n = 220, level = 0.15))
+        @test away(kernel(m), BS.push(60)) < 0.4
+    end
+end
+
+@testset "A memory that adds up to zero, or nearly" begin
+    # The sign belongs to neither the curve nor the memory alone. The largest number of the memory is positive by convention.
+    change(u) = [0; diff(BS.slow(tanh.(u)))]
+    for seed in 1:4
+        m = fit(Blocks(ulags = 1:60, curve = :before), BS.noisy(change, seed))
+        c = curve(m)
+        @test !m.series[1].steady && c[1].output < c[end].output && maximum(kernel(m)) > -minimum(kernel(m))
+    end
+    # A system that swings for long settles all the same: the parts cancel, but not completely.
+    function swing(x)
+        y = zeros(length(x))
+        for k in 3:length(x)
+            y[k] = 1.65y[k - 1] - 0.94y[k - 2] + 0.29x[k - 1]
+        end
+        return y
+    end
+    m = fit(Blocks(ulags = 1:120, curve = :before), BS.noisy(u -> swing(tanh.(u)), 5; n = 3000, level = 0.02))
+    @test m.series[1].steady
+    @test curve(m, 1.0) ≈ tanh(1.0) rtol = 0.15
+end
+
 @testset "One step of the fit, written by hand" begin
     # With the memory given, the curve follows from a ridge fit with three sizes.
     d = BS.noisy(u -> BS.slow(BS.dead.(u)), 21; n = 400)
@@ -100,7 +129,7 @@ end
     @test_throws "2 outputs" curve(both; output = 3)
     # The difference of neighbouring outputs forgets a constant input.
     change = fit(Blocks(ulags = 1:60, curve = :before), BS.noisy(u -> [0; diff(BS.slow(BS.stop.(u)))], 37))
-    @test !change.series[1].steady && sum(abs, kernel(change)) ≈ 1 && occursin("forgets a constant input", sprint(show, MIME("text/plain"), change))
+    @test !change.series[1].steady && sum(abs, kernel(change)) ≈ 1 && occursin("only the shape of the curve is known", sprint(show, MIME("text/plain"), change))
 end
 
 @testset "Predictions, scores and files" begin
@@ -134,6 +163,13 @@ end
     system(u) = BS.slow(tanh.(u))
     levels(values) = (rng, n) -> repeat(rand(rng, values, n ÷ 5); inner = 5)
     @test flagged(fit(spec(), BS.noisy(system, 51; input = levels([0.0, 1.0]))), :few_levels)
+    # A sensor for the input adds a little noise, so that no two readings are the same. There are still only three levels.
+    three = BS.noisy(system, 60; input = levels([-1.0, 0.0, 1.0]))
+    @test flagged(fit(spec(), Experiment(three.y, three.u .+ 0.002 .* randn(Xoshiro(61), 1, 1500), 0.1)), :few_levels)
+    @test !flagged(fit(spec(), BS.noisy(system, 62; input = levels(-1.75:0.5:1.75))), :few_levels)
+    # Behind the memory: hardly any sample leaves the dead zone.
+    seldom(rng, n) = (u = levels(-0.4:0.01:0.4)(rng, n); u[701:740] .= 2; u)
+    @test flagged(fit(spec(:after), BS.noisy(u -> BS.dead.(BS.slow(u)), 63; input = seldom, level = 0.02)), :weak_excitation)
     @test flagged(fit(spec(), BS.noisy(system, 52; input = (rng, n) -> sin.(0.1 .* (1:n)))), :weak_excitation)
     @test flagged(fit(spec(; lags = 1:10), BS.noisy(system, 53)), :short_memory)
     @test flagged(fit(spec(; lags = 4:60), BS.noisy(system, 54)), :late_start)
@@ -165,6 +201,9 @@ end
     @test_throws "one input" fit(Blocks(ulags = 1:20, curve = :before), two)
     @test_throws "contemporaneous=1" fit(Blocks(ulags = 0:20, curve = :before), d)
     @test_throws "curve(model)" coef(m)
+    @test_throws "choose curve=:before" Blocks(ulags = 1:20)
+    @test kernel(m, 1) == kernel(m)
+    @test_throws "one memory" kernel(m, 2)
     @test_throws "Fit a NARX" equation(m)
     @test (@test_logs (:warn, r"Outside it is a guess") curve(m, 1000.0)) isa Float64
     text(f) = sprint(

@@ -20,7 +20,7 @@ struct Blocks
     contemporaneous::Vector{Int}
     warmup::Int
 end
-function Blocks(; ulags, curve, contemporaneous = Int[], warmup = 0)
+function Blocks(; ulags, curve = nothing, contemporaneous = Int[], warmup = 0)
     channels = _checkoptions(contemporaneous, warmup)
     curve in (:before, :after) || throw(ArgumentError("choose curve=:before if the input is bent before the memory, or curve=:after if the result is bent"))
     return Blocks(_smooth_lags(ulags, "a memory"), curve, channels, warmup)
@@ -53,7 +53,7 @@ A fitted [`Blocks`](@ref) model. Print it for a summary, read it with [`curve`](
 - `series`: for each output an object with these fields.
   - `kernel`: the memory, one number for each lag. `uncertainty`: its likely error, relative to its size.
   - `input`, `output`, `error`: points of the curve and their likely error (one standard deviation).
-  - `steady`: whether the output settles at the curve if the input stays constant. If it is `false`, the memory forgets a constant input completely.
+  - `steady`: whether the recording shows where the output settles if the input stays constant. If it is `false`, the numbers of the memory add up to about zero, and the size and the sign of the curve are a convention.
   - `noise`, `correlation`, `memory` and `warnings`: as in a [`VolterraModel`](@ref).
 - `ulags`, `curve`: as in [`Blocks`](@ref). `warmup`: how many earlier inputs the model needs. `urange`: the smallest and largest value of the input in the fit.
 - `Ts`, `ynames`, `unames`, `yunits`, `uunits`, `availability` and `contemporaneous`: the channels, as in [`Model`](@ref).
@@ -127,21 +127,25 @@ function _fit_block(spec, method, blocks, scaling, j)
     lags = spec.ulags
     # The series shows how fast the memory dies out, and where to begin.
     series = _choose_fit(method, lags, 1, _function_counts(method.functions[1:2], 1), blocks)
-    f = _choose_curve(spec.curve === :before, series, lags, blocks)
-    found = _curve_and_errors(f, blocks)
+    f, feedback = _choose_curve(spec.curve === :before, method, series, lags, blocks)
+    joint = _joint_fit(f, blocks)
+    found = _curve_and_errors(f, joint)
     center, scale, ucenter, uscale = scaling.ycenter[j], scaling.yscale[j], scaling.ucenter[1], scaling.uscale[1]
     errors = _curve_errors(f.m, blocks)
-    similar, rest = _similarity(errors), _root_mean_square(errors)
+    # The errors of the fit are a little too small, because the weights have adapted to them.
+    similar, rest = _similarity(errors), _root_mean_square(errors) / sqrt(max(1 - joint.settled_weights / joint.n, 0.1))
     energy = abs2.(found.kernel)
     s = BlockSeries(
         _fixed(f.m), center, scale, found.kernel, ucenter .+ uscale .* found.input, center .+ scale .* found.output, scale .* found.error,
         found.likely, found.steady, _memory_end(lags, energy), similar, scale * rest, Symbol[]
     )
     vague = found.likely > 0.4 || _root_mean_square([found.error]) > 0.4_root_mean_square([found.output .- sum(found.output) / _CURVE_POINTS])
-    (vague || _directions(series.basis, lags, blocks) < min(5, series.basis.counts[1])) && push!(s.warnings, :weak_excitation)
-    f.m.before && length(unique(reduce(vcat, [d.v[1, d.samples] for d in blocks]))) < 8 && push!(s.warnings, :few_levels)
+    still = _directions(series.basis, lags, blocks) < min(5, series.basis.counts[1]) || _samples_on_slopes(f.m, blocks) < 100
+    (vague || still) && push!(s.warnings, :weak_excitation)
+    _has_gap(f.m, blocks) && push!(s.warnings, :few_levels)
+    f.settled || push!(s.warnings, :not_converged)
     append!(s.warnings, _error_warnings(similar, lags, blocks, [_whitened(e, similar) for e in errors], energy, rest))
-    f.feedback && !(:feedback in s.warnings) && push!(s.warnings, :feedback)
+    feedback && !(:feedback in s.warnings) && push!(s.warnings, :feedback)
     return s
 end
 
@@ -174,7 +178,7 @@ The curve of a [`BlockModel`](@ref): where the output settles if the input stays
 The first form returns a table with 101 points over the range of the fit and the columns `input`, `output` and `error`, the likely error (one standard deviation). The second returns the output for one input `x` or a vector of them.
 Outside the range of the fit the curve goes straight on, which is a guess, and a warning says so.
 
-If the memory forgets a constant input, `model.series[1].steady` is `false`. The curve then has the right shape, but no output settles there.
+If the numbers of the memory add up to about zero, `model.series[1].steady` is `false`. Then only the shape of the curve is known. Its size and its sign are a convention, see [`kernel`](@ref).
 """
 function curve(m::BlockModel; output::Integer = 1)
     _check_output(m, output)
@@ -187,23 +191,23 @@ function curve(m::BlockModel, x; output::Integer = 1)
     low, high = s.input[1], s.input[end]
     slack = (high - low) / 100
     all(v -> low - slack <= v <= high + slack, x) || @warn "In the fit the curve saw values from $(_digits(low)) to $(_digits(high)) only. Outside it is a guess"
-    return map(x) do v
-        i = clamp(searchsortedlast(s.input, v), 1, _CURVE_POINTS - 1)
-        s.output[i] + (v - s.input[i]) * (s.output[i + 1] - s.output[i]) / (s.input[i + 1] - s.input[i])
-    end
+    return map(v -> _between(s.output, low, high, v), x)
 end
 
 """
     kernel(model::BlockModel; output=1, lags=model.ulags)
 
-The memory of a [`BlockModel`](@ref): how the response to one push spreads over the lags. The numbers add up to one, so that [`curve`](@ref) has the size of the response and `kernel` its course. If the memory forgets a constant input,
-their sizes add up to one instead.
+The memory of a [`BlockModel`](@ref): how the response to one push spreads over the lags. The numbers add up to one, so that [`curve`](@ref) has the size of the response and `kernel` its course. If they add up to about zero, as in a
+sensor that shows only changes, their sizes add up to one instead, and the largest number is positive.
 """
 function kernel(m::BlockModel; output::Integer = 1, lags = m.ulags)
     _check_output(m, output)
     lags isa AbstractUnitRange && !isempty(lags) && issubset(lags, m.ulags) || throw(ArgumentError("choose lags within $(m.ulags)"))
     return m.series[output].kernel[lags .- (first(m.ulags) - 1)]
 end
+
+kernel(m::BlockModel, degree::Integer; kwargs...) = degree == 1 ? kernel(m; kwargs...) :
+    throw(ArgumentError("a block model has one memory, see kernel(model). Its curve is in curve(model)"))
 
 coef(m::BlockModel) = throw(ArgumentError("a block model has a curve and a memory instead of a list of coefficients, see curve(model) and kernel(model)"))
 coefnames(m::BlockModel) = coef(m)

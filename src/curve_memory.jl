@@ -35,23 +35,26 @@ _changed(m; memory = m.memory, curve = m.curve, low = m.low, high = m.high, offs
     _CurveMemory(m.before, m.filters, m.lags, memory, curve, low, high, offset)
 _kernel_of(m) = m.filters * m.memory
 
-# The functions of the curve at the values `x`, and their slopes. Outside its range a curve goes straight on.
-function _step_of(m, x)
-    t = (x - m.low) / (m.high - m.low) * (_CURVE_POINTS - 1)
+# Between which two of the equal steps from `low` to `high` does `x` lie, and how far along? Outside its range a curve goes straight on.
+function _place(low, high, x)
+    t = (x - low) / (high - low) * (_CURVE_POINTS - 1)
     i = clamp(floor(Int, t) + 1, 1, _CURVE_POINTS - 1)
     return i, t - (i - 1)
 end
+_between(values, low, high, x) = ((i, part) = _place(low, high, x); (1 - part) * values[i] + part * values[i + 1])
+
+# The functions of the curve at the values `x`, and the slope of the curve there.
 function _functions_at(m, x)
     values = Matrix{Float64}(undef, length(x), size(_CURVE_FUNCTIONS, 2))
     for (k, z) in enumerate(x)
-        i, part = _step_of(m, z)
+        i, part = _place(m.low, m.high, z)
         @views values[k, :] .= (1 - part) .* _CURVE_FUNCTIONS[i, :] .+ part .* _CURVE_FUNCTIONS[i + 1, :]
     end
     return values
 end
 function _slope_at(m, x)
     rises = diff(_CURVE_FUNCTIONS * m.curve) .* ((_CURVE_POINTS - 1) / (m.high - m.low))
-    return [rises[first(_step_of(m, z))] for z in x]
+    return [rises[first(_place(m.low, m.high, z))] for z in x]
 end
 
 # The part of the input that these samples read, and where they lie in it.
@@ -74,51 +77,79 @@ function _filter_all(X, rows, lags, h)
     return out
 end
 # For small changes it is linear in the weights of the memory too, with these.
-function _memory_columns(m, d, samples)
+function _memory_columns(m, d, samples; filters = m.filters)
     v, rows = _input_window(d, samples, m.lags)
-    m.before && return _filtered(_functions_at(m, v) * m.curve, rows, m.lags, m.filters)
-    Z = _filtered(v, rows, m.lags, m.filters)
-    return _slope_at(m, Z * m.memory) .* Z
+    m.before && return _filtered(_functions_at(m, v) * m.curve, rows, m.lags, filters)
+    return _slope_at(m, _filtered(v, rows, m.lags, _kernel_of(m))) .* _filtered(v, rows, m.lags, filters)
 end
 _curve_output(m, d, samples) = m.offset .+ _curve_columns(m, d, samples) * m.curve
 _curve_errors(m, blocks) = [d.y[_with_neighbour(d)] .- _curve_output(m, d, _with_neighbour(d)) for d in blocks]
 
 # What the curve gets to see: the input itself, or what the memory makes of it.
-function _seen(m, blocks)
-    values = map(blocks) do d
-        v, rows = _input_window(d, _with_neighbour(d), m.lags)
-        extrema(m.before ? v : _filtered(v, rows, m.lags, _kernel_of(m)))
-    end
-    low, high = minimum(first, values), maximum(last, values)
-    return low, high > low ? high : low + 1
+_seen(m, d) = ((v, rows) = _input_window(d, _with_neighbour(d), m.lags); m.before ? v : _filtered(v, rows, m.lags, _kernel_of(m)))
+function _with_range(m, blocks)
+    ranges = [extrema(_seen(m, d)) for d in blocks]
+    low, high = minimum(first, ranges), maximum(last, ranges)
+    return _changed(m; low, high = high > low ? high : low + 1)
 end
 
-# Take turns until the errors settle. Return the model, its errors and the sizes that the last two fits found.
+# The best curve for this memory, and the best memory for this curve, as long as the change is small.
+function _fit_curve(m, blocks, correlation)
+    m = _with_range(m, blocks)
+    M = _moments_of(d -> _curve_columns(m, d, _with_neighbour(d)), size(_CURVE_FUNCTIONS, 2), blocks, correlation)
+    found = _shrink(M, _CURVE_GROUPS)
+    return _changed(m; curve = found.w, offset = (M.ymean - dot(M.means, found.w)) / (1 - correlation)), found
+end
+function _fit_memory(m, blocks, correlation; filters = m.filters, tolerance = 0.001)
+    columns(d) = _memory_columns(m, d, _with_neighbour(d); filters)
+    target(d) = d.y[_with_neighbour(d)] .- _curve_output(m, d, _with_neighbour(d)) .+ _memory_columns(m, d, _with_neighbour(d)) * m.memory
+    r = size(filters, 2)
+    return _shrink(_moments_of(columns, r, blocks, correlation; target), [1:r]; tolerance)
+end
+# How fast and how smoothly does the memory die out? The series that comes first cannot follow every curve and may be wrong about
+# it. With the curve at hand look again.
+function _better_filters(f, method, shape, blocks)
+    n = length(f.m.lags)
+    filters(shape) = _kernel_basis(n, 1, _given(method, shape)..., [method.functions[1]]).filters
+    score(shape) = _fit_memory(f.m, _some_blocks(blocks), f.correlation; filters = filters(shape), tolerance = 0.05).score
+    best = filters(_fine_shape(score, n, shape))
+    return best, _fit_memory(f.m, blocks, f.correlation; filters = best).w
+end
+
+# Take turns until the errors settle.
 function _take_turns(before, filters, lags, start, blocks, correlation)
-    p, r = size(_CURVE_FUNCTIONS, 2), size(filters, 2)
-    m = _CurveMemory(before, filters, lags, normalize(start), zeros(p), 0.0, 1.0, 0.0)
+    m = _CurveMemory(before, filters, lags, normalize(start), zeros(size(_CURVE_FUNCTIONS, 2)), 0.0, 1.0, 0.0)
     white(m) = _root_mean_square([_whitened(e, correlation) for e in _curve_errors(m, blocks)])
-    missed, sizes = Inf, zeros(1 + length(_CURVE_GROUPS))
-    for _ in 1:60
-        low, high = _seen(m, blocks)
-        m = _changed(m; low, high)
-        M = _moments_of(d -> _curve_columns(m, d, _with_neighbour(d)), p, blocks, correlation)
-        curve = _shrink(M, _CURVE_GROUPS)
-        m = _changed(m; curve = curve.w, offset = (M.ymean - dot(M.means, curve.w)) / (1 - correlation))
-        now = white(m)
+    missed = Inf
+    for turn in 1:_TURNS
+        m, curve = _fit_curve(m, blocks, correlation)
+        now, flat = white(m), all(iszero, m.curve)
         # Where the curve is flat everywhere, nothing can be learned about the memory.
-        any(!iszero, m.curve) || return (; m, missed = now, sizes, noise = curve.noise)
-        target(d) = d.y[_with_neighbour(d)] .- _curve_output(m, d, _with_neighbour(d)) .+ _memory_columns(m, d, _with_neighbour(d)) * m.memory
-        memory = _shrink(_moments_of(d -> _memory_columns(m, d, _with_neighbour(d)), r, blocks, correlation; target), [1:r])
-        sizes = [memory.sizes; curve.sizes]
-        abs(missed - now) <= 1.0e-5now && return (; m, missed = now, sizes, noise = curve.noise)
+        memory = flat ? (; w = m.memory, sizes = [0.0]) : _fit_memory(m, blocks, correlation)
+        settled = flat || abs(missed - now) <= 1.0e-5now
+        (settled || turn == _TURNS) && return (; m, sizes = [memory.sizes; curve.sizes], curve.noise, correlation, settled)
         missed = now
         # A step that is right for small changes can be too long.
         step = memory.w .- m.memory
         part = something(findfirst(t -> white(_changed(m; memory = m.memory .+ exp2(1 - t) .* step)) <= now, 1:8), 9)
         m = _changed(m; memory = normalize(m.memory .+ exp2(1 - part) .* step))
     end
-    return (; m, missed, sizes, noise = missed^2)
+    return
+end
+const _TURNS = 100
+
+# Both fits are linear for small changes. Taken together they give the likelihood of the model, the covariance of all weights, and
+# how many of them the data have settled.
+function _joint_fit(f, blocks)
+    m, r = f.m, length(f.m.memory)
+    p = r + length(m.curve)
+    columns(d) = [_memory_columns(m, d, _with_neighbour(d)) _curve_columns(m, d, _with_neighbour(d))]
+    target(d) = d.y[_with_neighbour(d)] .- _curve_output(m, d, _with_neighbour(d)) .+ columns(d) * [m.memory; m.curve]
+    M = _moments_of(columns, p, blocks, f.correlation; target)
+    groups = [[1:r]; [r .+ g for g in _CURVE_GROUPS]]
+    found = _shrink(M, groups; f.sizes, f.noise, steps = 1)
+    left(g, size) = size > 0 ? sum(abs2, view(found.root, g, :)) / size : float(length(g))
+    return (; found.score, found.root, M.means, M.n, settled_weights = p - sum(left.(groups, f.sizes)))
 end
 
 # A Volterra series knows where to begin: with its kernel 1, or for a symmetric curve, which has none, with the main part of kernel 2.
@@ -137,23 +168,26 @@ end
 
 # As in `_choose_fit`: neighbouring errors are alike because the noise changes slowly, because a controller answers the output, or
 # because the model misses something.
-function _choose_curve(before, series, lags, blocks)
+function _choose_curve(before, method, series, lags, blocks)
     starts = _starts(before, series)
     isempty(starts) && throw(EstimationError(:unidentified, "the output does not follow the input in this recording"))
-    estimate(start, correlation, data) = _take_turns(before, series.basis.filters, lags, start, data, correlation)
-    raw(f) = _curve_errors(f.m, blocks)
-    plain = argmin(f -> f.missed, [estimate(start, 0.0, blocks) for start in starts])
-    correlation = _similarity(raw(plain))
-    correlation > 0.2 || return (; plain..., correlation = 0.0, feedback = false)
+    # One start may be nothing but noise, which a short recording fits well. The likelihood counts the weights that this takes.
+    first_try = argmax(f -> _joint_fit(f, blocks).score, [_take_turns(before, series.basis.filters, lags, start, blocks, 0.0) for start in starts])
+    any(!iszero, first_try.m.curve) || return first_try, false
+    filters, start = _better_filters(first_try, method, (series.decay, series.smoothness), blocks)
+    estimate(start, correlation, data) = _take_turns(before, filters, lags, start, data, correlation)
+    plain = estimate(start, 0.0, blocks)
+    correlation = _similarity(_curve_errors(plain.m, blocks))
+    correlation > 0.2 || return plain, false
     slow = plain
     for _ in 1:2
-        slow = estimate(slow.m.memory, correlation, blocks)
-        correlation = min(_similarity(raw(slow)), 0.998)
+        slow = estimate(slow.m.memory, min(correlation, 0.998), blocks)
+        correlation = _similarity(_curve_errors(slow.m, blocks))
     end
-    feedback = _answers(blocks, [_whitened(e, correlation) for e in raw(slow)], lags)
-    held_back(f, correlation) = (a, b) -> _curve_errors(estimate(f.m.memory, correlation, a).m, b)
-    !feedback && _misses_more(held_back(slow, correlation), held_back(plain, 0.0), blocks) && return (; plain..., correlation = 0.0, feedback)
-    return (; slow..., correlation, feedback)
+    held_back(f) = (a, b) -> _curve_errors(estimate(f.m.memory, f.correlation, a).m, b)
+    white = [_whitened(e, correlation) for e in _curve_errors(slow.m, blocks)]
+    keep_plain, feedback = _plain_is_better(white, held_back(slow), held_back(plain), blocks, lags)
+    return keep_plain ? plain : slow, feedback
 end
 
 # What a prediction needs, as plain numbers: the memory for each lag, and the values of the curve at equal steps from `low` to
@@ -167,41 +201,52 @@ struct _FixedCurve
     offset::Float64
 end
 _fixed(m) = _FixedCurve(m.before, _kernel_of(m), _CURVE_FUNCTIONS * m.curve, m.low, m.high, m.offset)
-_value_at(m, x) = ((i, part) = _step_of(m, x); (1 - part) * m.values[i] + part * m.values[i + 1])
 function _fixed_output(m, v, samples, lags)
     window = (first(samples) - last(lags)):(last(samples) - first(lags))
     x, rows = v[window], samples .- (first(window) - 1)
-    return m.offset .+ (m.before ? _filtered(_value_at.(Ref(m), x), rows, lags, m.memory) : _value_at.(Ref(m), _filtered(x, rows, lags, m.memory)))
+    bent(z) = _between.(Ref(m.values), m.low, m.high, z)
+    return m.offset .+ (m.before ? _filtered(bent(x), rows, lags, m.memory) : bent(_filtered(x, rows, lags, m.memory)))
 end
 
-# How the memory and the curve are scaled. If the memory adds up to one, the curve is the output that belongs to a constant input. If
-# its parts cancel, there is no such output, and their sizes add up to one instead.
-function _memory_gain(h)
-    steady = abs(sum(h)) > 0.1sum(abs, h)
-    weights = steady ? ones(length(h)) : sign.(h)
-    return steady, weights, dot(weights, h)
+# The memory and the curve share one size, and a sign, that only their product shows. If the memory adds up to one, the curve is the
+# output that belongs to a constant input. If its sum cannot be told from zero, no such output is known. Then the sizes of its
+# numbers add up to one, and the largest of them is positive. Return the factor, and what it changes by for each number.
+function _memory_gain(h, spread_of_sum)
+    # A memory that dies out by assumption never cancels completely, so a few percent of its size mean nothing either.
+    steady = abs(sum(h)) > max(3spread_of_sum, 0.04sum(abs, h))
+    steady && return true, ones(length(h)), sum(h)
+    weights = sign(h[argmax(abs.(h))]) .* sign.(h)
+    return false, weights, dot(weights, h)
 end
 
-# The memory and the curve in this scale, with their likely errors. Both fits are linear for small changes, so the covariance of all
-# weights together carries over to every number that is computed from them.
-function _curve_and_errors(f, blocks)
-    m, r, p = f.m, length(f.m.memory), length(f.m.curve)
-    columns(d) = [_memory_columns(m, d, _with_neighbour(d)) _curve_columns(m, d, _with_neighbour(d))]
-    M = _moments_of(columns, r + p, blocks, f.correlation)
-    root = _shrink(M, [[1:r]; [r .+ g for g in _CURVE_GROUPS]]; f.sizes, f.noise, steps = 1).root
-    h = _kernel_of(m)
-    steady, weights, gain = _memory_gain(h)
+# The memory and the curve in this scale, with their likely errors. The covariance of all weights together carries over to every
+# number that is computed from them.
+function _curve_and_errors(f, joint)
+    m, r = f.m, length(f.m.memory)
+    h, root = _kernel_of(m), joint.root
+    steady, weights, gain = _memory_gain(h, norm(root[1:r, :]' * vec(sum(m.filters; dims = 1))))
     sums = m.filters' * weights
-    dh = m.filters ./ gain .- h * sums' ./ gain^2
+    dh = (m.filters .- h * sums' ./ gain) ./ gain
     x = range(m.low, m.high; length = _CURVE_POINTS)
-    F = _CURVE_FUNCTIONS
-    constant = m.before ? collect(x) : x ./ gain
-    values = m.offset .+ (m.before ? gain : 1.0) .* (F * m.curve)
-    dvalues = m.before ? [(F * m.curve) * sums' gain .* F] : [(_slope_at(m, x) .* constant) * sums' F]
-    dvalues = dvalues .- M.means' ./ (1 - f.correlation)
-    offset = f.noise / (M.n * (1 - f.correlation)^2)
-    spread = sqrt.(vec(sum(abs2, dvalues * root; dims = 2)) .+ offset)
+    F, shape = _CURVE_FUNCTIONS, _CURVE_FUNCTIONS * m.curve
+    # With the curve in front the gain stretches the curve, and behind the memory it stretches what the curve sees.
+    input = m.before ? collect(x) : x ./ gain
+    output = m.offset .+ (m.before ? gain : 1.0) .* shape
+    changes = m.before ? [shape * sums' gain .* F] : [(_slope_at(m, x) .* input) * sums' F]
+    changes = (changes .- joint.means' ./ (1 - f.correlation)) * root
+    error = sqrt.(vec(sum(abs2, changes; dims = 2)) .+ f.noise / (joint.n * (1 - f.correlation)^2))
     order = gain < 0 && !m.before ? (_CURVE_POINTS:-1:1) : (1:_CURVE_POINTS)
-    likely = norm(dh * root[1:r, :]) / norm(h ./ gain)
-    return (; kernel = h ./ gain, likely, steady, input = constant[order], output = values[order], error = spread[order])
+    return (; kernel = h ./ gain, likely = norm(dh * root[1:r, :]) / norm(h ./ gain), steady, input = input[order], output = output[order], error = error[order])
+end
+
+# Is there a wide gap between the values that the curve has seen? Leave out the ends, where single values lie far apart.
+function _has_gap(m, blocks)
+    x = sort!(reduce(vcat, [_seen(m, d) for d in blocks]))
+    middle = x[ceil(Int, 0.02length(x)):ceil(Int, 0.98length(x))]
+    return maximum(diff(middle)) > 0.15 * (last(middle) - first(middle))
+end
+# How many samples lie where the curve has a slope? The others say nothing about the memory.
+function _samples_on_slopes(m, blocks)
+    squares = reduce(vcat, [abs2.(_slope_at(m, _seen(m, d))) for d in blocks])
+    return sum(squares)^2 / max(sum(abs2, squares), floatmin())
 end
