@@ -495,7 +495,7 @@ function write_panel(io,j,result)
     nothing
 end
 
-# Registration belongs to the coordinator. No seed, panel-count or preview
+# The seed is registered before the run. No seed, panel-count or preview
 # override exists on the command line. The development path never reads a seed.
 function registration(protocol)
     entries = filter(x->startswith(x,"Assessment seed = "),split(protocol,'\n'))
