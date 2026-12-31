@@ -1252,6 +1252,106 @@ function _frols_columns(ts, opt)
     return isempty(opt.forbidden) ? Base.OneTo(p) : setdiff(1:p, opt.forbidden)
 end
 
+# The candidates of a selection and what is known of their columns.
+struct _Candidates{T, M <: AbstractMatrix{T}, V <: AbstractVector{T}, F}
+    X::M
+    y::V
+    ts::Vector{Term}
+    energy::Float64                  # of the response
+    # Near underflow rounding is absolute and exceeds the relative one of every other column.
+    # A compression rounds in every block. That noise stays below sqrt(eps) of the length of all
+    # columns that are not faint, for up to 1e9 rows of 30 terms, and nearer ones ask the records.
+    faint::Vector{Bool}
+    spacings::Union{Nothing, Vector{Float64}}
+    rounding::Union{Nothing, _RecordRounding, _OnlineRounding}
+    original::F                      # fits terms to the records, for a compressed design
+    rounds::Int                      # the number of QR updates behind X
+    online_factor::Bool
+    weighted::Bool
+end
+_precision_of(P, kept) = (; spacings = isnothing(P.spacings) ? nothing : P.spacings[kept], rounding = _rounding_of(P.rounding, kept))
+# The rank decision for some terms, from the records if there are any. The response is zero, since
+# the coefficient of a term that is only looked at need not be representable.
+function _ranks(P, kept)
+    isnothing(P.original) || return last(P.original(P.ts[kept], false, _rounding_of(P.rounding, kept)))
+    return last(_solve(P.X[:, kept], zero(P.y), P.ts[kept], LeastSquares(); P.online_factor, P.weighted, _precision_of(P, kept)...))
+end
+
+# What a selection has found so far.
+mutable struct _Selection{T}
+    selected::Vector{Int}
+    V::Matrix{T}                     # the candidates, of unit length at first, without their parts along the kept terms
+    residual::Vector{T}
+    rss::Float64
+    eligible::BitVector
+    turned::BitVector                # turned away with an open rank, or without asking because the last one was open, or lost
+    # Terms that the rank check turned away although they are far from the kept ones. Then the kept
+    # ones are nearly dependent themselves, and the limit grows with the number of terms.
+    barred::BitVector
+    rank_rejected::Bool              # has the rank check turned a term away since the last step?
+    doubtful::Bool                   # was a candidate turned away within rounding of the dependence limit?
+    condition::Float64               # of the kept terms in columns of unit length
+    volume::Float64                  # the logarithm of the volume that these span, NaN if nobody has asked for it
+    coefficients::Vector{T}
+    rank::Int
+    range::UnitRange{Int}
+    physical_condition::Float64      # of the kept terms in their units
+    warnings::Vector{Symbol}
+    path::Vector{NamedTuple}
+end
+function _start_selection(P, ranges)
+    T, p = eltype(P.X), size(P.X, 2)
+    # Normalize for projection only. Report coefficients from the unscaled refit.
+    V, eligible, turned = copy(P.X), trues(p), falses(p)
+    for j in 1:p
+        s, _ = _normalize_basis!(view(V, :, j))
+        iszero(s) || continue
+        eligible[j] = false
+        turned[j] = !isnothing(ranges) && any(!iszero, ranges[j])
+    end
+    return _Selection{T}(
+        Int[], V, copy(P.y), P.energy, eligible, turned, falses(p), false, false, 1.0, 0.0,
+        T[], 0, 0:0, Inf, Symbol[], NamedTuple[]
+    )
+end
+
+# The spacing of the coarsest signal in the kept terms and one more, and of the finest.
+_coarsest_with(S, P, j) = isnothing(P.spacings) ? Float64(eps(eltype(P.X))) :
+    max(_design_spacing(eltype(P.X), view(P.spacings, S.selected)), P.spacings[j])
+_finest_with(S, P, j) = isnothing(P.spacings) ? Float64(eps(eltype(P.X))) :
+    _finest_spacing(eltype(P.X), P.spacings[[S.selected;j]])
+# A distance from the kept terms that is no rounding. Every QR update rounds the columns again, and
+# nearly dependent kept terms magnify that by their condition. The rank check would accept such a
+# term: with unit columns the smallest singular value is at least 0.7 times that of the kept ones
+# times the distance, and so several times the cutoff step*eps*sqrt(step).
+_resolved(S, P, j) = norm(view(S.V, :, j)) >
+    8(length(S.selected) + 1)^1.5 * max(_coarsest_with(S, P, j), P.rounds * eps(Float64)) * S.condition
+# Farther from the kept terms than sqrt(eps) of its length, and than rounding of the data can feign.
+# That moves it by eps times the coefficients that form it from the kept ones. They are large for the
+# difference of two close terms, and not for one that merely resembles them. The computed distance has
+# a larger error. In doubt the volume with and without the term gives it, since the singular values
+# are accurate. The first line only saves that work.
+function _apart!(S, P, j, decision = nothing)
+    limit = _coarsest_with(S, P, j)
+    norm(view(S.V, :, j)) >= sqrt(limit) || return false
+    _resolved(S, P, j) && return true
+    isnan(S.volume) && (S.volume = _unit_volume(P.X[:, S.selected]))
+    answer = isnothing(decision) ? _ranks(P, [S.selected;j]) : decision
+    return answer.volume - S.volume >= log(max(sqrt(limit), limit * (1 + answer.share)))
+end
+# Was a term turned away that the data still allow to be independent, or that clearly is? An open rank of one of them is a doubt.
+function _kept_out!(S, P)
+    S.rank_rejected && return true
+    found = false
+    for j in findall(S.turned)
+        allowed = _ranks(P, [S.selected;j]).inner
+        last(allowed) > length(S.selected) || continue
+        found = true
+        S.doubtful |= first(allowed) <= length(S.selected)
+    end
+    return found || any(j -> _apart!(S, P, j), findall(S.barred))
+end
+
 # For a compressed design `original(ts,output,rounding)` fits the terms `ts` to the records and returns the
 # coefficients, the condition and the rank decision. Without an output the response is zero.
 # `rounds` counts the QR updates behind `X`, and `ranges` has the extreme values of its columns in the
@@ -1271,259 +1371,227 @@ function _estimate(
         rounding = _rounding_of(rounding, columns)
     end
     T = eltype(X)
-    p = size(X, 2)
-    eligible = trues(p)
-    # Terms turned away with an open rank, or without asking because the last one was open, or lost.
-    turned = falses(p)
-    selected = Int[]
-    path = NamedTuple[]
-    # Normalize for projection only. Report coefficients from the unscaled refit.
-    V = copy(X)
-    for j in axes(V, 2)
-        v = view(V, :, j)
-        s, _ = _normalize_basis!(v)
-        iszero(s) || continue
-        eligible[j] = false
-        turned[j] = !isnothing(ranges) && any(!iszero, ranges[j])
-    end
-    energy = sum(abs2, Float64.(y))
-    isfinite(energy) || throw(EstimationError(:overflow, "target energy overflow; rescale outputs"))
-    energy < floatmin(Float64) && any(!iszero, y) &&
-        throw(EstimationError(:underflow, "target energy below normal range, rescale outputs"))
-    rss = energy
-    residual = copy(y)
-    b, r, c = T[], 0, Inf
-    range, warnings = 0:0, Symbol[]
-    # A candidate turned away within rounding of the dependence limit.
-    doubtful = false
-    # Terms that the rank check turned away although they are far from the kept ones. Then the kept
-    # ones are nearly dependent themselves, and the limit grows with the number of terms.
-    barred = falses(p)
-    reason = :budget
+    energy = _response_energy(y)
+    faint = [norm(Float64.(v)) * eps(T) < 4_stored_floor(T, nobs) for v in eachcol(X)]
+    P = _Candidates(X, y, ts, energy, faint, spacings, rounding, original, rounds, online_factor, weighted)
+    S = _start_selection(P, ranges)
     # Short excursions can remain resolvable even at small residual energy.
     # Compare the squared projection with the rounding scale of one RMS
     # target and the Float64 accumulation floor. Keep the original row
     # count even when the design has been compressed by QR.
     gain_floor = max(eps(Float64)^2, (Float64(eps(T)) / 2)^2 / nobs) * energy
-    rank_rejected = false
-    # The rank decision for some terms, from the records if there are any. The response is zero, since
-    # the coefficient of a term that is only looked at need not be representable.
-    known(kept) = (; spacings = isnothing(spacings) ? nothing : spacings[kept], rounding = _rounding_of(rounding, kept))
-    ranks(kept) = isnothing(original) ?
-        last(_solve(X[:, kept], zero(y), ts[kept], LeastSquares(); online_factor, weighted, known(kept)...)) : last(original(ts[kept], false, _rounding_of(rounding, kept)))
-    # The spacing of the coarsest signal in the kept terms and one more, and of the finest.
-    spacing(j) = isnothing(spacings) ? Float64(eps(T)) : max(_design_spacing(T, view(spacings, selected)), spacings[j])
-    finest(j) = isnothing(spacings) ? Float64(eps(T)) : _finest_spacing(T, spacings[[selected;j]])
-    # Condition of the kept terms in columns of unit length, and the logarithm of the volume they span.
-    condition, volume = Ref(1.0), Ref(0.0)
-    # A distance from the kept terms that is no rounding. Every QR update rounds the columns again, and
-    # nearly dependent kept terms magnify that by their condition. The rank check would accept such a
-    # term: with unit columns the smallest singular value is at least 0.7 times that of the kept ones
-    # times the distance, and so several times the cutoff step*eps*sqrt(step).
-    resolved(j) = norm(view(V, :, j)) >
-        8(length(selected) + 1)^1.5 * max(spacing(j), rounds * eps(Float64)) * condition[]
-    # Farther from the kept terms than sqrt(eps) of its length, and than rounding of the data can feign.
-    # That moves it by eps times the coefficients that form it from the kept ones. They are large for the
-    # difference of two close terms, and not for one that merely resembles them. The computed distance has
-    # a larger error. In doubt the volume with and without the term gives it, since the singular values
-    # are accurate. The first line only saves that work.
-    function apart(j, decision = nothing)
-        limit = spacing(j)
-        norm(view(V, :, j)) >= sqrt(limit) || return false
-        resolved(j) && return true
-        isnan(volume[]) && (volume[] = _unit_volume(X[:, selected]))
-        answer = isnothing(decision) ? ranks([selected;j]) : decision
-        return answer.volume - volume[] >= log(max(sqrt(limit), limit * (1 + answer.share)))
-    end
-    # Near underflow rounding is absolute and exceeds the relative one of every other column.
-    # A compression rounds in every block. That noise stays below sqrt(eps) of the length of all
-    # columns that are not faint, for up to 1e9 rows of 30 terms, and nearer ones ask the records.
-    faint = [norm(Float64.(v)) * eps(T) < 4_stored_floor(T, nobs) for v in eachcol(X)]
-    # Was a term turned away that the data still allow to be independent, or that clearly is? The
-    # second value says whether one of them has an open rank.
-    function kept_out()
-        found = possible = false
-        for j in findall(turned)
-            allowed = ranks([selected;j]).inner
-            last(allowed) > length(selected) || continue
-            found = true
-            possible |= first(allowed) <= length(selected)
-        end
-        return found || any(apart, findall(barred)), possible
-    end
-    while length(selected) < opt.max_terms
-        step = length(selected) + 1
+    reason = :budget
+    while length(S.selected) < opt.max_terms
+        step = length(S.selected) + 1
         forced = step <= length(opt.forced)
-        if !forced && energy == 0
-            reason = :zero_energy
+        if !forced && (iszero(energy) || iszero(S.rss))
+            reason = iszero(energy) ? :zero_energy : :exact
             break
         end
-        if !forced && iszero(rss)
-            reason = :exact
-            break
-        end
-        near_exact = rss <= eps(T) * energy
-        best, jstar = -1.0, 0
+        near_exact = S.rss <= eps(T) * energy
         fixed = forced ? searchsortedfirst(columns, opt.forced[step]) : 0
-        candidates = forced ? (fixed:fixed) : (1:p)
-        for j in candidates
-            eligible[j] || continue
-            v = view(V, :, j)
-            normv = norm(v)
-            # A shortcut, the rank check below would turn the term away too. With unit columns the
-            # smallest singular value is at most normv/2 times the largest: the new column is S*a
-            # up to normv, and abs(a)+1/abs(a) >= 2. The rounding of normv lifted the ratio to 0.7
-            # of the cutoff in searches, and rounding of the data matters from about 0.75 on. Only
-            # a compression can have shortened the column, and rounding near underflow. The product with
-            # a record weight rounds twice, which matters from about 0.5 on, so those designs ask too. So do
-            # online fits, for the same reason, and standardized records.
-            if normv <= step * finest(j)
-                if weighted || online_factor || !isnothing(rounding) || faint[j] || any(faint[selected]) || !isnothing(original)
-                    if doubtful && rank_rejected
-                        turned[j] = true
-                    else
-                        answer = ranks([selected;j])
-                        turned[j] = last(answer.inner) == step
-                        turned[j] && (rank_rejected = true)
-                        doubtful |= last(answer.range) == step
-                    end
-                end
-                eligible[j] = false
-                continue
-            end
-            # Widen before accumulation. An exact Float32 fit can have
-            # a projection larger than floatmax(Float32).
-            projection = T === Float32 ?
-                sum(i -> Float64(v[i]) * Float64(residual[i]), eachindex(v, residual)) :
-                dot(v, residual)
-            gain = abs2(projection / Float64(normv))
-            if gain > best
-                best, jstar = gain, j
-            end
-        end
-        if jstar == 0
-            if forced
-                allowed = ranks([selected;fixed]).range
-                throw(
-                    EstimationError(
-                        :forced_term, "forced column is zero or linearly dependent" *
-                            (last(allowed) == step ? ", but rounding of the data allows it to be independent" : "")
-                    )
-                )
-            end
-            failed, open = rank_rejected ? (true, false) : kept_out()
-            doubtful |= open
-            reason = failed ? :numerical_failure : :exhausted
+        gain, j = _best_candidate!(S, P, forced ? (fixed:fixed) : axes(X, 2))
+        if iszero(j)
+            forced && _refuse_forced(S, P, fixed)
+            reason = _kept_out!(S, P) ? :numerical_failure : :exhausted
             break
-        elseif !forced && (best <= opt.min_err * energy || (near_exact && best <= gain_floor))
-            # The gain decides only if a term is left that the rank check would accept. Rounding decides
-            # whether a copy of the kept terms passes the screen above, and kept terms that are nearly
-            # dependent themselves turn every term away.
-            reason = :threshold
-            left = findall(eligible)
-            accepted = possible = distant = open = false
-            for j in left
-                accepted = resolved(j) && !faint[j] && !any(faint[selected])
-                accepted && break
-                answer = ranks([selected;j])
-                possible |= last(answer.inner) == step
-                open |= last(answer.range) == step
-                distant |= apart(j, answer)
-                accepted = first(answer.inner) == step
-                accepted && break
-            end
-            if !accepted
-                reason = distant ? :numerical_failure : :exhausted
-                possible && (rank_rejected = true)
-                doubtful |= open
-            end
-            failed, open = rank_rejected ? (true, false) : kept_out()
-            doubtful |= open
-            failed && (reason = :numerical_failure)
+        elseif !forced && (gain <= opt.min_err * energy || (near_exact && gain <= gain_floor))
+            reason = _why_little_gain!(S, P)
             break
         end
-        push!(selected, jstar)
-        eligible[jstar] = false
-        A = X[:, selected]
-        next_b, next_r, next_c, decision = _solve(A, y, ts[selected], LeastSquares(); online_factor, weighted, known(selected)...)
-        limit, low = isnothing(spacings) ? (Float64(eps(T)), Float64(eps(T))) :
-            (_design_spacing(T, view(spacings, selected)), _finest_spacing(T, view(spacings, selected)))
-        precise = nothing
-        if !isnothing(original) && (any(faint[selected]) || !isempty(_rank_warnings(decision, step, limit, low)))
-            # Every compression has rounded the columns again, which can hide or invent a weak
-            # direction. The factor cannot give the residual of one that it has lost.
-            precise, next_c, decision = original(ts[selected], true, _rounding_of(rounding, selected))
-            doubtful |= next_r < step == decision.rank
-            next_r = min(next_r, decision.rank)
+        verdict = _try_term!(S, P, j, columns[j], forced, near_exact)
+        if verdict === :numerical_failure
+            reason = verdict
+            break
         end
-        # A borderline pivot can pass screening but fail the rank
-        # check. Keep the old residual and basis for the next candidate.
-        # A forced one is no longer eligible and ends the fit above.
-        if next_r < step
-            pop!(selected)
-            # A term that clearly depends on the others is no failure.
-            turned[jstar] = last(decision.inner) == step
-            rank_rejected |= turned[jstar]
-            doubtful |= length(decision.range) > 1
-            barred[jstar] = apart(jstar, decision)
+    end
+    S.doubtful && push!(S.warnings, :rank_ambiguous)
+    return Equation(
+        _snapshot(ts[S.selected]), S.coefficients, columns[S.selected], S.rank, S.physical_condition, reason, S.path, S.range, unique(S.warnings)
+    )
+end
+
+function _response_energy(y)
+    energy = sum(abs2, Float64.(y))
+    isfinite(energy) || throw(EstimationError(:overflow, "target energy overflow; rescale outputs"))
+    energy < floatmin(Float64) && any(!iszero, y) &&
+        throw(EstimationError(:underflow, "target energy below normal range, rescale outputs"))
+    return energy
+end
+
+# The largest reduction of the squared residual that one of the candidates brings, and that candidate, or zero
+# if none is left. Copies of the kept terms are set aside on the way.
+function _best_candidate!(S, P, candidates)
+    T, step = eltype(P.X), length(S.selected) + 1
+    best, jstar = -1.0, 0
+    for j in candidates
+        S.eligible[j] || continue
+        v = view(S.V, :, j)
+        normv = norm(v)
+        if normv <= step * _finest_with(S, P, j)
+            _set_copy_aside!(S, P, j)
             continue
         end
-        mul!(residual, A, next_b)
-        @. residual = y - residual
-        newrss = sum(abs2, Float64.(residual))
-        rising = newrss > rss + 16eps(T) * energy
-        if !isfinite(newrss) || rising || (!forced && near_exact && newrss >= rss)
-            forced && throw(
-                EstimationError(
-                    :forced_term, "the forced terms are too close to dependent for a reliable step" *
-                        (first(decision.range) < step ? ", and rounding of the data allows them to be dependent" : "")
-                )
-            )
-            pop!(selected)
-            doubtful |= length(decision.range) > 1
-            if isfinite(newrss) && rising
-                # The gains of a term so close to the kept ones are too large to reduce the residual. Others may.
-                # If the rank check still accepts it in the end, that is a numerical failure.
-                eligible[jstar] = false
-                turned[jstar] = true
-                continue
-            end
-            reason = :numerical_failure
-            break
+        # Widen before accumulation. An exact Float32 fit can have
+        # a projection larger than floatmax(Float32).
+        projection = T === Float32 ?
+            sum(i -> Float64(v[i]) * Float64(S.residual[i]), eachindex(v, S.residual)) :
+            dot(v, S.residual)
+        gain = abs2(projection / Float64(normv))
+        if gain > best
+            best, jstar = gain, j
         end
-        rank_rejected = false
-        q = view(V, :, jstar)
-        q ./= norm(q)
-        # Twice. In a long column that hardly varies all products q[i]*v[i] round the same way,
-        # and one pass leaves up to 1e3 eps of q in v. That can be more than the signal.
-        for j in 1:p
-            eligible[j] || barred[j] || continue
-            v = view(V, :, j)
-            for pass in 1:2
-                axpy!(-dot(q, v), q, v)
-            end
-        end
-        # The residual belongs to the compressed design. Coefficients of nearly dependent terms
-        # can be far off there, while their sum fits as well.
-        b, r, c = isnothing(precise) ? next_b : precise, next_r, next_c
-        # Without a weak direction the decision has no ratio of its own. No scaling of the columns has
-        # a condition below that of unit columns over sqrt(step).
-        volume[] = decision.volume
-        condition[] = step == 1 ? 1.0 : isnan(decision.volume) ? sqrt(step) * c : inv(decision.plain)
-        range, warnings = decision.range, _rank_warnings(decision, step, limit, low)
-        reduction = max(0.0, rss - newrss)
-        err = energy == 0 ? 0.0 : reduction / energy
-        rss = newrss
-        index = columns[jstar]
-        push!(
-            path, (;
-                index, err, rss, coefficients = copy(b), forced, rank = r, condition = c,
-                pivot = index, reduction,
+    end
+    return best, jstar
+end
+# A shortcut, the rank check in `_try_term!` would turn the term away too. With unit columns the
+# smallest singular value is at most normv/2 times the largest: the new column is S*a
+# up to normv, and abs(a)+1/abs(a) >= 2. The rounding of normv lifted the ratio to 0.7
+# of the cutoff in searches, and rounding of the data matters from about 0.75 on. Only
+# a compression can have shortened the column, and rounding near underflow. The product with
+# a record weight rounds twice, which matters from about 0.5 on, so those designs ask too. So do
+# online fits, for the same reason, and standardized records.
+function _set_copy_aside!(S, P, j)
+    S.eligible[j] = false
+    P.weighted || P.online_factor || !isnothing(P.rounding) || !isnothing(P.original) ||
+        P.faint[j] || any(P.faint[S.selected]) || return
+    if S.doubtful && S.rank_rejected
+        S.turned[j] = true
+        return
+    end
+    step, answer = length(S.selected) + 1, _ranks(P, [S.selected;j])
+    S.turned[j] = last(answer.inner) == step
+    S.turned[j] && (S.rank_rejected = true)
+    S.doubtful |= last(answer.range) == step
+    return
+end
+function _refuse_forced(S, P, j)
+    allowed = _ranks(P, [S.selected;j]).range
+    throw(
+        EstimationError(
+            :forced_term, "forced column is zero or linearly dependent" *
+                (last(allowed) == length(S.selected) + 1 ? ", but rounding of the data allows it to be independent" : "")
+        )
+    )
+end
+
+# The reason for the end if no candidate gains enough.
+# The gain decides only if a term is left that the rank check would accept. Rounding decides
+# whether a copy of the kept terms passes `_best_candidate!`, and kept terms that are nearly
+# dependent themselves turn every term away.
+function _why_little_gain!(S, P)
+    step = length(S.selected) + 1
+    reason = :threshold
+    accepted = possible = distant = open = false
+    for j in findall(S.eligible)
+        accepted = _resolved(S, P, j) && !P.faint[j] && !any(P.faint[S.selected])
+        accepted && break
+        answer = _ranks(P, [S.selected;j])
+        possible |= last(answer.inner) == step
+        open |= last(answer.range) == step
+        distant |= _apart!(S, P, j, answer)
+        accepted = first(answer.inner) == step
+        accepted && break
+    end
+    if !accepted
+        reason = distant ? :numerical_failure : :exhausted
+        possible && (S.rank_rejected = true)
+        S.doubtful |= open
+    end
+    return _kept_out!(S, P) ? :numerical_failure : reason
+end
+
+# Fit the kept terms with candidate j. Keep it if the rank check accepts it and the residual does not grow.
+# Returns `:kept`, `:refused` if the search can go on without it, or `:numerical_failure`.
+function _try_term!(S, P, j, index, forced, near_exact)
+    push!(S.selected, j)
+    S.eligible[j] = false
+    fitted = _fit_selected(P, S.selected)
+    (; decision) = fitted
+    step, open = length(S.selected), length(decision.range) > 1
+    S.doubtful |= fitted.hidden
+    # A borderline pivot can pass screening but fail the rank
+    # check. Keep the old residual and basis for the next candidate.
+    # A forced one is no longer eligible and ends the fit in `_refuse_forced`.
+    if fitted.rank < step
+        pop!(S.selected)
+        # A term that clearly depends on the others is no failure.
+        S.turned[j] = last(decision.inner) == step
+        S.rank_rejected |= S.turned[j]
+        S.doubtful |= open
+        S.barred[j] = _apart!(S, P, j, decision)
+        return :refused
+    end
+    mul!(S.residual, fitted.A, fitted.b)
+    @. S.residual = P.y - S.residual
+    rss = sum(abs2, Float64.(S.residual))
+    rising = rss > S.rss + 16eps(eltype(P.X)) * P.energy
+    if !isfinite(rss) || rising || (!forced && near_exact && rss >= S.rss)
+        forced && throw(
+            EstimationError(
+                :forced_term, "the forced terms are too close to dependent for a reliable step" *
+                    (first(decision.range) < step ? ", and rounding of the data allows them to be dependent" : "")
             )
         )
+        pop!(S.selected)
+        S.doubtful |= open
+        isfinite(rss) && rising || return :numerical_failure
+        # The gains of a term so close to the kept ones are too large to reduce the residual. Others may.
+        # If the rank check still accepts it in the end, that is a numerical failure.
+        S.turned[j] = true
+        return :refused
     end
-    doubtful && push!(warnings, :rank_ambiguous)
-    return Equation(_snapshot(ts[selected]), b, columns[selected], r, c, reason, path, range, unique(warnings))
+    _keep_term!(S, P, j, index, forced, fitted, rss)
+    return :kept
+end
+function _fit_selected(P, selected)
+    T, step = eltype(P.X), length(selected)
+    A = P.X[:, selected]
+    b, rank, condition, decision = _solve(A, P.y, P.ts[selected], LeastSquares(); P.online_factor, P.weighted, _precision_of(P, selected)...)
+    limit, low = isnothing(P.spacings) ? (Float64(eps(T)), Float64(eps(T))) :
+        (_design_spacing(T, view(P.spacings, selected)), _finest_spacing(T, view(P.spacings, selected)))
+    precise, hidden = b, false
+    if !isnothing(P.original) && (any(P.faint[selected]) || !isempty(_rank_warnings(decision, step, limit, low)))
+        # Every compression has rounded the columns again, which can hide or invent a weak
+        # direction. The factor cannot give the residual of one that it has lost.
+        precise, condition, decision = P.original(P.ts[selected], true, _rounding_of(P.rounding, selected))
+        hidden = rank < step == decision.rank
+        rank = min(rank, decision.rank)
+    end
+    # The residual belongs to the compressed design. Coefficients of nearly dependent terms
+    # can be far off there, while their sum fits as well. So `b` gives the residual and `precise` the result.
+    return (; A, b, precise, rank, condition, decision, hidden, warnings = _rank_warnings(decision, step, limit, low))
+end
+function _keep_term!(S, P, j, index, forced, fitted, rss)
+    (; decision, rank, condition) = fitted
+    step = length(S.selected)
+    S.rank_rejected = false
+    q = view(S.V, :, j)
+    q ./= norm(q)
+    # Twice. In a long column that hardly varies all products q[i]*v[i] round the same way,
+    # and one pass leaves up to 1e3 eps of q in v. That can be more than the signal.
+    for i in axes(S.V, 2)
+        S.eligible[i] || S.barred[i] || continue
+        v = view(S.V, :, i)
+        for pass in 1:2
+            axpy!(-dot(q, v), q, v)
+        end
+    end
+    S.coefficients, S.rank, S.range = fitted.precise, rank, decision.range
+    S.physical_condition, S.warnings = condition, fitted.warnings
+    # Without a weak direction the decision has no ratio of its own. No scaling of the columns has
+    # a condition below that of unit columns over sqrt(step).
+    S.volume = decision.volume
+    S.condition = step == 1 ? 1.0 : isnan(decision.volume) ? sqrt(step) * condition : inv(decision.plain)
+    reduction = max(0.0, S.rss - rss)
+    S.rss = rss
+    push!(
+        S.path, (;
+            index, err = iszero(P.energy) ? 0.0 : reduction / P.energy, rss, coefficients = copy(fitted.precise), forced, rank, condition,
+            pivot = index, reduction,
+        )
+    )
+    return
 end
 
 function _fit(spec::NARX, records, solver; weighting = :rows, errors = nothing, blockrows = 0, max_bytes = 512 * 1024^2)
