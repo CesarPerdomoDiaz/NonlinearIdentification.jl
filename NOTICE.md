@@ -13,6 +13,7 @@ The MIT license does not cover the flight data in `examples/kite` or the figures
 | Scores and signal checksums of the cascaded tanks | `benchmarks/reference` | CC BY-SA 4.0, M. Schoukens, P. Mattsson, T. Wigren and J. P. Noël | Keep, under the same licence |
 | Scores and signal checksums of the steering mirror | `benchmarks/reference` | CC BY 4.0, copyright 2025 Merijn Floren, KU Leuven | Keep, with this attribution |
 | Error tables from other public recordings, such as the two heaters, the Oxford cells and the battery cells | `examples/two_heater_reference.csv`, `experiments`, result pages in `docs` | Errors, counts and coefficients computed here, no recordings. Each page names its source. The archive page of the [battery cells](experiments/cells/README.md) names no licence | Keep the source on each page |
+| Errors and fitted equations of the F-16 vibration test | `experiments/f16` | Computed here from recordings of J.P. Noël and M. Schoukens, CC BY-SA 4.0. No recordings are included | Keep, with the [source](experiments/f16/README.md#sources) named |
 | Scores, lengths, sampling periods and checksums for Silverbox, Wiener–Hammerstein and EMPS | `benchmarks/reference` | Computed here. The providers state no terms for redistributing their recordings, and none are included | Keep, with the [sources](benchmarks/SOURCES.md) named |
 
 `benchmarks/reference` holds scores, record lengths, sampling periods and checksums, no recordings and no parts of them. [Sources](benchmarks/SOURCES.md) names the changes made to each.

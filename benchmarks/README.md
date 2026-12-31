@@ -6,7 +6,7 @@ See the [verified Julia results](reference/JULIA.md) and [independent control me
 
 Evidence: **implemented**. This page describes how to run and check the study. The result pages give the level of each score.
 
-Run the following commands from the package root. The study treats every record as an independent trajectory. Its purpose is to compare models on the same samples. These are local research results. No submission has been made. The [benchmark site](https://www.nonlinearbenchmark.org/) also runs leaderboards for the F-16 vibration test, the parallel Wiener–Hammerstein system, the nano-drone and the coupled electric drives. The first three were never used here. The [coupled drives study](../docs/COUPLED_DRIVES.md) scores rolling forecasts, not the free simulation of the leaderboard.
+Run the following commands from the package root. The study treats every record as an independent trajectory. Its purpose is to compare models on the same samples. These are local research results. No submission has been made. The [benchmark site](https://www.nonlinearbenchmark.org/) also runs leaderboards for the F-16 vibration test, the parallel Wiener–Hammerstein system, the nano-drone and the coupled electric drives. The F-16 has [a study of its own](../experiments/f16/README.md). The next two were never used here. The [coupled drives study](../docs/COUPLED_DRIVES.md) scores rolling forecasts, not the free simulation of the leaderboard.
 
 ## Run the Julia studies
 
