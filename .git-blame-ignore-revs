@@ -1,0 +1,2 @@
+# Commits that only changed the formatting. To skip them locally: git config blame.ignoreRevsFile .git-blame-ignore-revs
+a71aa3cb834decd28973c95cf393009e0d21a808
