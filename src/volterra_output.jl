@@ -91,4 +91,4 @@ function _unpack_series(d, n, nu, degree)
     memory >= 0 && smoothness > 0 && 0 <= correlation <= 1 && noise >= 0 || _bad_model("invalid settings of a Volterra series")
     return VolterraSeries(basis, offset, weights, memory, smoothness, correlation, noise, share, uncertainty, warnings)
 end
-const _VOLTERRA_WARNINGS = (:weak_excitation, :few_levels, :short_memory, :rough_kernel, :dependent_errors, :feedback, :variation_ignored)
+const _VOLTERRA_WARNINGS = (:weak_excitation, :few_levels, :short_memory, :rough_kernel, :dependent_errors, :late_start, :feedback, :variation_ignored)

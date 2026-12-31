@@ -16,7 +16,7 @@ struct _KernelBasis
 end
 
 # A kernel is of the size exp(-lag/decay) and stays alike over about `smoothness` lags.
-function _kernel_basis(n, inputs, decay, smoothness, functions)
+function _kernel_basis(n, inputs, decay, smoothness, functions; limit = 1500)
     P = Symmetric([exp(-(a + b) / decay - abs(a - b) / smoothness) for a in 0:(n - 1), b in 0:(n - 1)])
     F = eigen(P, (n - min(n, functions[1]) + 1):n)
     parts = cumsum(max.(F.values[end:-1:1], 0.0)) ./ tr(P)
@@ -24,8 +24,11 @@ function _kernel_basis(n, inputs, decay, smoothness, functions)
     counts = min.(functions, something(findfirst(>(0.9999), parts), length(parts)))
     kept = 1:counts[1]
     filters = F.vectors[:, end:-1:1][:, kept] .* sqrt.(max.(F.values[end:-1:1][kept], 0.0))' ./ sqrt(tr(P))
-    # Ten inputs have 55 products of two. Share the functions among them, or the work grows without need.
-    early = [clamp(cld(counts[1], length(_tuples(inputs, m))), counts[m], counts[1]) for m in eachindex(counts)]
+    # Ten inputs have 55 products of two. Share the functions among them if there would be more weights than `limit`.
+    products(m) = length(_tuples(inputs, m))
+    others = counts[1] * inputs + sum(m -> length(_tuples(inputs * counts[m], m)), 2:length(counts); init = 0)
+    share = fld(limit - others, max(1, sum(products, 2:length(counts); init = 0)))
+    early = [m == 1 ? counts[1] : clamp(share, counts[m], counts[1]) for m in eachindex(counts)]
     return _KernelBasis(filters, counts, early, parts[counts], inputs)
 end
 
@@ -80,9 +83,11 @@ struct _KernelBlock
     weight::Float64
 end
 
-# Sums of squares and products over the samples, with the means taken off. The memory does not grow with the recording.
+# Sums of squares and products over the samples, with the means taken off. `energy` has the sums of squares before that, which
+# say how much rounding is left in `G`. The memory does not grow with the recording.
 struct _KernelMoments
     G::Matrix{Float64}
+    energy::Vector{Float64}
     b::Vector{Float64}
     yy::Float64
     n::Int
@@ -116,21 +121,21 @@ function _kernel_moments(b, lags, blocks, correlation)
     for i in findall(diag(G) .<= 1.0e-10 .* energy)
         G[i, :] .= G[:, i] .= c[i] = 0.0
     end
-    return _KernelMoments(G, c, max(yy - ysum * ymean, 0.0), sum(d -> length(d.samples), blocks), means, ymean)
+    return _KernelMoments(G, energy, c, max(yy - ysum * ymean, 0.0), sum(d -> length(d.samples), blocks), means, ymean)
 end
 
 # Weights of each group are drawn from a normal distribution of one size. Find these sizes and that of the noise by the
 # fixed point of MacKay. Return the weights, a root of their covariance and the logarithm of the evidence.
 function _shrink(M, groups; steps = 200, tolerance = 0.001)
     M.yy > 0 || return (; w = zero(M.b), root = zero(M.G), noise = 0.0, score = Inf)
-    n, energy = M.n - 1, diag(M.G)
-    sizes = [(t = sum(view(energy, g)); t > 0 ? M.yy / (2length(groups) * t) : 0.0) for g in groups]
+    n = M.n - 1
+    sizes = [(t = sum(i -> M.G[i, i], g); t > 0 ? M.yy / (2length(groups) * t) : 0.0) for g in groups]
     noise, score = 0.1M.yy / n, -Inf
     spread = zeros(length(M.b))
     while true
         foreach((g, s) -> spread[g] .= sqrt(s), groups, sizes)
         # Below this level rounding decides, also in a recording without noise.
-        noise = max(noise, (64 + length(spread)) * eps() * dot(energy, spread .^ 2), floatmin())
+        noise = max(noise, (64 + length(spread)) * eps() * dot(M.energy, spread .^ 2), floatmin())
         F = cholesky!(Symmetric(spread .* M.G .* spread' + noise * I))
         w = spread .* (F \ (spread .* M.b))
         explained = dot(w, M.b)

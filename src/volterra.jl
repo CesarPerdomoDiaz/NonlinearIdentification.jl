@@ -35,7 +35,7 @@ end
     SmoothDecay(; decay=nothing, smoothness=nothing, functions=(200, 25, 10))
 
 How [`fit`](@ref) estimates a [`Volterra`](@ref) series: with kernels that die out and change little from one lag to the next. How fast and how smoothly they do so, and how much of the output is noise, is found from the
-recording itself, by the largest marginal likelihood. No data have to be held back for it.
+recording itself, by the largest marginal likelihood. You need not hold back data for it.
 
 # Keywords
 - `decay`, `smoothness`: what the fit expects of a kernel, in samples, if you want to set it yourself. The expected size falls to a third in `decay` samples, and lags that are `smoothness` samples apart are still alike.
@@ -80,7 +80,7 @@ A fitted [`Volterra`](@ref) series. Print it for a summary, read its kernels wit
 
 - `series`: for each output an object with these fields.
   - `share`: how much each degree moves the output, relative to the movement of the output.
-  - `uncertainty`: the likely error of the kernels of each degree, relative to their size, so 0.1 means 10 %.
+  - `uncertainty`: the likely error of the kernels of each degree, relative to their size, so 0.1 means 10 %. It is one number for all inputs together.
   - `noise`: the typical size of what the model does not explain, in the unit of the output. `correlation`: how alike two neighbouring errors are, from 0 to 1.
   - `memory`: the lag after which less than 1 % of the squared kernels is left.
   - `warnings`: see [Warnings and what to do](@ref).
@@ -193,38 +193,41 @@ function _fit_series(spec, ds, method, weighting, scaling, w, j)
     blocks = _kernel_blocks(ds, weighting, scaling, w, j)
     counts = _function_counts(method.functions[1:spec.degree], nu)
     fitted = _choose_fit(method, lags, nu, counts, blocks)
-    b, w = fitted.basis, fitted.found.w
-    similar = _similarity(fitted.errors)
-    white = [_whitened(e, similar) for e in fitted.errors]
-    energy = _energy_by_lag(b, w)
+    b, weights = fitted.basis, fitted.found.w
+    energy = _energy_by_lag(b, weights)
     memory = first(lags) - 1 + something(findfirst(>=(0.99sum(energy)), cumsum(energy)), length(lags))
     center, scale = scaling.ycenter[j], scaling.yscale[j]
     s = VolterraSeries(
-        b, center + scale * fitted.offset, scale .* w, memory, fitted.smoothness, similar, scale * _unexplained(fitted),
-        _spread_of_columns(fitted.parts), _kernel_uncertainty(b, fitted.found), Symbol[]
+        b, center + scale * fitted.offset, scale .* weights, memory, fitted.smoothness, _similarity(fitted.errors), scale * _unexplained(fitted),
+        _spread_of_columns(fitted.parts), hypot.(_kernel_uncertainty(b, fitted.found), fitted.unsettled), Symbol[]
     )
-    append!(s.warnings, _volterra_warnings(s, lags, blocks, white, energy, _unexplained(fitted)))
+    append!(s.warnings, _volterra_warnings(s, lags, blocks, _whitened_errors(fitted), energy, _unexplained(fitted)))
+    fitted.feedback && !(:feedback in s.warnings) && push!(s.warnings, :feedback)
     return s
 end
 
-# Neighbouring errors can be alike for two reasons. If the noise changes slowly, a fit that allows for it finds much better
-# kernels. If the model misses something that the inputs do, the same fit takes the effect for noise and bends the kernels, and a
-# plain fit is the better choice. Free runs over samples that were held back tell the two cases apart.
+# Neighbouring errors can be alike for three reasons. If the noise changes slowly, a fit that allows for it finds much better
+# kernels. The same holds if a controller answers the output. If the model misses something that the inputs do, that fit takes the
+# effect for noise and bends the kernels, and a plain fit is the better choice. Free runs over samples that were held back tell
+# the first case from the last. In a loop they mislead, since the input knows the noise, so look for a controller before.
 function _choose_fit(method, lags, nu, counts, blocks)
     n = length(lags)
     # Some 10,000 samples from all over the recordings are enough to find the settings.
     part = blocks[1:max(1, fld(sum(d -> length(d.samples), blocks), _SEARCH_ROWS)):end]
-    score = _settings_score(method, lags, nu, counts, part)
-    start = _coarse_shape(shape -> score(shape, 0.0), n)
-    correlation = _coarse_correlation(c -> score(start, c))
-    shape = _fine_shape(x -> score(x, correlation), n, start)
-    correlation = _fine_correlation(c -> score(shape, c), correlation)
+    trials = _Trials(method, lags, nu, counts, part)
+    start = _coarse_shape(shape -> _score(trials, shape, 0.0), n)
+    rough = _coarse_correlation(c -> _score(trials, start, c))
+    shape = _fine_shape(x -> _score(trials, x, rough), n, start)
+    correlation = _fine_correlation(c -> _score(trials, shape, c), rough)
     estimate(shape, correlation, data) = _fit_kernels(_given(method, shape), correlation, lags, nu, counts, data)
-    correlation > 0.2 || return estimate(shape, correlation, blocks)
-    plain = _fine_shape(x -> score(x, 0.0), n, start)
-    first_half, second_half = _halves(blocks)
-    missed(shape, correlation) = _root_mean_square(_free_run(estimate(shape, correlation, first_half), lags, second_half).errors)
-    return missed(shape, correlation) > 1.2missed(plain, 0.0) ? estimate(plain, 0.0, blocks) : estimate(shape, correlation, blocks)
+    slow = estimate(shape, correlation, blocks)
+    slow = (; slow..., unsettled = _unsettled(trials, shape, rough), feedback = _answers(blocks, _whitened_errors(slow), lags))
+    correlation > 0.2 && !slow.feedback || return slow
+    plain = _fine_shape(x -> _score(trials, x, 0.0), n, start)
+    halves = _halves(blocks)
+    missed(shape, correlation) = _root_mean_square(reduce(vcat, [_free_run(estimate(shape, correlation, a), lags, b).errors for (a, b) in (halves, reverse(halves))]))
+    missed(shape, correlation) > 1.1missed(plain, 0.0) || return slow
+    return (; estimate(plain, 0.0, blocks)..., unsettled = _unsettled(trials, plain, 0.0), feedback = false)
 end
 function _halves(blocks)
     cut(d) = fld(first(d.samples) + last(d.samples), 2)
@@ -234,18 +237,64 @@ function _halves(blocks)
 end
 _given(method, shape) = (something(method.decay, shape[1]), something(method.smoothness, shape[2]))
 
-# Fewer products are enough to find the shape, and much faster. A difference of 0.05 in the logarithm of the likelihood
-# decides nothing.
-function _settings_score(method, lags, nu, counts, blocks)
-    few = min.(counts, _function_counts((100, 15, 7)[1:length(counts)], nu))
-    known = Dict{NTuple{3, Float64}, Float64}()
-    return function (shape, correlation)
-        shape = _given(method, shape)
-        return get!(known, (shape..., correlation)) do
-            b = _kernel_basis(length(lags), nu, shape..., few)
-            _shrink(_kernel_moments(b, lags, blocks, correlation), first(_groups(b)); tolerance = 0.05).score
-        end
+# All settings that the search has tried, with the weights that belong to them.
+struct _Trials
+    method::SmoothDecay
+    lags::UnitRange{Int}
+    inputs::Int
+    counts::Vector{Int}
+    blocks::Vector{_KernelBlock}
+    known::Dict{NTuple{3, Float64}, @NamedTuple{score::Float64, basis::_KernelBasis, w::Vector{Float64}}}
+end
+# Fewer products are enough to find the shape, and much faster.
+function _Trials(method::SmoothDecay, lags, inputs, counts, blocks)
+    few = min.(counts, _function_counts((100, 15, 7)[1:length(counts)], inputs))
+    return _Trials(method, lags, inputs, few, blocks, Dict())
+end
+function _score(trials, shape, correlation)
+    shape = _given(trials.method, shape)
+    trial = get!(trials.known, (shape..., correlation)) do
+        b = _kernel_basis(length(trials.lags), trials.inputs, shape..., trials.counts; limit = 400)
+        # A difference of 0.05 in the logarithm of the likelihood decides nothing.
+        found = _shrink(_kernel_moments(b, trials.lags, trials.blocks, correlation), first(_groups(b)); tolerance = 0.05)
+        (; found.score, basis = b, found.w)
     end
+    return trial.score
+end
+
+# An input that changes slowly does not show how smooth the kernels are, nor whether a product was formed before the memory or
+# behind it. Then other settings are as likely as the best one, with other kernels. Return how far these lie from the best, for
+# each degree, relative to its size.
+function _unsettled(trials, shape, correlation)
+    best = trials.known[(_given(trials.method, shape)..., correlation)]
+    others = [t for (setting, t) in trials.known if setting[3] == correlation && t.score > best.score - 5]
+    append!(others, _simpler(trials, best, correlation))
+    likely = [exp(min(t.score - best.score, 0.0)) for t in others]
+    n = length(trials.lags)
+    return map(eachindex(trials.counts)) do m
+        lags = 1:(m == 1 ? 1 : cld(n, 30)):n
+        reference = _all_kernels(best, m, lags)
+        size = sum(abs2, reference)
+        size > 0 ? sqrt(sum(((p, t),) -> p * sum(abs2, _all_kernels(t, m, lags) .- reference), zip(likely, others)) / sum(likely) / size) : 0.0
+    end
+end
+# The same fit without one of the groups of products.
+function _simpler(trials, best, correlation)
+    groups = first(_groups(best.basis))
+    M = _kernel_moments(best.basis, trials.lags, trials.blocks, correlation)
+    return map(groups[2:end]) do g
+        G, b = copy(M.G), copy(M.b)
+        G[g, :] .= 0.0
+        G[:, g] .= 0.0
+        b[g] .= 0.0
+        found = _shrink(_KernelMoments(G, M.energy, b, M.yy, M.n, M.means, M.ymean), groups; tolerance = 0.05)
+        (; found.score, best.basis, found.w)
+    end
+end
+function _all_kernels(trial, m, lags)
+    b = trial.basis
+    arrays = _kernel_arrays(b, trial.w)
+    return reduce(vcat, [sqrt(_orders(t)) .* vec(_kernel_values(b, arrays..., t, lags)) for t in _tuples(b.inputs, m)])
 end
 
 function _fit_kernels((decay, smoothness), correlation, lags, nu, counts, blocks)
@@ -262,10 +311,12 @@ function _free_run(fitted, lags, blocks)
     errors = [d.y[around(d)] .- fitted.offset .- vec(sum(p; dims = 2)) for (d, p) in zip(blocks, parts)]
     return (; fitted..., parts, errors)
 end
+# The errors without what they have in common with their neighbours.
+_whitened_errors(fitted; correlation = _similarity(fitted.errors)) = [_whitened(e, correlation) for e in fitted.errors]
 _root_mean_square(errors) = sqrt(sum(e -> sum(abs2, e), errors) / sum(length, errors))
 # The errors of the fit are a little too small, because the weights have adapted to them. The size of the noise allows for it.
 function _unexplained(fitted)
-    white = _root_mean_square([_whitened(e, fitted.correlation) for e in fitted.errors])
+    white = _root_mean_square(_whitened_errors(fitted; correlation = fitted.correlation))
     return white > 0 ? _root_mean_square(fitted.errors) * sqrt(fitted.found.noise) / white : 0.0
 end
 
@@ -357,17 +408,17 @@ coefnames(m::VolterraModel) = coef(m)
 function _volterra_warnings(s, lags, blocks, white, energy, rest)
     found, b, degree = Symbol[], s.basis, length(s.share)
     # A degree that hardly moves the output may well be uncertain.
-    uncertain = any(s.uncertainty[s.share .> 0.1maximum(s.share)] .> 0.5)
+    uncertain = any(s.uncertainty[s.share .> 0.1maximum(s.share)] .> 0.4)
     (uncertain || _directions(b, lags, blocks) < min(5, b.counts[1])) && push!(found, :weak_excitation)
     degree > 1 && any(i -> _few_levels(blocks, i, degree), 1:b.inputs) && push!(found, :few_levels)
     # Errors that hardly change from sample to sample look as if the output never forgot an input.
     endless = s.correlation > 0.99 && rest > 0.01
     tail = sum(energy[(end - fld(length(energy), 10) + 1):end]) > 0.005sum(energy)
-    (endless || tail || _others_act(blocks, white, last(lags) .+ (1:10), 60)) && push!(found, :short_memory)
+    (endless || tail || _others_act(blocks, white, last(lags) .+ (1:10))) && push!(found, :short_memory)
+    _skipped_act(blocks, white, lags) && push!(found, :late_start)
     _rough(b, s.smoothness) && push!(found, :rough_kernel)
     s.correlation > 0.3 && rest > 0.01 && push!(found, :dependent_errors)
-    # The past cannot depend on inputs that come later, unless these answer it.
-    first(lags) <= 1 && _others_act(blocks, white, -10:-1, 100) && push!(found, :feedback)
+    _answers(blocks, white, lags) && push!(found, :feedback)
     return found
 end
 
@@ -393,12 +444,13 @@ end
 
 # Do inputs at other lags, or their squares, still explain a part of the errors? The output has been standardized, so an effect
 # below 0.0001 in the square moves it by less than one percent.
-function _others_act(blocks, errors, lags, surprise)
+function _others_act(blocks, errors, lags; surprise = 6)
+    isempty(lags) && return false
     n, size = sum(length, errors), sum(e -> sum(abs2, e), errors)
     return any(Iterators.product(axes(first(blocks).v, 1), 1:2)) do (i, power)
         share = sum(lag -> _explained(blocks, errors, i, power, lag), lags) / max(size, floatmin())
-        # Chance alone gives 10/n for ten lags, and more if the input changes slowly.
-        share > max(0.02, surprise / n) && share * size / n > 1.0e-4
+        # Chance alone gives 1/n for each lag, and more if the input changes slowly.
+        share > max(0.02, surprise * length(lags) / n) && share * size / n > 1.0e-4
     end
 end
 # How much of the squared errors the input at one other lag explains.
@@ -411,6 +463,28 @@ function _explained(blocks, errors, i, power, lag)
         other += z^2
     end
     return product^2 / max(other, floatmin())
+end
+
+_skipped_act(blocks, errors, lags) = _others_act(blocks, errors, max(1, first(lags) - 50):(first(lags) - 1))
+
+# Does the input answer the output? The past cannot depend on what is new in the inputs that come later, unless a controller
+# computes them from it. New is what the last ten samples of all inputs do not foretell. That is only roughly so if an input moves
+# in steps. Lags that were left out can then look like a controller, so rule them out first.
+function _answers(blocks, errors, lags)
+    _skipped_act(blocks, errors, lags) && return false
+    past(v, k) = vec(view(v, :, (k - 1):-1:(k - 10)))
+    usable = [filter(k -> k > 10, d.samples) for d in blocks]
+    sum(length, usable) > 30size(first(blocks).v, 1) || return false
+    X = reduce(vcat, [stack(k -> past(d.v, k), s; dims = 1) for (d, s) in zip(blocks, usable) if !isempty(s)])
+    Z = reduce(hcat, [d.v[:, s] for (d, s) in zip(blocks, usable)])
+    foretold = X \ Z'
+    news = map(blocks) do d
+        w = zeros(size(d.v))
+        foreach(k -> w[:, k] = d.v[:, k] - foretold' * past(d.v, k), 11:size(w, 2))
+        spread = sqrt.(sum(abs2, w; dims = 2) ./ size(w, 2))
+        _KernelBlock(w ./ max.(spread, floatmin()), d.y, d.samples, d.weight)
+    end
+    return _others_act(news, errors, -10:0; surprise = 10)
 end
 
 # The squares of the kernels, summed for each lag.

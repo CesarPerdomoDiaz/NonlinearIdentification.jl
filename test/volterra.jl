@@ -71,6 +71,27 @@ end
     @test distance(kernel(m, 1), h) < 0.01
 end
 
+@testset "Errors that resemble each other, by generalized least squares" begin
+    # The covariance of such errors is known, so the estimate can be written down without taking differences of neighbours.
+    n, rho = 250, 0.9
+    rng = Xoshiro(5)
+    u = randn(rng, n)
+    y = VS.slow(u) .+ 0.1 .* VS.drifting(rng, n, rho)
+    block = NonlinearIdentification._KernelBlock(reshape(u, 1, :), y, 17:n, 1.0)
+    fitted = NonlinearIdentification._fit_kernels((8.0, 20.0), rho, 1:15, 1, [15], [block])
+    h = fitted.basis.filters * fitted.found.w
+    # Make the errors independent with the full covariance matrix and take off the offset.
+    R = [rho^abs(i - j) for i in 1:(n - 15), j in 1:(n - 15)] ./ (1 - rho^2)
+    root = inv(cholesky(Symmetric(R)).L)
+    offset = normalize(root * ones(n - 15))
+    clean(x) = (z = root * x; z .- offset * (offset' * z))
+    X, t = clean([u[k - l] for k in 16:n, l in 1:15]), clean(y[16:n])
+    P = [exp(-(i + j) / 8 - abs(i - j) / 20) for i in 0:14, j in 0:14]
+    S(c) = Symmetric(c .* X * P * X' + fitted.found.noise * I)
+    c = argmax(c -> -logdet(S(c)) - dot(t, S(c) \ t), exp.(range(-12, 5; length = 500)))
+    @test distance(h, c .* P * X' * (S(c) \ t)) < 0.01
+end
+
 @testset "The kernels are the model" begin
     rng = Xoshiro(5)
     n = 500
@@ -114,14 +135,25 @@ end
         @test dot(w[g], NonlinearIdentification._kernel_gram(b, degree), w[g]) ≈
             sum(t -> sum(abs2, NonlinearIdentification._kernel_values(b, arrays..., t, 1:5)), all_inputs)
     end
-    # With more lags the products of two inputs get fewer functions of their own. The formula still holds.
-    long = fit(Volterra(ulags = 1:30), d, SmoothDecay(decay = 20, smoothness = 5))
-    @test long.series[1].basis.early[2] < long.series[1].basis.early[1]
-    level = [0.2, 0.9]
-    x = [u[i, 100 - l] - level[i] for l in 1:30, i in 1:2]
-    total = kernel(long, 0; around = level) + sum(dot(kernel(long, 1; around = level, inputs = (i,)), x[:, i]) for i in 1:2) +
-        sum(dot(x[:, i], kernel(long, 2; around = level, inputs = (i, j)), x[:, j]) for i in 1:2, j in 1:2)
-    @test total ≈ predict(long, d).values[1, 100]
+    # With many inputs the products that form before the memory get fewer functions. The formula still holds.
+    b = NonlinearIdentification._kernel_basis(20, 4, 20.0, 0.5, [20, 4, 2]; limit = 300)
+    @test b.early[2] < b.early[1]
+    v, w = randn(rng, 4, 30), randn(rng, sum(NonlinearIdentification._group_sizes(b)))
+    total = only(reduce(hcat, NonlinearIdentification._kernel_columns(b, v, 25:25, 1:20)) * w)
+    arrays = NonlinearIdentification._kernel_arrays(b, w)
+    by_hand = sum(Iterators.flatten(Iterators.product(ntuple(_ -> 1:4, degree)...) for degree in 1:3)) do inputs
+        h = NonlinearIdentification._kernel_values(b, arrays..., inputs, 1:20)
+        sum(h[l] * prod(v[i, 25 - a] for (i, a) in zip(inputs, Tuple(l))) for l in CartesianIndices(h))
+    end
+    @test total ≈ by_hand
+    # Three inputs have the same resolution as one, as long as the number of weights allows it.
+    rng = Xoshiro(6)
+    three = randn(rng, 3, 1500)
+    late(x) = VS.slow([zeros(7); x[1:(end - 7)]])
+    z = sum(late(x .+ 0.5 .* x .^ 2) for x in eachrow(three))
+    m3 = fit(Volterra(ulags = 1:60), Experiment(z .+ 0.1VS.spread(z) .* randn(rng, 1500), three, 1.0))
+    truth = Diagonal([zeros(7); 0.5 .* VS.push(53)])
+    @test all(i -> distance(kernel(m3, 2; inputs = (i, i)), truth) < 0.15, 1:3)
     # An output in other units has the same kernels in these units.
     other = Experiment(1000 .* d.y, d.u ./ 100, 0.5)
     @test kernel(fit(Volterra(ulags = 1:5, degree = 3), other), 2) ≈ 1.0e7 .* kernel(m, 2) rtol = 1.0e-4
@@ -230,6 +262,11 @@ end
     taps(u) = [k > 50 ? u[k - 3] * u[k - 45] + u[k - 20] : 0.0 for k in eachindex(u)]
     @test warned(fit(spec, VS.noisy(taps, 65)), :rough_kernel)
     @test_throws EstimationError fit(spec, Experiment(good.y, ones(1, 1500), 0.1))
+    # A valve that is open or closed, without noise: the squares are nearly constant, and rounding is all that is left of them.
+    for seed in 1:5
+        valve = rand(Xoshiro(seed), (0.0, 1.0), 1000)
+        @test warned(fit(spec, Experiment(VS.slow(valve), valve, 1.0)), :few_levels)
+    end
     # Hardly longer than the memory: a clear answer instead of a failed factorization.
     held = repeat([1.0, 2.0, 0.5, 3.0], inner = 12)
     @test_throws "30 are the least" fit(Volterra(ulags = 1:25), Experiment(randn(Xoshiro(1), 48), held, 1.0))
@@ -262,7 +299,11 @@ end
     # The last four inputs are left out, as in a forecast five steps ahead. Least squares on the same lags is no worse off.
     d = VS.noisy(VS.slow, 101; input = steps)
     m = fit(Volterra(ulags = 5:60, degree = 1), d)
-    @test better(m, d, NARX(ylags = Int[], ulags = 5:60)) > -3 && warned(m, :dependent_errors)
+    @test better(m, d, NARX(ylags = Int[], ulags = 5:60)) > -3 && warned(m, :dependent_errors) && warned(m, :late_start)
+    # A dead time that is guessed one sample too long, with an input that changes at every sample.
+    delayed(u) = VS.slow([zeros(14); u[1:(end - 14)]])
+    @test warned(fit(Volterra(ulags = 17:75, degree = 1), VS.noisy(delayed, 104)), :late_start)
+    @test isempty(fit(Volterra(ulags = 15:75, degree = 1), VS.noisy(delayed, 104)).series[1].warnings)
     # A relay and play in a gear depend on the way that led there.
     relay(u) = (s = -1.0; VS.slow([s = x > 1 ? 1.0 : x < -1 ? -1.0 : s for x in u]))
     play(u) = (z = 0.0; VS.slow([z = clamp(z, x - 0.5, x + 0.5) for x in u]))
@@ -274,20 +315,27 @@ end
 end
 
 @testset "A controller answers the output" begin
-    function loop(seed; gain, n = 2000)
+    function loop(seed; gain, target = 1.0, delay = 0, n = 2000)
         rng = Xoshiro(seed)
-        target, disturbance = repeat(randn(rng, n ÷ 20); inner = 20), 0.3 .* VS.drifting(rng, n, 0.95)
+        wanted, disturbance = target .* repeat(randn(rng, n ÷ 20); inner = 20), 0.3 .* VS.drifting(rng, n, 0.95)
         x, y, u = zeros(n), zeros(n), zeros(n)
         for k in 2:n
-            x[k] = 0.8x[k - 1] + 0.2u[k - 1]
+            x[k] = 0.8x[k - 1] + 0.2 * (k > delay + 1 ? u[k - 1 - delay] : 0.0)
             y[k] = x[k] + disturbance[k]
-            u[k] = target[k] - gain * y[k]
+            u[k] = wanted[k] - gain * y[k]
         end
         return Experiment(y, u, 1.0)
     end
     for seed in 1:3
-        @test warned(fit(Volterra(ulags = 1:60, degree = 1), loop(seed; gain = 2)), :feedback)
+        rests, moves = (fit(Volterra(ulags = 1:60, degree = 1), loop(seed; gain = 2, target)) for target in (0.05, 1.0))
+        @test warned(rests, :feedback) && warned(moves, :feedback)
+        # If the set point moves the input enough, the kernels are right all the same.
+        @test distance(kernel(moves, 1), 0.2 .* 0.8 .^ (0:59)) < 0.3
+        @test warned(fit(Volterra(ulags = 6:60, degree = 1), loop(seed; gain = 0.5, delay = 5, target = 0.05)), :feedback)
         @test !warned(fit(Volterra(ulags = 1:60, degree = 1), loop(seed; gain = 0)), :feedback)
+        # An input that changes slowly and a degree that is too low look nothing like a controller.
+        lazy = VS.noisy(VS.curve_after, seed; input = (rng, n) -> VS.drifting(rng, n, 0.95))
+        @test !warned(fit(Volterra(ulags = 1:60, degree = 1), lazy), :feedback)
     end
 end
 
