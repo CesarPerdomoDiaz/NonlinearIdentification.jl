@@ -649,6 +649,28 @@ end # module
     @test aside > 50
 end
 
+# Such a step used to leave its residual behind, and the next choice went by that one.
+@testset "The choice after a refused step goes by the residual of the kept terms" begin
+    NI = NonlinearIdentification
+    refused = 0
+    for seed in 1:300
+        rng = Xoshiro(seed)
+        Q = Matrix(qr(randn(rng, 7, 7)).Q)
+        A = Q[:, 1:5]
+        A[:, 2] = A[:, 1] .+ 5eps() .* rand(rng, (1.1, 1.5, 2.0, 3.0)) .* Q[:, 2]
+        y = Q[:, 7] .+ Q[:, 1:5] * (1.0e-3 .* randn(rng, 5))
+        P = NI._Candidates(A, y, [U(0, j) for j in 1:5], sum(abs2, y), fill(false, 5), nothing, nothing, nothing, 1, false, false)
+        S = NI._start_selection(P, nothing)
+        @test NI._try_term!(S, P, 1, 1, false, false) === :kept
+        before = copy(S.residual)
+        NI._try_term!(S, P, 2, 2, false, false) === :refused || continue
+        # Only the steps that the rank check accepts and the residual does not.
+        refused += last(NI._solve(A[:, 1:2], y, P.ts[1:2], LeastSquares())).rank == 2
+        @test S.residual == before && S.selected == [1]
+    end
+    @test refused > 20
+end
+
 # An independent term that was set aside must not hide that another one has an open rank.
 @testset "All terms that were set aside count for the warning" begin
     seen = 0

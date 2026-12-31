@@ -51,9 +51,9 @@ julia --project=@runic -e 'using Runic; exit(Runic.main(ARGS))' -- --inplace src
 | Files in `src` | What they do |
 |:--|:--|
 | `records`, `terms` | A recording (`Experiment`), the import with gaps, and the terms of an equation |
-| `fitting` | Least squares and the selection `FROLS`. A fit goes through `fit`, `_fit`, `_matrix`, `_estimate` and `_solve`. |
+| `fitting` | Least squares and the selection `FROLS`. A fit goes through `fit`, `_fit`, `_matrix`, `_estimate` and `_solve`. `_solve` calls `_inspect`, `_design_rank` and then `_plain_solution`, or with a ridge `_strong_ridge` or `_weak_ridge`. A selection repeats `_best_candidate!` and `_try_term!`. |
 | `record_precision`, `rank_refinement`, `blocked_refinement`, `wide_blocks`, `record_weights` | Decide which terms the data can separate, in spite of rounding |
-| `innovations` | Noise terms and `ELS`. It fits by least squares first, then with Newton steps, then by likelihood. |
+| `innovations` | Noise terms and `ELS`. `_fit_els` fits by least squares first, then with Newton steps, both in `_els_attempt!`, then by likelihood in `_els_last_stage!` and `_els_likelihood`. |
 | `optimization`, `instruments`, `online` | `fitmap` and `refine`, `fitiv`, and the live fit |
 | `prediction`, `forecasting`, `direct` | One step ahead, free run, input plans, and direct forecasts |
 | `validation`, `scorecard`, `cadence`, `direct_workflow`, `uncertainty` | Scores, `tune` and tests on held-out runs |
