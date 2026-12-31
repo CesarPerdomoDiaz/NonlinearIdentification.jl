@@ -174,6 +174,8 @@ function _choose_curve(before, method, series, lags, blocks)
     # One start may be nothing but noise, which a short recording fits well. The likelihood counts the weights that this takes.
     first_try = argmax(f -> _joint_fit(f, blocks).score, [_take_turns(before, series.basis.filters, lags, start, blocks, 0.0) for start in starts])
     any(!iszero, first_try.m.curve) || return first_try, false
+    correlation = _similarity(_curve_errors(first_try.m, blocks))
+    correlation > 0.2 && (first_try = _take_turns(before, series.basis.filters, lags, first_try.m.memory, blocks, min(correlation, 0.998)))
     filters, start = _better_filters(first_try, method, (series.decay, series.smoothness), blocks)
     estimate(start, correlation, data) = _take_turns(before, filters, lags, start, data, correlation)
     plain = estimate(start, 0.0, blocks)
@@ -239,14 +241,17 @@ function _curve_and_errors(f, joint)
     return (; kernel = h ./ gain, likely = norm(dh * root[1:r, :]) / norm(h ./ gain), steady, input = input[order], output = output[order], error = error[order])
 end
 
-# Is there a wide gap between the values that the curve has seen? Leave out the ends, where single values lie far apart.
+# Is there a wide stretch that the curve hardly saw, with many samples on both sides? A tenth of the samples at each end do not count,
+# since single values lie far apart there. While a slow memory moves from one level to the next, a few samples lie in between.
 function _has_gap(m, blocks)
     x = sort!(reduce(vcat, [_seen(m, d) for d in blocks]))
-    middle = x[ceil(Int, 0.02length(x)):ceil(Int, 0.98length(x))]
-    return maximum(diff(middle)) > 0.15 * (last(middle) - first(middle))
+    at(share) = x[clamp(ceil(Int, share * length(x)), 1, length(x))]
+    few = max(1, fld(length(x), 50))
+    return any(i -> x[i + few] - x[i] > 0.15 * (at(0.98) - at(0.02)), ceil(Int, 0.1length(x)):(floor(Int, 0.9length(x)) - few))
 end
-# How many samples lie where the curve has a slope? The others say nothing about the memory.
+# How many samples lie where the curve is steep, compared with its steepest parts? The others say little about the memory.
 function _samples_on_slopes(m, blocks)
-    squares = reduce(vcat, [abs2.(_slope_at(m, _seen(m, d))) for d in blocks])
-    return sum(squares)^2 / max(sum(abs2, squares), floatmin())
+    slopes = sort!(reduce(vcat, [abs.(_slope_at(m, _seen(m, d))) for d in blocks]))
+    steepest = slopes[ceil(Int, 0.995length(slopes))]
+    return count(>(0.1steepest), slopes)
 end

@@ -88,7 +88,7 @@ The wrong place gives a larger error, and usually the warning `:dependent_errors
 
 ## What the recording must offer
 
-- **Many different inputs over the whole range.** Between the levels that the input had, the curve is a guess, and its likely error does not say so. Eight levels or more are enough for a smooth curve. With fewer the warning `:few_levels` comes.
+- **Many different inputs over the whole range.** Between the levels that the input had, the curve is a guess, and its likely error does not say so. Eight levels or more are enough for a smooth curve. If a wide stretch is missing, the warning `:few_levels` usually comes.
 - **Enough samples where the curve is steep.** Behind a dead zone the output says nothing while the input is small.
 - **An input that changes often,** also within the time that the system remembers.
 - **No controller that computes the input from the output,** unless a set point moves the input a lot. See [Use recordings from a control loop](@ref).
@@ -100,21 +100,21 @@ How many samples? In simulated fits with four curves (a gentle saturation, a har
 | 1,500 | quick input, independent noise | 4 % | 2 % | 92 to 95 % of the points | 40 of 40 |
 | 1,500 | slow input, or slow noise, or both | 2 to 6 % | 2 to 7 % | 92 to 98 % | 120 of 120 |
 | 250 | quick input, independent noise | 7 % | 4 to 6 % | 93 to 94 % | 40 of 40 |
-| 250 | slow input, or slow noise, or both | 5 to 19 % | 7 to 45 % | 51 to 93 % | 97 of 120 |
+| 250 | slow input, or slow noise, or both | 5 to 16 % | 7 to 44 % | 53 to 93 % | 101 of 120 |
 
-**So a short recording with a slow input or slow noise is not enough.** Of the 120 fits in the last row 110 carried a warning. The price is that `:weak_excitation` also came in 29 of the 40 good fits in the row above, because the fit asks for 100 samples where
-the curve is steep. With 1,500 samples and independent noise a warning came without need in 8 of 80.
+**So a short recording with a slow input or slow noise is not enough.** All fits with slow noise but one carried a warning, but only 9 of the 40 short ones with a slow input and independent noise. In 256 more fits with 1,500 samples and eight kinds of
+inputs no warning came without need.
 
 ## Warnings
 
-They are the same as those of a Volterra series, see [Warnings and what to do](@ref). Two of them mean something more here:
+They are the same as those of a Volterra series, see [Warnings and what to do](@ref). Some of them mean something more here:
 
 | Warning | Meaning | What to do |
 |:--|:--|:--|
 | `:dependent_errors` | The curve is at the other place, or there is more than one curve, or the noise changes slowly. | Try the other place, then [`Volterra`](@ref). |
-| `:few_levels` | The input has fewer than eight levels. | Trust the curve at these levels only. |
-
-| `:not_converged` | The curve and the memory had not settled after 100 rounds. | Do not rely on the numbers. Try a longer recording or fewer lags. |
+| `:few_levels` | There is a wide stretch of inputs that the curve hardly saw. | Trust the curve where the input was. |
+| `:weak_excitation` | The memory or the curve is uncertain, or fewer than 100 samples lie where the curve is steep. | A longer recording, with more samples in the steep part. |
+| `:not_converged` | The curve and the memory had not settled after 100 rounds. | Compare with the other place and with a longer recording. |
 
 ## When not to use it
 
@@ -122,14 +122,15 @@ They are the same as those of a Volterra series, see [Warnings and what to do](@
 - **If the curve depends on the way that led there:** play, hysteresis, a relay. In simulated tests the fit missed a fifth to a third of the output behind a gear with play and more than half behind a relay, nearly always with `:dependent_errors`.
 - **If the speed of the system depends on the level.** A full tank that empties faster than an empty one is no curve beside a linear memory. Take a [`NARX`](@ref).
 - **If several inputs act.** The model takes one. Take a [`NARX`](@ref) or a [`Volterra`](@ref) series.
-- **If the curve jumps or is nearly vertical.** The fit draws a steep but smooth curve there, and the likely error is too small around it, without a warning.
+- **If the curve jumps or is nearly vertical.** The fit draws a steep but smooth curve there, and its likely error is too small around the jump. Behind the memory a jump also spoils the memory, by a fifth or more in simulated tests. A
+  warning comes often, but not always.
 - **If you know the formula of the curve.** Then [`fitmap`](@ref) estimates its parameters, see [Fit your own law](@ref).
 - **To forecast without later inputs.** Like a Volterra series it reads the inputs up to the forecast, and it never looks at the measured output.
 
 **One failure that we know often has no warning:** a slow part that hides in the noise. In a simulated system 30 % of the gain acted slowly, over 200 samples. With quick random inputs and 10 % noise the fit found three quarters of
-the steady output and reported an error of 1 %. Hold the input for long times now and then, or compare the curve with the output after a long pause.
+the steady output and reported an error of 1 %. Hold the input for long times now and then and take more lags, or compare the curve with the output after a long pause.
 
-A few wild readings of the output can also bend the curve. Take them out before the fit, for example by setting them to `NaN` and cutting the log with [`split_gaps`](@ref).
+A few wild readings of the output can also bend the curve. Take them out before the fit, for example by setting them to `NaN` and cutting the log with [`split_gaps`](@ref), with `min_samples` larger than the number of lags. Every cut costs as many samples as the memory is long.
 
 If the numbers of the memory add up to about zero, as in a sensor that shows only changes, the recording cannot tell the size of the curve and the size of the memory apart, nor their signs. Then `model.series[1].steady` is `false`, and
 the printed model says so. The curve has the right shape, perhaps upside down.
