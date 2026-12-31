@@ -36,7 +36,7 @@ model = fit(Blocks(ulags=1:80, curve=:before), train)
 ```@example blocks
 using Plots
 plot(model)
-plot!(opening01 -> 30opening(opening01), 0, 1; subplot=1, color=:black, linestyle=:dash)      # the truth
+plot!(command -> 30opening(command), 0, 1; subplot=1, color=:black, linestyle=:dash)      # the truth
 ```
 
 ```@setup blocks
@@ -84,24 +84,26 @@ tune(candidates, runs)
 @assert tune(candidates, runs).best == 1
 ```
 
-The wrong place gives a larger error and the warning `:dependent_errors`. If both places are about equally good, the curve is nearly straight in the range of the recording, or the input moves so slowly that the memory hardly matters.
+The wrong place gives a larger error, and usually the warning `:dependent_errors`. If both places are about equally good, the curve is nearly straight in the range of the recording, or the input moves so slowly that the memory hardly matters.
 
 ## What the recording must offer
 
-- **Many different inputs over the whole range.** Where the input never was, the curve is a guess. With eight levels or more the fit draws a curve through them. With two levels there is nothing to see between them.
+- **Many different inputs over the whole range.** Between the levels that the input had, the curve is a guess, and its likely error does not say so. Eight levels or more are enough for a smooth curve. With fewer the warning `:few_levels` comes.
+- **Enough samples where the curve is steep.** Behind a dead zone the output says nothing while the input is small.
 - **An input that changes often,** also within the time that the system remembers.
 - **No controller that computes the input from the output,** unless a set point moves the input a lot. See [Use recordings from a control loop](@ref).
 
 How many samples? In simulated fits with four curves (a gentle saturation, a hard stop, a dead zone and a bent line), 60 lags and noise of 15 %, the typical errors were
 
-| Samples | Input and noise | Memory off by | Curve off by | True curve within two likely errors | Right place found |
+| Samples | Input and noise | Memory off by | Curve off by | True curve within two likely errors | Right place better on a new run |
 |--:|:--|:--|:--|:--|:--|
-| 1,500 | quick input, independent noise | 4 % | 2 % | 94 % of the points | 40 of 40 |
-| 1,500 | slow input, or slow noise, or both | 3 to 6 % | 2 to 7 % | 93 to 99 % | 120 of 120 |
-| 250 | quick input, independent noise | 7 % | 4 to 6 % | 91 to 94 % | 40 of 40 |
-| 250 | slow input, or slow noise, or both | 7 to 18 % | 7 to 54 % | 49 to 87 % | 92 of 120 |
+| 1,500 | quick input, independent noise | 4 % | 2 % | 92 to 95 % of the points | 40 of 40 |
+| 1,500 | slow input, or slow noise, or both | 2 to 6 % | 2 to 7 % | 92 to 98 % | 120 of 120 |
+| 250 | quick input, independent noise | 7 % | 4 to 6 % | 93 to 94 % | 40 of 40 |
+| 250 | slow input, or slow noise, or both | 5 to 19 % | 7 to 45 % | 51 to 93 % | 97 of 120 |
 
-**So a short recording with a slow input or slow noise is not enough.** In the last row 34 of the 120 fits had no warning.
+**So a short recording with a slow input or slow noise is not enough.** Of the 120 fits in the last row 110 carried a warning. The price is that `:weak_excitation` also came in 29 of the 40 good fits in the row above, because the fit asks for 100 samples where
+the curve is steep. With 1,500 samples and independent noise a warning came without need in 8 of 80.
 
 ## Warnings
 
@@ -112,17 +114,25 @@ They are the same as those of a Volterra series, see [Warnings and what to do](@
 | `:dependent_errors` | The curve is at the other place, or there is more than one curve, or the noise changes slowly. | Try the other place, then [`Volterra`](@ref). |
 | `:few_levels` | The input has fewer than eight levels. | Trust the curve at these levels only. |
 
+| `:not_converged` | The curve and the memory had not settled after 100 rounds. | Do not rely on the numbers. Try a longer recording or fewer lags. |
+
 ## When not to use it
 
 - **If there are two curves,** for example a valve in front and a bent sensor behind. The fit puts everything into one.
-- **If the curve depends on the way that led there:** play, hysteresis, a relay. The fit missed a fifth of the output behind a gear with play and more than two thirds behind a relay, both with `:dependent_errors`.
+- **If the curve depends on the way that led there:** play, hysteresis, a relay. In simulated tests the fit missed a fifth to a third of the output behind a gear with play and more than half behind a relay, nearly always with `:dependent_errors`.
 - **If the speed of the system depends on the level.** A full tank that empties faster than an empty one is no curve beside a linear memory. Take a [`NARX`](@ref).
 - **If several inputs act.** The model takes one. Take a [`NARX`](@ref) or a [`Volterra`](@ref) series.
+- **If the curve jumps or is nearly vertical.** The fit draws a steep but smooth curve there, and the likely error is too small around it, without a warning.
 - **If you know the formula of the curve.** Then [`fitmap`](@ref) estimates its parameters, see [Fit your own law](@ref).
 - **To forecast without later inputs.** Like a Volterra series it reads the inputs up to the forecast, and it never looks at the measured output.
 
-If the numbers of the memory cancel, as in a sensor that only shows changes, no output belongs to a constant input. Then `model.series[1].steady` is `false`, and the printed model says so. The curve has the right shape, but its
-scale is a convention.
+**One failure that we know often has no warning:** a slow part that hides in the noise. In a simulated system 30 % of the gain acted slowly, over 200 samples. With quick random inputs and 10 % noise the fit found three quarters of
+the steady output and reported an error of 1 %. Hold the input for long times now and then, or compare the curve with the output after a long pause.
+
+A few wild readings of the output can also bend the curve. Take them out before the fit, for example by setting them to `NaN` and cutting the log with [`split_gaps`](@ref).
+
+If the numbers of the memory add up to about zero, as in a sensor that shows only changes, the recording cannot tell the size of the curve and the size of the memory apart, nor their signs. Then `model.series[1].steady` is `false`, and
+the printed model says so. The curve has the right shape, perhaps upside down.
 
 !!! details "How well is this tested? (synthetic evidence)"
     All examples are simulated, with known curves and memories. The table counts 320 fits with 5 repeats for each of 64 cases. A test compares the

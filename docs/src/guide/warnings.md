@@ -46,13 +46,15 @@ Printing a result shows its warnings. In a program, read them here:
 
 | Warning | Meaning | What to do |
 |:--|:--|:--|
-| `:dependent_errors` | Neighbouring errors are alike. Either the noise changes slowly, or the model misses something: older inputs, inputs before the first lag, a higher degree, or a system that is no such series. For a block model: the curve is at the other place, or there are two. | Try a longer memory and a higher degree. If the unexplained part stays large, see [Describe a system by its response](@ref). If you know that the noise is slow, the kernels are fine, but their likely error is too small. |
+| `:dependent_errors` | Neighbouring errors are alike. Either the noise changes slowly, or the runs have different levels, or the model misses something: older inputs, a higher degree, or a system that is no such series. For a block model: the curve is at the other place, or there are two. | Try a longer memory and a higher degree. If the unexplained part stays large, see the page of the model. If you know that the noise is slow and no controller was at work, the kernels are fine, but their likely error is too small. |
+| `:late_start` | Inputs that are more recent than the first lag act on the output. | Begin `ulags` earlier. If you left them out on purpose, for a forecast, ignore the warning. |
 | `:short_memory` | Inputs older than the last lag still act, or the output never forgets, or it drifts. | A longer range of `ulags`. If it takes more than 2,000 lags, [`downsample`](@ref) first. For an output that never forgets, take a [`NARX`](@ref). Subtract a drift that you know. |
-| `:feedback` | The errors are related to *later* inputs. A controller computes the input from the output, or the input of the same instant acts. | See [Use recordings from a control loop](@ref). Do not trust the kernels unless a set point moved the input a lot. |
+| `:feedback` | The errors foretell *later* inputs. A controller computes the input from the output, or the input of the same instant acts. Rarely, much noise on the measured input looks the same. | See [Use recordings from a control loop](@ref). The kernels can only be right if something else, such as a set point, moved the input a lot. |
 | `:weak_excitation` | The recording does not show the kernels well. The input moves in too few ways, or the range of lags begins with a long dead time. | Move the input more often and more irregularly, begin `ulags` behind the dead time. Do not read the kernels. |
-| `:few_levels` | The input has too few levels for this degree, or fewer than eight for a curve before the memory. | More levels. As long as the input keeps to the same levels, the model still predicts. Trust a curve at these levels only. |
-| `:rough_kernel` | Kernel 2 or 3 may be finer than its smooth functions. | Do not read it. If only a few single lags act, a [`NARX`](@ref) with [`FROLS`](@ref) finds them. |
+| `:few_levels` | The input has too few levels for this degree. For a block model: the curve saw only a few separate values. | More levels. As long as the input keeps to the same levels, the model still predicts. |
+| `:rough_kernel` | Volterra series only: kernel 2 or 3 may be finer than its smooth functions. | Do not read it. If only a few single lags act, a [`NARX`](@ref) with [`FROLS`](@ref) finds them. |
 | `:variation_ignored` | An input or output moves so little beside its level that it was treated as constant. | Subtract the level before you store or convert the signal. |
+| `:not_converged` | Block models only: the curve and the memory had not settled after 100 rounds. | Do not rely on the numbers. A longer recording or fewer lags. |
 
 See also [Describe a system by its response](@ref) and [Find a curve and a memory](@ref).
 

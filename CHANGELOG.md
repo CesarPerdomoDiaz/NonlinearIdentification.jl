@@ -8,7 +8,7 @@ Until version 1.0, names and defaults can change with the second number of the v
   likely error, `kernel` the memory. The books call them Hammerstein and Wiener models.
 - **Volterra series:** `fit(Volterra(ulags=1:200, degree=2), runs)` describes a system by its response instead of an equation. `kernel` returns the kernels as arrays, `plot(model)` draws them, and the fit finds from the data how fast
   they die out, how much is noise and how far the kernels may be off.
-- With both, `predict`, `simulate`, `forecast`, `tune`, `scorecard`, `save_model`, `load_model` and `plot` work as with an equation.
+- With both, `predict`, `simulate`, `forecast`, `tune`, `scorecard`, `save_model` and `load_model` work as with an equation, and `plot(model)` draws them.
 
 ## 0.1.0
 
