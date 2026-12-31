@@ -10,6 +10,11 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
 </p>
 
+> [!NOTE]
+> This branch holds the studies, benchmarks and protocols, together with the version of the package that they used. It stays as it is.
+> The package itself is on the branch [`main`](https://github.com/CesarPerdomoDiaz/NonlinearIdentification.jl), and this is its
+> [manual](https://cesarperdomodiaz.github.io/NonlinearIdentification.jl/dev/).
+
 NonlinearIdentification.jl turns recordings of a machine or a process into short equations that you can read. You give it the inputs
 and outputs that you measured. It picks the few terms that matter among many possible delays, products and powers, and fits them (a NARX
 model). Then it lets the equation predict a recording that it has never seen.
