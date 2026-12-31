@@ -102,10 +102,10 @@ julia> for k in 2:600; y[k] = 0.8y[k-1] + 0.2tanh(u[k-1]); end
 
 julia> m = fit(Blocks(ulags=1:40, curve=:before), Experiment(y, u, 0.1));
 
-julia> round.(curve(m, [-1, 0, 1]); digits=2)
+julia> round.(curve(m, [-1, 0.5, 1]); digits=2)
 3-element Vector{Float64}:
  -0.76
-  0.0
+  0.46
   0.76
 ```
 """

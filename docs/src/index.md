@@ -18,7 +18,7 @@ using Pkg
 Pkg.add(url="https://github.com/CesarPerdomoDiaz/NonlinearIdentification.jl")
 ```
 
-Julia then compiles the package once, which takes one to two minutes.
+Julia then compiles the package once, which takes two to three minutes.
 
 ## A first look
 

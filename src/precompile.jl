@@ -1,5 +1,5 @@
 # Run the usual calls once while Julia installs the package. PrecompileTools stores the methods that they
-# compile, which saves every new session half a minute at the price of one to two minutes at the installation.
+# compile, which saves every new session half a minute at the price of two to three minutes at the installation.
 # Cover Float64 records only. The signals are synthetic, and nothing here may
 # print, write a file, draw a random number or change a setting.
 using PrecompileTools: @compile_workload
