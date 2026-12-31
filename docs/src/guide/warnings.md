@@ -46,13 +46,13 @@ Printing a result shows its warnings. In a program, read them here:
 
 | Warning | Meaning | What to do |
 |:--|:--|:--|
-| `:short_memory` | Inputs older than the last lag still act, or the output never forgets. | More lags in `ulags`. For an output that never forgets, a [`NARX`](@ref). |
-| `:dependent_errors` | What the model misses follows a pattern. | More lags or a higher degree. If both do not help, the system is no such series. |
-| `:weak_excitation` | The input moves in too few ways to show the kernels. | Move it more often and more irregularly. Do not read the kernels. |
-| `:few_levels` | The input has too few levels for this degree. | More levels, or a lower degree. |
-| `:rough_kernel` | The kernels jump from lag to lag, more than the smooth functions can follow. | Fewer lags, or more functions in [`SmoothDecay`](@ref). For a few single lags a [`NARX`](@ref) with [`FROLS`](@ref). |
-
-See [Describe a system by its response](@ref).
+| `:dependent_errors` | Neighbouring errors are alike. Either the noise changes slowly, or the model misses something: older inputs, inputs before the first lag, a higher degree, or a system that is no such series. | Try a longer memory and a higher degree. If the unexplained part stays large, see [Describe a system by its response](@ref). If you know that the noise is slow, the kernels are fine, but their likely error is too small. |
+| `:short_memory` | Inputs older than the last lag still act, or the output never forgets, or it drifts. | A longer range of `ulags`. If it takes more than 2,000 lags, [`downsample`](@ref) first. For an output that never forgets, take a [`NARX`](@ref). Subtract a drift that you know. |
+| `:feedback` | The errors are related to *later* inputs. A controller computes the input from the output, or the input of the same instant acts. | See [Use recordings from a control loop](@ref). Do not trust the kernels unless a set point moved the input a lot. |
+| `:weak_excitation` | The recording does not show the kernels well. The input moves in too few ways, or the range of lags begins with a long dead time. | Move the input more often and more irregularly, begin `ulags` behind the dead time. Do not read the kernels. |
+| `:few_levels` | The input has too few levels for this degree. | More levels. As long as the input keeps to the same levels, the model still predicts. |
+| `:rough_kernel` | Kernel 2 or 3 may be finer than its smooth functions. | Do not read it. If only a few single lags act, a [`NARX`](@ref) with [`FROLS`](@ref) finds them. |
+| `:variation_ignored` | An input or output moves so little beside its level that it was treated as constant. | Subtract the level before you store or convert the signal. |
 
 ## Warnings of a law of your own
 
