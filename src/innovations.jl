@@ -604,218 +604,300 @@ function _els_slopes(eq, b, y, u, w, start, shares, links, size_of_errors, moves
 end
 
 const _ELS_EDGE = 3.0
-# Maximize the likelihood from the coefficients b, with steps that have to raise it. The start can depend on the terms in `known`. `noted` adds a pass to the trace.
-function _els_likelihood(eq, b, known, ys, us, w, weighting, maxiter, tol, size_of_errors, noted)
+# The likelihood of the records as a function of the unknowns x: first z, then for each innovation before the record its links in units of
+# the innovations, and what they leave of its variance.
+#
+# The coefficients are base+directions*z. The unknowns z move the predictions in independent directions, each by about the size of all innovations. On a
+# high level of the output, such as a temperature in kelvin, the constant and the lags are nearly alike, and
+# what a single coefficient does would drown in the rounding of differences.
+struct _Likelihood{E}
+    eq::E
+    ys::Vector{Matrix{Float64}}
+    us::Vector{Matrix{Float64}}
+    w::Int
+    p::Int                           # number of coefficients
+    q::Int                           # number of innovations before the first prediction that count
+    d::Int                           # number of links of each
+    links::Matrix{Float64}
+    base::Vector{Float64}
+    directions::Matrix{Float64}
+    # Priors bind the links and shares if there are few records: the links explain at most about as much as one
+    # innovation has, their mean over the records is as small as that of so many innovations, and most of the variance is left. With one record there is neither.
+    prior::Vector{Float64}
+    tied::Vector{Float64}
+    rows::Vector{Int}                # of each record
+    weights::Vector{Float64}         # of the records, with the mean one
+    size_of_errors::Float64
+    plain::Bool                      # no noise term but plain lags such as E(1)
+    fixed::Union{Nothing, Vector{Matrix{Float64}}} # see `_els_fixed`, nothing if a function failed
+    failure::Base.RefValue{Any}      # the last error of a user function
+end
+function _Likelihood(eq, b, known, ys, us, w, weighting, size_of_errors)
     p, q = length(b), maximum(_lag_of_noise, eq.terms)
     links = _start_links(known, ys, us, w)
-    d, passes, failure = size(links, 2), 0, nothing
-    # The coefficients are base+directions*z. The unknowns z move the predictions in independent directions, each by about the size of all innovations. On a
-    # high level of the output, such as a temperature in kelvin, the constant and the lags are nearly alike, and
-    # what a single coefficient does would drown in the rounding of differences.
-    base, directions = copy(b), Matrix(1.0I, p, p)
-    # All unknowns: z, then for each innovation before the record its links in units of the innovations, and what they
-    # leave of its variance. Priors bind the last two if there are few records: the links explain at most about as much as one
-    # innovation has, their mean over the records is as small as that of so many innovations, and most of the variance is left. With one record there is neither.
-    all_ = [zeros(p + q * d); fill(_ELS_USUAL_SHARE, d == 0 ? 0 : q)]
-    prior = copy(all_)
-    tied = [zeros(p); repeat([i == 1 ? length(ys) : d - 1 for i in 1:d], d == 0 ? 0 : q); fill(1 / 9, d == 0 ? 0 : q)]
-    coefficients(x) = base .+ directions * @view(x[1:p])
-    start(x, r) = [size_of_errors * dot(@view(links[r, :]), @view(x[(p + (l - 1) * d + 1):(p + l * d)])) for l in 1:q]
-    shares(x) = x[(p + q * d + 1):end]
-    all_shares(x) = d == 0 ? ones(q) : _share.(shares(x))
-    safely(f) = try
-        f()
-    catch err
-        err isa Union{InterruptException, OutOfMemoryError, StackOverflowError} && rethrow()
-        failure = err
-        nothing
-    end
-    fixed = safely(() -> [_els_fixed(eq.terms, y, u, w) for (y, u) in zip(ys, us)])
-    # Weights of the records with the mean one.
+    d = size(links, 2)
+    shares = d == 0 ? 0 : q
+    prior = [zeros(p + q * d); fill(_ELS_USUAL_SHARE, shares)]
+    tied = [zeros(p); repeat([i == 1 ? length(ys) : d - 1 for i in 1:d], shares); fill(1 / 9, shares)]
     rows = [size(y, 2) - w for y in ys]
-    N = sum(rows)
-    weights = weighting === :rows ? ones(length(ys)) : N ./ length(ys) ./ rows
-    # Beyond the edge of invertibility the likelihood goes on, and the mirror image of a noise model is nearly as likely. Stay inside. With little data the
-    # highest value often lies on the edge itself, where the noise model differences the data. A weak prior, for a single lag (1-c^2)^1.5,
-    # keeps the maximum off the edge. On a long record it moves nothing.
-    plain, companion = all(t -> t.kind === :e, filter(_noise, eq.terms)), diagm(-1 => ones(q - 1))
-    function inside(x)
-        plain || return true
-        companion[1, :] .= 0
-        for (c, t) in zip(coefficients(x), eq.terms)
-            t.kind === :e && (companion[1, t.lag] -= c)
-        end
-        return all(isfinite, companion) && maximum(abs, eigvals(companion)) < 1
-    end
-    function edge(b)
-        plain || return 0.0
-        companion[1, :] .= 0
-        for (c, t) in zip(b, eq.terms)
-            t.kind === :e && (companion[1, t.lag] -= c)
-        end
-        return -_ELS_EDGE * log(max(floatmin(), det(I - kron(companion, companion))))
-    end
-    function edge_slope(x)
-        g, b = zeros(p), coefficients(x)
-        plain && for (j, t) in enumerate(eq.terms)
-            t.kind === :e || continue
-            c = copy(b); c[j] += 1.0e-6; up = edge(c); c[j] = b[j] - 1.0e-6
-            g[j] = (up - edge(c)) / 4.0e-6
-        end
-        return [directions' * g; zeros(length(x) - p)]
-    end
-    function look(x)
-        !isnothing(fixed) && inside(x) || return nothing
-        fs = safely(() -> [_els_filter(eq, coefficients(x), y, u, w, start(x, r), all_shares(x), size_of_errors, fixed[r]) for (r, (y, u)) in enumerate(zip(ys, us))])
-        (isnothing(fs) || !all(f -> all(isfinite, f.v) && all(isfinite, f.X), fs)) && return nothing
-        loss, logs = 0.0, 0.0
-        for (c, f) in zip(weights, fs), i in eachindex(f.v)
-            loss += c * f.v[i]^2 / f.F[i]
-            logs += c * log(f.F[i])
-        end
-        # Minus twice the logarithm of the likelihood with the best variance.
-        return (; fs, loss, fit = N * log(loss) + logs, value = N * log(loss) + logs + sum(tied .* (x .- prior) .^ 2) + edge(coefficients(x)))
-    end
-    result(reason, now; more...) = (; b = coefficients(all_), unknowns = [coefficients(all_); all_[(p + 1):end]], reason, failure, now, more...)
-    now = look(all_)
-    isnothing(now) && return result(:diverged, now)
-    now.loss > 0 || return result(:converged, now; covariance = () -> (zeros(p, p), zeros(p, p)))
-    let X = reduce(vcat, [sqrt(c) .* f.X ./ sqrt.(f.F) for (c, f) in zip(weights, now.fs)]), lengths = [norm(x) for x in eachcol(X)]
-        all(x -> isfinite(x) && x > 0, lengths) || return result(:maxiter, now)
-        R = size(X, 1) < p ? Matrix(1.0I, p, p) : qr!(X ./ lengths').R
-        # Terms that are the same within rounding keep directions of their own.
-        minimum(abs, diag(R)) > 1.0e-10 || (R = Matrix(1.0I, p, p))
-        directions .= (UpperTriangular(R) \ I) ./ lengths .* sqrt(now.loss)
-    end
-    rounding = p * eps() * sqrt(sum(c * sum(abs2, @view y[1, (w + 1):end]) for (c, y) in zip(weights, ys)))
-    differentiate(steps; x = all_, central = false) = (
-        s = safely(() -> [_els_slopes(eq, coefficients(x), y, u, w, start(x, r), shares(x), links[r, :], size_of_errors, directions .* steps', steps, fixed[r]; central) for (r, (y, u)) in enumerate(zip(ys, us))]);
-        isnothing(s) || !all(s -> all(isfinite, s.G) && all(isfinite, s.L), s) ? nothing : s
+    weights = weighting === :rows ? ones(length(ys)) : sum(rows) ./ length(ys) ./ rows
+    plain = all(t -> t.kind === :e, filter(_noise, eq.terms))
+    failure = Ref{Any}(nothing)
+    fixed = _note_failure(() -> [_els_fixed(eq.terms, y, u, w) for (y, u) in zip(ys, us)], failure)
+    return _Likelihood(
+        eq, ys, us, w, p, q, d, links, copy(b), Matrix(1.0I, p, p), prior, tied, rows, weights, size_of_errors, plain, fixed, failure
     )
-    # Half the derivatives of the value by all unknowns, and Fisher's information.
-    function assemble(x, slopes, level)
-        gradient, information = tied .* (x .- prior) .+ edge_slope(x), diagm(tied)
-        for (c, s) in zip(weights, slopes)
-            gradient .+= c .* (s.G' * s.r ./ level .+ s.L' * (1 .- s.r .^ 2 ./ level) ./ 2)
-            information .+= c .* (s.G' * s.G ./ level .+ s.L' * s.L ./ 2)
-        end
-        return gradient, information
+end
+_note_failure(f, failure) = try
+    f()
+catch err
+    err isa Union{InterruptException, OutOfMemoryError, StackOverflowError} && rethrow()
+    failure[] = err
+    nothing
+end
+
+# The parts of x in their own units: the coefficients, the means of the innovations before record r, and the logits of their shares of the variance.
+_coefficients_at(L, x) = L.base .+ L.directions * @view(x[1:L.p])
+_start_at(L, x, r) = [L.size_of_errors * dot(@view(L.links[r, :]), @view(x[(L.p + (l - 1) * L.d + 1):(L.p + l * L.d)])) for l in 1:L.q]
+_share_logits_at(L, x) = x[(L.p + L.q * L.d + 1):end]
+
+# Beyond the edge of invertibility the likelihood goes on, and the mirror image of a noise model is nearly as likely. Stay inside. With little data the
+# highest value often lies on the edge itself, where the noise model differences the data. A weak prior, for a single lag (1-c^2)^1.5,
+# keeps the maximum off the edge. On a long record it moves nothing.
+function _companion(L, b)
+    companion = diagm(-1 => ones(L.q - 1))
+    for (c, t) in zip(b, L.eq.terms)
+        t.kind === :e && (companion[1, t.lag] -= c)
     end
-    # The covariance of all unknowns, of which the coefficients come first. Fisher's information is an average over records like
-    # these. With little data the curvature at the maximum is the better guide. The second matrix says what the records tell alone, without the priors on the links.
-    # If a needless lag has an effect only through the start, these priors would make it look well determined.
-    function spread(x, now, steps)
-        failed = (fill(NaN, p, p), fill(NaN, p, p))
-        slopes = differentiate(steps; x, central = true)
-        isnothing(slopes) && return failed
-        variance = sum(f -> sum(i -> f.v[i]^2 / f.F[i], eachindex(f.v)), now.fs) / max(1, N - p)
-        inner = diagm(tied)
-        # With weights the products of the slopes do not have the size of the curvature.
-        extra = zero(inner)
-        for (c, s) in zip(weights, slopes)
-            part = s.G' * s.G ./ variance .+ s.L' * s.L ./ 2
-            inner .+= c .* part
-            extra .+= (c^2 - c) .* part
-        end
-        # The links enter the innovations linearly, so the curvature along them is known. Take differences along the others only.
-        sizes, seen = sqrt.(diag(inner)), copy(inner)
-        others, linked = [1:p; (p + q * d + 1):length(x)], (p + 1):(p + q * d)
-        for j in others
-            sides = map((1, -1)) do side
-                z = copy(x)
-                z[j] += side * 1.0e-2 / sizes[j]
-                moved = inside(z) ? differentiate(steps; x = z) : nothing
-                isnothing(moved) ? nothing : first(assemble(z, moved, variance))
-            end
-            seen[:, j] .= any(isnothing, sides) ? NaN : (sides[1] .- sides[2]) .* sizes[j] ./ 2.0e-2
-        end
-        seen[others, linked] .= seen[linked, others]'
-        # The two halves of the matrix come from different differences. If they disagree, rounding has taken over.
-        clean = all(isfinite, seen) && maximum(abs, (seen .- seen') ./ sizes ./ sizes') < 0.1
-        seen = (seen .+ seen') ./ 2
-        clean && isposdef(Symmetric(seen ./ sizes ./ sizes')) && (inner = seen)
-        function covariance(inner)
-            scale = sqrt.(max.(diag(inner), 0.0))
-            half = try
-                inv(cholesky(Symmetric(inner ./ scale ./ scale'))) ./ scale ./ scale'
-            catch
-                return fill(Inf, p, p)
-            end
-            C = directions * (half * (inner .+ extra) * half)[1:p, 1:p] * directions'
-            # Two signals that are the same leave a combination without any information. Rounding can make its variance negative.
-            any(<(0), diag(C)) && return fill(Inf, p, p)
-            return (C .+ C') ./ 2
-        end
-        C = covariance(inner)
-        return C, d == 0 ? C : covariance(inner .- diagm([zeros(p); 0.999 .* tied[linked]; zeros(length(x) - p - q * d)]))
+    return companion
+end
+function _is_invertible(L, x)
+    L.plain || return true
+    companion = _companion(L, _coefficients_at(L, x))
+    return all(isfinite, companion) && maximum(abs, eigvals(companion)) < 1
+end
+function _edge_penalty(L, b)
+    L.plain || return 0.0
+    companion = _companion(L, b)
+    return -_ELS_EDGE * log(max(floatmin(), det(I - kron(companion, companion))))
+end
+# Half its derivatives by all unknowns.
+function _edge_slope(L, x)
+    g, b = zeros(L.p), _coefficients_at(L, x)
+    L.plain && for (j, t) in enumerate(L.eq.terms)
+        t.kind === :e || continue
+        c = copy(b)
+        c[j] += 1.0e-6
+        up = _edge_penalty(L, c)
+        c[j] = b[j] - 1.0e-6
+        g[j] = (up - _edge_penalty(L, c)) / 4.0e-6
     end
-    # Fisher's information starts the matrix of second derivatives, and every step corrects it (BFGS).
-    curvature = last_gradient = last_move = nothing
-    local steps
-    last_whole = Inf
-    while true
-        passes == maxiter && return result(:maxiter, now)
-        passes += 1
-        now.loss > 0 || return result(:converged, now; covariance = () -> (zeros(p, p), zeros(p, p)))
-        steps = cbrt(eps()) * sqrt(now.loss) ./ sqrt.(vec(sum(c .* sum(abs2, f.X * directions ./ sqrt.(f.F); dims = 1) for (c, f) in zip(weights, now.fs))))
-        all(isfinite, steps) || return result(:maxiter, now)
-        slopes = differentiate(steps)
-        isnothing(slopes) && return result(:diverged, now)
-        gradient, information = assemble(all_, slopes, now.loss / N)
+    return [L.directions' * g; zeros(length(x) - L.p)]
+end
+
+# Run the filter at x. `fit` is minus twice the logarithm of the likelihood with the best variance, and `value` adds the priors. Nothing where
+# there is no likelihood.
+function _likelihood_at(L, x)
+    !isnothing(L.fixed) && _is_invertible(L, x) || return nothing
+    b, shares = _coefficients_at(L, x), L.d == 0 ? ones(L.q) : _share.(_share_logits_at(L, x))
+    fs = _note_failure(L.failure) do
+        [_els_filter(L.eq, b, y, u, L.w, _start_at(L, x, r), shares, L.size_of_errors, L.fixed[r]) for (r, (y, u)) in enumerate(zip(L.ys, L.us))]
+    end
+    (isnothing(fs) || !all(f -> all(isfinite, f.v) && all(isfinite, f.X), fs)) && return nothing
+    loss, logs, N = 0.0, 0.0, sum(L.rows)
+    for (c, f) in zip(L.weights, fs), i in eachindex(f.v)
+        loss += c * f.v[i]^2 / f.F[i]
+        logs += c * log(f.F[i])
+    end
+    fit = N * log(loss) + logs
+    return (; fs, loss, fit, value = fit + sum(L.tied .* (x .- L.prior) .^ 2) + _edge_penalty(L, b))
+end
+
+# Independent directions of the predictions, for `_Likelihood`. False if a regressor is empty.
+function _turn_directions!(L, now)
+    X = reduce(vcat, [sqrt(c) .* f.X ./ sqrt.(f.F) for (c, f) in zip(L.weights, now.fs)])
+    lengths = [norm(x) for x in eachcol(X)]
+    all(x -> isfinite(x) && x > 0, lengths) || return false
+    same = Matrix(1.0I, L.p, L.p)
+    R = size(X, 1) < L.p ? same : qr!(X ./ lengths').R
+    # Terms that are the same within rounding keep directions of their own.
+    minimum(abs, diag(R)) > 1.0e-10 || (R = same)
+    L.directions .= (UpperTriangular(R) \ I) ./ lengths .* sqrt(now.loss)
+    return true
+end
+
+# Steps of z for the differences, each a small part of all innovations.
+_difference_steps(L, now) = cbrt(eps()) * sqrt(now.loss) ./
+    sqrt.(vec(sum(c .* sum(abs2, f.X * L.directions ./ sqrt.(f.F); dims = 1) for (c, f) in zip(L.weights, now.fs))))
+function _differentiate(L, x, steps; central = false)
+    b, shares = _coefficients_at(L, x), _share_logits_at(L, x)
+    slopes = _note_failure(L.failure) do
+        [
+            _els_slopes(L.eq, b, y, u, L.w, _start_at(L, x, r), shares, L.links[r, :], L.size_of_errors, L.directions .* steps', steps, L.fixed[r]; central)
+                for (r, (y, u)) in enumerate(zip(L.ys, L.us))
+        ]
+    end
+    return isnothing(slopes) || !all(s -> all(isfinite, s.G) && all(isfinite, s.L), slopes) ? nothing : slopes
+end
+# Half the derivatives of the value by all unknowns, and Fisher's information.
+function _derivatives(L, x, slopes, level)
+    gradient, information = L.tied .* (x .- L.prior) .+ _edge_slope(L, x), diagm(L.tied)
+    for (c, s) in zip(L.weights, slopes)
+        gradient .+= c .* (s.G' * s.r ./ level .+ s.L' * (1 .- s.r .^ 2 ./ level) ./ 2)
+        information .+= c .* (s.G' * s.G ./ level .+ s.L' * s.L ./ 2)
+    end
+    return gradient, information
+end
+
+# The covariance of all unknowns, of which the coefficients come first. Fisher's information is an average over records like
+# these. With little data the curvature at the maximum is the better guide. The second matrix says what the records tell alone, without the priors on the links.
+# If a needless lag has an effect only through the start, these priors would make it look well determined.
+function _covariance_at(L, x, now, steps)
+    (; p, q, d) = L
+    slopes = _differentiate(L, x, steps; central = true)
+    isnothing(slopes) && return fill(NaN, p, p), fill(NaN, p, p)
+    variance = sum(f -> sum(i -> f.v[i]^2 / f.F[i], eachindex(f.v)), now.fs) / max(1, sum(L.rows) - p)
+    inner = diagm(L.tied)
+    # With weights the products of the slopes do not have the size of the curvature.
+    extra = zero(inner)
+    for (c, s) in zip(L.weights, slopes)
+        part = s.G' * s.G ./ variance .+ s.L' * s.L ./ 2
+        inner .+= c .* part
+        extra .+= (c^2 - c) .* part
+    end
+    curvature = _curvature_at(L, x, steps, inner, variance)
+    isnothing(curvature) || (inner = curvature)
+    C = _inverse_curvature(L, inner, extra)
+    links = (p + 1):(p + q * d)
+    return C, d == 0 ? C : _inverse_curvature(L, inner .- diagm([zeros(p); 0.999 .* L.tied[links]; zeros(length(x) - p - q * d)]), extra)
+end
+# The second derivatives by differences of the first. Nothing if rounding spoils them or they show no maximum. `information` gives the sizes of the steps.
+function _curvature_at(L, x, steps, information, variance)
+    (; p, q, d) = L
+    # The links enter the innovations linearly, so the curvature along them is known. Take differences along the others only.
+    sizes, seen = sqrt.(diag(information)), copy(information)
+    others, linked = [1:p; (p + q * d + 1):length(x)], (p + 1):(p + q * d)
+    for j in others
+        sides = map((1, -1)) do side
+            z = copy(x)
+            z[j] += side * 1.0e-2 / sizes[j]
+            moved = _is_invertible(L, z) ? _differentiate(L, z, steps) : nothing
+            isnothing(moved) ? nothing : first(_derivatives(L, z, moved, variance))
+        end
+        seen[:, j] .= any(isnothing, sides) ? NaN : (sides[1] .- sides[2]) .* sizes[j] ./ 2.0e-2
+    end
+    seen[others, linked] .= seen[linked, others]'
+    # The two halves of the matrix come from different differences. If they disagree, rounding has taken over.
+    clean = all(isfinite, seen) && maximum(abs, (seen .- seen') ./ sizes ./ sizes') < 0.1
+    seen = (seen .+ seen') ./ 2
+    return clean && isposdef(Symmetric(seen ./ sizes ./ sizes')) ? seen : nothing
+end
+# The covariance of the coefficients from the curvature of all unknowns.
+function _inverse_curvature(L, curvature, extra)
+    p = L.p
+    scale = sqrt.(max.(diag(curvature), 0.0))
+    half = try
+        inv(cholesky(Symmetric(curvature ./ scale ./ scale'))) ./ scale ./ scale'
+    catch
+        return fill(Inf, p, p)
+    end
+    C = L.directions * (half * (curvature .+ extra) * half)[1:p, 1:p] * L.directions'
+    # Two signals that are the same leave a combination without any information. Rounding can make its variance negative.
+    any(<(0), diag(C)) && return fill(Inf, p, p)
+    return (C .+ C') ./ 2
+end
+
+# Maximize the likelihood from the coefficients b, with steps that have to raise it. The start can depend on the terms in `known`. `noted` adds a pass to the trace.
+function _els_likelihood(eq, b, known, ys, us, w, weighting, maxiter, tol, size_of_errors, noted)
+    L = _Likelihood(eq, b, known, ys, us, w, weighting, size_of_errors)
+    p, N = L.p, sum(L.rows)
+    x = copy(L.prior)
+    now = _likelihood_at(L, x)
+    isnothing(now) && return _likelihood_result(L, x, :diverged, now)
+    now.loss > 0 || return _perfect_result(L, x, now)
+    _turn_directions!(L, now) || return _likelihood_result(L, x, :maxiter, now)
+    rounding = p * eps() * sqrt(sum(c * sum(abs2, @view y[1, (w + 1):end]) for (c, y) in zip(L.weights, ys)))
+    last_pass = nothing
+    for _ in 1:maxiter
+        now.loss > 0 || return _perfect_result(L, x, now)
+        steps = _difference_steps(L, now)
+        all(isfinite, steps) || return _likelihood_result(L, x, :maxiter, now)
+        slopes = _differentiate(L, x, steps)
+        isnothing(slopes) && return _likelihood_result(L, x, :diverged, now)
+        gradient, information = _derivatives(L, x, slopes, now.loss / N)
         scale = sqrt.(diag(information))
-        all(x -> isfinite(x) && x > 0, scale) && all(isfinite, gradient) && all(isfinite, information) || return result(:maxiter, now)
-        if isnothing(curvature)
-            curvature = information
-        else
-            turn, along = gradient - last_gradient, curvature * last_move
-            rise = dot(turn, last_move)
-            curvature = rise > 1.0e-8dot(last_move, along) ? curvature .- along * along' ./ dot(last_move, along) .+ turn * turn' ./ rise : information
-        end
-        H, best, tried, step, move, effect = Symmetric(curvature ./ scale ./ scale'), nothing, nothing, 1.0, zero(all_), Inf
-        whole = NaN
+        all(v -> isfinite(v) && v > 0, scale) && all(isfinite, gradient) && all(isfinite, information) ||
+            return _likelihood_result(L, x, :maxiter, now)
+        curvature = _next_curvature(last_pass, gradient, information)
         # Differences give the derivatives, so no step gets below their own rounding.
         limit = max(tol, 1.0e-9, rounding / sqrt(now.loss))
-        # A direction that the record hardly determines gets a shorter step by a small addition to the diagonal.
-        for damping in (0.0, 1.0e-6, 1.0e-4, 1.0e-2, 1.0, 100.0)
-            K = cholesky(H + damping * I; check = false)
-            issuccess(K) || continue
-            move, step = -(K \ (gradient ./ scale)) ./ scale, 1.0
-            effect = sqrt(max(0.0, dot(move, information * move)) / N)
-            isfinite(effect) || continue
-            # The first is the complete step.
-            isnan(whole) && (whole = effect)
-            effect <= limit && break
-            while step >= 1 / 16
-                tried = look(all_ .+ step .* move)
-                # At the maximum rounding decides which value is higher. The slopes know better there.
-                !isnothing(tried) && (effect <= 1.0e-5 || tried.value <= now.value + 1.0e-4step * dot(gradient, move) + 64eps() * abs(now.value)) && (best = tried; break)
-                step /= 2
-            end
-            isnothing(best) || break
-        end
+        (; best, tried, step, move, effect, whole) = _step_uphill(L, x, now, gradient, information, curvature, scale, limit)
         # Differences leave a little noise in the slopes. So close to the maximum the steps can stop shrinking before they reach the limit.
+        last_whole = isnothing(last_pass) ? Inf : last_pass.whole
         done = effect <= limit || whole <= 1.0e-6 && (isnothing(best) || whole > last_whole / 2)
         done && (effect = min(effect, whole))
         if !done && isnothing(best) && curvature !== information
             # A curvature gone wrong gets one new beginning.
-            curvature = nothing
+            last_pass = (; last_pass..., curvature = nothing)
             continue
         end
-        change = done ? effect : isnothing(best) ? Inf :
-            sqrt(sum(c * sum(abs2, f.v ./ sqrt.(f.F) .- g.v ./ sqrt.(g.F)) for (c, f, g) in zip(weights, best.fs, now.fs)) / now.loss) / step
-        next = done || isnothing(best) ? all_ : all_ .+ step .* move
+        change = done ? effect : isnothing(best) ? Inf : _innovation_change(L, best, now) / step
+        next = done || isnothing(best) ? x : x .+ step .* move
         reason = done || !isnothing(best) ? :continue : isnothing(tried) ? :diverged : :maxiter
         noted(;
-            loss = now.loss / sum(c * n for (c, n) in zip(weights, rows)), innovation_change = change, parameter_change = effect, step = done || isnothing(best) ? 0.0 : step,
-            coefficients = coefficients(next), limit, reason
+            loss = now.loss / sum(c * n for (c, n) in zip(L.weights, L.rows)), innovation_change = change, parameter_change = effect, step = done || isnothing(best) ? 0.0 : step,
+            coefficients = _coefficients_at(L, next), limit, reason
         )
-        done && break
-        isnothing(best) && return result(reason, now)
-        last_gradient, last_move, last_whole = gradient, step .* move, whole
-        all_, now = next, best
+        done && return _settled_result(L, x, now, steps)
+        isnothing(best) && return _likelihood_result(L, x, reason, now)
+        last_pass = (; curvature, gradient, move = step .* move, whole)
+        x, now = next, best
     end
-    return result(:converged, now; covariance = () -> spread(all_, now, steps))
+    return _likelihood_result(L, x, :maxiter, now)
 end
+_likelihood_result(L, x, reason, now; more...) =
+    (; b = _coefficients_at(L, x), unknowns = [_coefficients_at(L, x); x[(L.p + 1):end]], reason, failure = L.failure[], now, more...)
+# The covariance takes many runs of the filter, and only the best of several starts needs it.
+_settled_result(L, x, now, steps) = _likelihood_result(L, x, :converged, now; covariance = () -> _covariance_at(L, x, now, steps))
+_perfect_result(L, x, now) = _likelihood_result(L, x, :converged, now; covariance = () -> (zeros(L.p, L.p), zeros(L.p, L.p)))
+
+# Fisher's information starts the matrix of second derivatives, and every step corrects it (BFGS).
+function _next_curvature(last_pass, gradient, information)
+    (isnothing(last_pass) || isnothing(last_pass.curvature)) && return information
+    (; curvature, move) = last_pass
+    turn, along = gradient - last_pass.gradient, curvature * move
+    rise = dot(turn, move)
+    return rise > 1.0e-8dot(move, along) ? curvature .- along * along' ./ dot(move, along) .+ turn * turn' ./ rise : information
+end
+
+# Look for a step that raises the likelihood. `effect` is what the full `move` changes in the innovations, relative to their size, `whole` the same
+# without damping, and `step` the part of the move that led to `best`.
+function _step_uphill(L, x, now, gradient, information, curvature, scale, limit)
+    H, best, tried, step, move, effect = Symmetric(curvature ./ scale ./ scale'), nothing, nothing, 1.0, zero(x), Inf
+    whole = NaN
+    # A direction that the record hardly determines gets a shorter step by a small addition to the diagonal.
+    for damping in (0.0, 1.0e-6, 1.0e-4, 1.0e-2, 1.0, 100.0)
+        K = cholesky(H + damping * I; check = false)
+        issuccess(K) || continue
+        move, step = -(K \ (gradient ./ scale)) ./ scale, 1.0
+        effect = sqrt(max(0.0, dot(move, information * move)) / sum(L.rows))
+        isfinite(effect) || continue
+        # The first is the complete step.
+        isnan(whole) && (whole = effect)
+        effect <= limit && break
+        while step >= 1 / 16
+            tried = _likelihood_at(L, x .+ step .* move)
+            # At the maximum rounding decides which value is higher. The slopes know better there.
+            !isnothing(tried) && (effect <= 1.0e-5 || tried.value <= now.value + 1.0e-4step * dot(gradient, move) + 64eps() * abs(now.value)) && (best = tried; break)
+            step /= 2
+        end
+        isnothing(best) || break
+    end
+    return (; best, tried, step, move, effect, whole)
+end
+# Between two places, relative to the size of the innovations.
+_innovation_change(L, new, old) =
+    sqrt(sum(c * sum(abs2, f.v ./ sqrt.(f.F) .- g.v ./ sqrt.(g.F)) for (c, f, g) in zip(L.weights, new.fs, old.fs)) / old.loss)
 
 # How much do later inputs add to what the filter can know about the unknown innovations before a record? The likelihood takes them for unrelated.
 # But a periodic input shows its phase after a while, and with it where the process was. The starts themselves are too few to tell. So start
