@@ -461,7 +461,8 @@ Experiment(::Experiment, ::AbstractVector{<:Integer}; kwargs...) =
 """
     downsample(d::Experiment, n; id=d.id)
 
-Turn every `n` readings into one, their mean, for the outputs and the inputs alike. Use it if the signals hardly move from one reading to the next, see [Too many readings](@ref).
+Turn every `n` readings into one, their mean, for the outputs and the inputs alike. Use it if the signals hardly move from one reading to the next, but keep about ten means in the time that the output needs to react, see [Too many readings](@ref).
+Calculate squares and products of signals before.
 
 `Ts` grows to `n*Ts`, and the time of a mean is that of its last reading. Readings at the end that do not fill a mean are left out. An input of the same instant is now the mean over the time in which the output moved, so allow it in the
 equation: `NARX(ylags=1:2, ulags=0:2, contemporaneous=1)`.

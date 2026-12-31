@@ -143,9 +143,11 @@ fast = Experiment(oven.(seconds) + 0.05randn(Xoshiro(1), length(seconds)), fill(
 downsample(fast, 50)
 ```
 
-A mean has less noise than a single reading, and a fast vibration cannot disguise itself as a slow movement in it. If you only pick every fiftieth reading, it can.
+A mean has less noise than a single reading. If you only pick every fiftieth reading, a fast vibration can look like a slow movement. In a mean it hardly can, if its period is shorter than the mean. Three rules:
 
-The means of the inputs cover the time in which the output moved. So allow the input of the same instant in the equation: `NARX(ylags=1:2, ulags=0:2, contemporaneous=1)`.
+- **Allow the input of the same instant** in the equation, `NARX(ylags=1:2, ulags=0:2, contemporaneous=1)`, because the means of the inputs cover the time in which the output moved.
+- **Do not take too many readings.** Keep about ten means in the time that the output needs to react, and more than twenty in a swing. In a simulation with a time constant of 100 readings, means of 10 gave an error of 2 to 3 %, means of 50 one of 12 to 16 %.
+- **Calculate squares and products first.** The heat of an alternating current follows the mean of its square, and not the square of its mean.
 
 !!! details "How well is this tested? (implemented)"
     The examples run whenever this page is built, and tests cover import, splitting, alignment and rejected input.
