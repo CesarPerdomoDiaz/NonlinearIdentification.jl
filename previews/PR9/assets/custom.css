@@ -1,0 +1,20 @@
+/* Pictures come in two versions. Show the one that fits the theme. */
+img[src$="-dark.svg"] { display: none; }
+html.theme--documenter-dark img[src$="-dark.svg"],
+html.theme--catppuccin-frappe img[src$="-dark.svg"],
+html.theme--catppuccin-macchiato img[src$="-dark.svg"],
+html.theme--catppuccin-mocha img[src$="-dark.svg"] { display: inline; }
+html.theme--documenter-dark :has(> img[src$="-dark.svg"]) > img:not([src$="-dark.svg"]),
+html.theme--catppuccin-frappe :has(> img[src$="-dark.svg"]) > img:not([src$="-dark.svg"]),
+html.theme--catppuccin-macchiato :has(> img[src$="-dark.svg"]) > img:not([src$="-dark.svg"]),
+html.theme--catppuccin-mocha :has(> img[src$="-dark.svg"]) > img:not([src$="-dark.svg"]) { display: none; }
+
+/* Plots are drawn on white. */
+.content img { border-radius: 8px; }
+
+/* The table of pictures on the first page. */
+.content table:has(img) { table-layout: fixed; width: 100%; }
+.content table:has(img) td, .content table:has(img) th { border: none; background: none; vertical-align: top; padding: .4em .6em; }
+.content table:has(img) tr { border: none; }
+.content table:has(img) tr:hover { background: none !important; }
+.content table:has(img) img { width: 100%; }
