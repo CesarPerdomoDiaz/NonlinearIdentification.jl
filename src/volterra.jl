@@ -114,7 +114,6 @@ function _resolve(s::Volterra, d)
 end
 
 # The names of `tune`: it scores every candidate on the same samples.
-_usual_estimator(::Volterra) = SmoothDecay()
 _tuning_candidate(s::Volterra, method, terms = nothing, guard = s.warmup) = Volterra(s.ulags, s.degree, copy(s.contemporaneous), guard), method
 
 # --- The fit ---

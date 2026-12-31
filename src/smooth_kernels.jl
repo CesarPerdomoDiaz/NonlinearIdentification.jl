@@ -56,10 +56,11 @@ function _kernel_columns(b, v, rows, lags)
     end
     return blocks
 end
-_group_sizes(b) = [
-    length(b.counts) < m ? 0 : early ? size(b.filters, 2) * length(_tuples(b.inputs, m)) :
-        length(_tuples(b.inputs * b.counts[m], m)) for m in eachindex(b.counts) for early in (m == 1 ? (false,) : (false, true))
-]
+function _group_sizes(b)
+    r = size(b.filters, 2)
+    higher = [[length(_tuples(b.inputs * b.counts[m], m)), r * length(_tuples(b.inputs, m))] for m in 2:length(b.counts)]
+    return reduce(vcat, higher; init = [r * b.inputs])
+end
 # Which weights belong to each group, and to each degree.
 function _groups(b)
     stops = cumsum(_group_sizes(b))

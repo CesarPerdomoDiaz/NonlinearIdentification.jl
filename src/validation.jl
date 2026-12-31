@@ -674,9 +674,6 @@ function _validation_fold(
     )
 end
 
-# What `fit` takes if no estimator is given.
-_usual_estimator(::NARX) = LeastSquares()
-
 # Snapshot mutable built-in state. Keep user-supplied callables intact,
 # including their identity when a basis key is shared between terms.
 function _tuning_candidate(spec, est, terms = spec.terms, guard = spec.warmup)
@@ -691,7 +688,7 @@ end
          weighting=:rows, limit=Inf, plans=nothing, refit=false)
 
 Compare candidates on recordings that their fit has not seen. A candidate is a pair such as `(spec, LeastSquares())` or `(spec, FROLS(max_terms=4))`.
-A specification alone takes its usual estimator, so [`Volterra`](@ref)`(ulags=1:100)` is a candidate too.
+A [`Volterra`](@ref) series is a candidate too, also without an estimator, as in `Volterra(ulags=1:100)`.
 Give them names for a readable table, as in `["delay \$d" => (spec(d), ELS()) for d in 1:8]`.
 Each recording is left out once, the candidates are fitted to the others, and the smallest mean error wins.
 
@@ -773,7 +770,8 @@ function _tune(
     isempty(records) && throw(ArgumentError("provide development data"))
     names, options = _named_candidates(candidates)
     isempty(options) && throw(ArgumentError("at least one candidate required"))
-    options = Any[c isa Union{NARX, Volterra} ? (c, _usual_estimator(c)) : c for c in options]
+    # A Volterra series has a single estimator, so it can stand alone.
+    options = Any[c isa Volterra ? (c, SmoothDecay()) : c for c in options]
     all(
         c -> c isa Tuple && length(c) == 2 && first(c) isa Union{NARX, Volterra} &&
             applicable(fit, first(c), records, last(c)), options

@@ -44,7 +44,7 @@ The error is 0.01, as large as the noise of the sensor.
 
 ```@example response
 using Plots
-plot(model)
+plot(model; right_margin=14Plots.mm)
 ```
 
 On the left, one push of the pump shows most after ten samples, and after 40 it is nearly gone. On the right, two pushes that meet add less than their sum: blue is below zero, because the sensor saturates.
@@ -72,14 +72,14 @@ With several inputs `kernel(model, 2; inputs=(1, 2))` is the response to a push 
 **Memory:** take it longer than you think the system remembers. The fit finds out where the kernels end, so extra lags cost time but hardly any accuracy. If it is too short, a warning says so. If you know a dead time, start behind it, as
 in `ulags=20:100`.
 
-**Degree:** compare on runs that were held back, as with equations. A specification alone is a candidate, and so is an equation:
+**Degree:** compare on runs that were held back, as with equations. An equation can take part too:
 
 ```@example response
 runs = dye.(["run 1", "run 2", "run 3"], 11:13)
 candidates = [
     "straight" => Volterra(ulags=1:60, degree=1),
     "with squares" => Volterra(ulags=1:60, degree=2),
-    "equation" => (NARX(ylags=1:3, ulags=1:3), LeastSquares()),
+    "equation" => (NARX(ylags=1:3, ulags=1:1, elags=1:3), ELS()),
 ]
 tune(candidates, runs)
 ```
@@ -109,7 +109,7 @@ They are printed with the model and stand in `model.series[1].warnings`:
 
 | Warning | Meaning | What to do |
 |:--|:--|:--|
-| `:short_memory` | Inputs from before the first lag still act, or the output never forgets. | A longer range of `ulags`. If the series would need more than 2,000 lags, [`downsample`](@ref) first. For an output that never forgets, take a [`NARX`](@ref). |
+| `:short_memory` | Inputs older than the last lag still act, or the output never forgets. | A longer range of `ulags`. If the series would need more than 2,000 lags, [`downsample`](@ref) first. For an output that never forgets, take a [`NARX`](@ref). |
 | `:dependent_errors` | What the model misses follows a pattern. | A longer memory or a higher degree. If both do not help, the system is no such series, see below. |
 | `:weak_excitation` | The input moves in too few ways to show the kernels. | Move it more often and more irregularly. Do not read the kernels. |
 | `:few_levels` | The input has too few levels for this degree. | More levels, or a lower degree. |
