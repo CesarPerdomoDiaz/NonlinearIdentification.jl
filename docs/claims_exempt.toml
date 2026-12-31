@@ -11,6 +11,7 @@
 "examples/kite/" = "Flight study with its own frozen record. docs/src/flight.md gives the level of the development results, README.md that of the frozen evaluation."
 "docs/slow_actuator_protocol.md" = "Registered protocol. slow_actuator_run.toml pins its SHA-256. slow_actuator_results.md carries the outcome."
 "experiments/f16/PROTOCOL.md" = "Registered protocol, kept as registered. README.md carries the outcome."
+"experiments/f16/other_force/PROTOCOL.md" = "Registered protocol, kept as registered. README.md carries the outcome."
 "experiments/latent/PROTOCOL.md" = "Registered protocol, kept as registered. results.md carries the outcome."
 "experiments/oxford/forecast_design.md" = "Registered protocol, kept as registered. results.md carries the outcome."
 "experiments/servo/greybox/docs/servo_friction_protocol.md" = "Registered protocol. ServoBatch.jl checks its SHA-256 when it loads."
