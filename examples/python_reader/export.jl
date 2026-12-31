@@ -1,6 +1,6 @@
 # From the package root, choose a new directory and use two Julia processes.
-# julia --startup-file=no --project=. examples/model_handoff.jl export handoff
-# julia --startup-file=no --project=. examples/model_handoff.jl check handoff
+# julia --startup-file=no --project=. examples/python_reader/export.jl export handoff
+# julia --startup-file=no --project=. examples/python_reader/export.jl check handoff
 module ModelHandoff
 
 using NonlinearIdentification

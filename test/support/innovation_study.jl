@@ -1,5 +1,5 @@
 # From the package root:
-# julia --project=. examples/innovation_study.jl [fresh-output-directory]
+# julia --project=. test/support/innovation_study.jl [fresh-output-directory]
 module InnovationStudy
 using NonlinearIdentification, Random, LinearAlgebra
 

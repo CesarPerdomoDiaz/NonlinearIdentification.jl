@@ -1,0 +1,101 @@
+name: CI
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  test:
+    name: ${{ matrix.group }}, Julia ${{ matrix.version }}, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['1.10', '1']
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        group: [core, estimators, rounding]
+        exclude:
+          - {version: '1.10', os: windows-latest}
+          - {version: '1.10', os: macos-latest}
+    env:
+      GROUP: ${{ matrix.group }}
+      # One system measures which lines the tests reach.
+      MEASURE: ${{ matrix.os == 'ubuntu-latest' && matrix.version == '1' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: ${{ matrix.version }}
+      - uses: julia-actions/cache@v3
+      - uses: julia-actions/julia-buildpkg@v1
+      - uses: julia-actions/julia-runtest@v1
+        with:
+          coverage: ${{ env.MEASURE }}
+      - uses: actions/upload-artifact@v7
+        if: env.MEASURE == 'true'
+        with:
+          name: coverage-${{ matrix.group }}
+          path: |
+            src/*.cov
+            ext/*.cov
+
+  coverage:
+    name: Lines reached by the tests
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: coverage-*
+          path: coverage
+      - uses: julia-actions/setup-julia@v3
+      - run: julia test/coverage.jl coverage | tee -a "$GITHUB_STEP_SUMMARY"
+
+  docs:
+    name: Documentation
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      statuses: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+      - uses: julia-actions/cache@v3
+      - run: julia --project=docs -e 'using Pkg; Pkg.develop(path="."); Pkg.instantiate()'
+      - run: julia --project=docs docs/make.jl
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DOCUMENTER_KEY: ${{ secrets.DOCUMENTER_KEY }}
+
+  integrations:
+    name: JuliaControl, Python and threads
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+      - uses: julia-actions/cache@v3
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: julia --project=. -e 'using Pkg; Pkg.instantiate()'
+      - run: julia --threads=4 --project=. test/threaded_online.jl
+      - name: Export models and forecast from them in Python
+        run: |
+          julia --project=. examples/python_reader/export.jl export handoff
+          python -B examples/python_reader/portable_model.py handoff
+          OPENBLAS_NUM_THREADS=1 julia --threads=1 --project=. test/python/export.jl coupled
+          python -B test/python/test_portable.py coupled
+      - run: julia --project=examples/juliacontrol -e 'using Pkg; Pkg.develop(path="."); Pkg.instantiate()'
+      - run: julia --project=examples/juliacontrol test/juliacontrol.jl
+      - run: julia --project=examples/juliacontrol examples/juliacontrol/compare.jl

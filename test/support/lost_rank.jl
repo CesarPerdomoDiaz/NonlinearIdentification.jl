@@ -3,7 +3,7 @@
 # the solution of the stored design without the lost directions, from singular values in Float64 for
 # Float32 records and in 256 bits for Float64 ones, with coefficients rounded to the record's precision.
 #
-#   julia --project=. perf/lost_rank.jl Float32|Float64 FIRST_SEED COUNT
+#   julia --project=. test/support/lost_rank.jl Float32|Float64 FIRST_SEED COUNT
 #
 # For each kind of record and each route it prints how many fits lost rank, in how many the root mean
 # square of the residual is above the reference by more than 0.01 and 0.05 of the deviation of the

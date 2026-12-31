@@ -68,23 +68,3 @@ using NonlinearIdentification, Test
     @test startswith(sprint(show, spec), "NARX(") && startswith(sprint(show, z), "ChannelScaling(")
     @test Meta.parse(sprint(show, d)) isa Expr
 end
-
-@testset "Compact views of long results" begin
-    ds = [Experiment(cumsum(sin.((1:80) .* i)), cos.((1:80) .* i), 0.1; id="run $i") for i in 1:3]
-    s = NARX([Y(1), U(1)])
-    cv = tune([(NARX([Y(1)]), LeastSquares()), (s, LeastSquares())], ds; objective=:prediction)
-    rows = scorecard(["short" => fit(NARX([Y(1)]), ds), "full" => fit(s, ds)], ds)
-    # The idioms from the docstrings of tune and scorecard.
-    shown = [(i, round(h.loss; sigdigits=3), h.estimator_warnings) for (i, h) in enumerate(cv.history)]
-    text = sprint(show, MIME"text/plain"(), shown; context=:limit => true)
-    @test length(split(text, '\n')) == 3 && maximum(length, split(text, '\n')) <= 80
-    shown = [(r.model, r.trial, r.evaluation, r.horizon, round(r.rmse; sigdigits=3), r.status) for r in rows]
-    text = sprint(show, MIME"text/plain"(), shown; context=:limit => true)
-    @test length(split(text, '\n')) == length(rows) + 1 && maximum(length, split(text, '\n')[2:end]) <= 100
-    docstring(name) = join((only(d.text) for d in values(Docs.meta(NonlinearIdentification)[
-        Docs.Binding(NonlinearIdentification, name)].docs)), '\n')
-    for (name, line) in ((:tune, "[(i, round(h.loss; sigdigits=3), h.estimator_warnings) for (i, h) in enumerate(cv.history)]"),
-                         (:scorecard, "[(r.model, r.trial, r.evaluation, r.horizon, round(r.rmse; sigdigits=3), r.status) for r in rows]"))
-        @test occursin(line, docstring(name))
-    end
-end

@@ -1,40 +1,19 @@
 """
     ELS(; selector=LeastSquares(), maxiter=80, tol=1e-8, max_innovation=Inf)
 
-Estimate an equation with explicit lagged innovations and one measured output.
-`selector` fits the deterministic terms **once**. Subsequent iterations refit
-the retained deterministic terms and all proposed stochastic terms by ordinary
-least squares. The innovations are always recomputed in chronological order.
-The innovations before each record are unknown. The refits take zeros there. From their solution the fit goes on to the maximum
-of the likelihood in which they are unknown. With zeros the noise terms would be biased, and more so the
-more records or gaps there are. The model itself predicts a new record from zeros, since nothing is known of it yet. If the last stage does not settle,
-the solution of the refits stands, with the warning `:start_not_estimated` and without standard errors.
-If a refit takes back more than half of the previous one, later passes apply
-only part of the correction. If that fails too, the fit starts over once with
-Newton steps and a limit on the growth of the innovations. Each of the two
-attempts has `maxiter` passes, and so has the last stage. Below ten, running out of them ends the fit. The cap on absolute innovations is in output
-units. Passing it ends the fit.
+Estimate an equation with noise terms such as `E(1)` (extended least squares, then maximum likelihood). Use it if the sensor is noisy or the
+disturbance has a memory, see [Correct for a noisy sensor](@ref). What it returns is under [`fit`](@ref).
 
-An entry of `trace` has the mean square of the innovations as `loss`, the `rank` and `condition` of the refit, and
-with `first_invalid` the sample at which an attempt failed.
+# Keywords
+- `selector` fits the terms without noise at the start. With `FROLS(max_terms=3)` it selects among them, once. The noise terms all stay.
+- `maxiter` limits the passes of each of the three stages.
+- `tol` is the relative change of the predictions below which the fit has settled.
+- `max_innovation` ends the fit if an error exceeds this size, in units of the output.
 
-`tol` bounds the effect of a **complete** refit on the one-step predictions and
-on the innovations, relative to the RMS innovation. The iteration also stops
-once the effect on the predictions falls below their rounding error. `limit` in
-the trace is the bound that applied. The iteration runs in Float64. For Float32
-records the final coefficients are rounded once, and a user basis function
-receives Float64 arguments during the fit. The design then needs eight bytes per
-entry. `fit(spec, trials, ELS(); max_bytes)` sets its limit, 512 MiB by default.
-
-Check `fit(spec, trials, ELS()).converged` and `.warnings` before using its
-`.model`. Convergence describes the iteration, without implying invertibility
-of the noise model or statistical consistency. With `:possible_noninvertibility` do not predict
-with the model: its one-step errors can grow without limit on another record, see [`innovation_check`](@ref).
-With `:undetermined_coefficients` do not interpret the coefficients: other values predict almost as
-well one step ahead, and so does a model with one lag less. Often the orders are too high, and a pole and a zero can cancel. `stderr` has the standard errors. With `:start_follows_input`
-they can be far too small: there are five records or more, and the input repeats itself, such as a square wave or a sine, or comes from a controller that remembers, which the warning often misses. `:start_unchecked` says that there were too few samples to look for this. The rank decision takes the innovations as
-exact. On data without noise, such as a simulation, they are nothing but rounding, and their
-coefficients mean nothing although no warning says so.
+# How it works
+The fit repeats least squares with the errors of the last pass as terms. If that does not settle, it starts over with Newton steps. From its solution it goes on
+to the maximum of the likelihood, in which the errors before the start of each recording are unknown. The rest of the package takes them as zero
+when it predicts a new recording.
 """
 struct ELS{S}
     selector::S
@@ -324,31 +303,16 @@ end
 """
     innovation_check(model, experiment; steps=96)
 
-Probe sensitivity to a small innovation impulse at up to three origins with
-measured outputs and inputs held fixed. The impulse is proportional to the
-largest innovation, so the result does not depend on the output units. The
-largest normalized response during the last `model.warmup` steps of any probe
-is `tail_gain` and the largest one over the whole probe `peak_gain`.
-Returns the fields `status`, `peak_gain`, `tail_gain`, `level_gain`, `horizon` and
-`first_invalid`, where `horizon` is the probe length in samples. A
-`tail_gain` of at least 0.99 or a `level_gain` of at least 1 triggers `:persistent`. With slow
-zeros or on a short record an impulse may only have begun to swing. So `level_gain^steps` has to be at least 0.99 too if all noise terms
-are plain lags such as `E(1)`. With several slow zeros an error can still grow a lot before it dies out, which `peak_gain` shows.
+Does a small error in the noise terms die out, or does it grow and spoil later predictions? This makes a small error at up to three samples of a recording and follows it for `steps` samples.
 
-`level_gain` is the growth of an innovation error in one sample while the inputs stay as they are at one
-sample of the record, the largest one of all samples. An impulse misses it if such a level does not last or comes elsewhere,
-as with `U(1)*E(1)`. If outputs or innovations move the gain of a noise term, it is the largest mean over five
-samples, and impulses as large as the largest innovation are tried at up to 40 origins too. This is a
-finite-record screen for possible poor invertibility, never a proof. A short
-probe yields `:short` and divergence yields `:diverged`. If the impulse moves
-a term outside its domain, the status is
-`:invalid_domain`. A detected loss of resolution gives `:underresolved`, including
-a change indistinguishable from a flat user basis. In both cases the gains are
-NaN and `first_invalid` gives the affected sample. Neither establishes stability.
-A sound model with a function of an innovation, such as `basis(:sat, tanh, E(1))`, often
-gives `:underresolved` because the response has died out. Try `steps=10` then.
-The check propagates finite changes through products in Float64. Basis functions
-see arguments at the working precision and their internal accuracy is unknown.
+Returns the fields `status`, `peak_gain`, `tail_gain`, `level_gain`, `horizon` and `first_invalid`. `status` is
+
+- `:decayed`: the error died out.
+- `:persistent` or `:diverged`: it did not. Do not predict with these noise terms.
+- `:short`, `:underresolved` or `:invalid_domain`: no answer. Try a longer recording or `steps=10`.
+
+`peak_gain` and `tail_gain` are the largest size of the error during and at the end of the check, relative to its start. `level_gain` is its growth in one sample if the inputs stay as they are, the largest over the
+recording. The check looks at one recording and proves nothing about others.
 """
 function innovation_check(m::Model, d::Experiment; steps::Integer=96)
     steps > 0 || throw(ArgumentError("steps must be positive"))
@@ -1129,49 +1093,22 @@ _els_warnings!(warnings, eq) =
     any(in(_RANK_FLAGS), eq.warnings) && push!(warnings, :weak_excitation)
 
 """
-    fit(spec::NARX, trials, solver::ELS; weighting=:rows)
+    fit(spec::NARX, trials, solver::ELS; weighting=:rows, max_bytes=512*1024^2)
 
-Return the final iterate, initial deterministic fit, options, status, warnings,
-per-trial inversion diagnostics and a trace of causal training errors. The
-other solvers return a [`Model`](@ref). An iteration can stop early, so here
-the model is one field of a named tuple: check `converged` and `warnings`,
-then pass `result.model` to [`predict`](@ref) and the other functions.
+Fit an equation with noise terms such as `E(1)`, which corrects the bias of a noisy sensor. One output only.
+The result stands in for its model, as in `predict(result, d)`, if it converged.
 
-Returns the fields `model`, `converged`, `reason`, `trace`, `initial_model`,
-`initial`, `options`, `weighting`, `support`, `checks`, `warnings`, `stderr` and `covariance`.
-`support` lists the retained dictionary positions, `initial` describes the
-starting errors of `initial_model` and `checks` holds one
-[`innovation_check`](@ref) per trial. On a
-failed fit the model is for diagnostics only. `:weak_excitation` in `warnings` says that a rank was lost or open, or
-a design nearly dependent, in the initial fit or in a pass. The equation of the model has the details in its own
-`warnings`, with those of the selector's rank decisions. A divergent iterate is retained
-when available. If the selector keeps no deterministic term, `reason` is
-`:no_deterministic_terms` and the model is the empty initial fit. The retained terms follow the original dictionary order.
+# Result
+- `model`, `converged` and `reason`, which says why the fit ended.
+- `stderr` and `covariance` of the coefficients. They are `NaN` if the fit did not converge, or with the warnings
+  `:start_not_estimated` and `:possible_noninvertibility`.
+- `warnings`, explained in [Warnings and what to do](@ref).
+- `trace` has one entry for each pass: its `loss`, the `update` (`:refit`, `:newton` or `:likelihood`), the fraction `step` of it that was
+  applied, the `parameter_change` and `innovation_change` that a full step would bring, and the `reason` that ended a stage.
+- `support` lists the kept terms by their position in `spec`, and `checks` holds an [`innovation_check`](@ref) for every recording.
+- `initial_model` and `initial` describe the start of the iteration, `options` and `weighting` the settings.
 
-`stderr` holds the standard errors of the coefficients, in their order, and `covariance` the matrix behind them. They
-are those of the maximum of the likelihood and assume that the equation is right, that its
-innovations are white with one variance, and that its terms were fixed in advance. They are NaN if the fit did not converge or warns
-`:start_not_estimated` or `:possible_noninvertibility`.
-
-`:undetermined_coefficients` says that a second fit with one lag less of the output, the innovations and each input with several lags
-is nearly as likely, and one of two things. Either the noise coefficients are loose: some combination of those with the same lag can move by one
-standard error and change the predictions by more than a tenth of the innovations, and by more than twice what a regression of
-that length would allow. Or the coefficients of the last lags contradict that second fit: by their standard errors the record needs them far more.
-The second fit takes about as long as the first. It does not run if the last lags are neither loose nor clearly different from zero.
-
-`:start_follows_input` says that the inputs after the start of a record tell more about the innovations before it than the likelihood knows. A square
-wave shows its phase when it switches, and with it where the process was. With five records or more, also after gaps, the standard errors can then be far too
-small, and the coefficients are a little biased. A controller that remembers earlier outputs, such as a PI controller, does the same in a milder way. Use one long record without gaps, or an input
-that is random, or slow beside the process. The warning is cautious, and it often misses a controller in a loop around a slow process. `:start_unchecked` says that five records or more had too few
-samples to look for this.
-
-Every pass in the trace has its `update`, `:refit`, `:newton` or `:likelihood`, and the
-fraction `step` of it that was applied. `parameter_change` and
-`innovation_change` are the measured effects of a complete refit, relative to
-the RMS innovation. A pass that meets the tolerance applies nothing, so
-its `step` is zero and the model has the coefficients that were tested.
-A pass with reason `:restart` ended the first attempt. The one with reason `:settled` has the solution of the refits, with zeros before each
-record, and the passes after it maximize the likelihood. If both attempts fail, the likelihood is maximized from the deterministic fit.
+The standard errors assume that the equation is right, that its errors are white with one variance, and that you fixed the terms beforehand.
 """
 fit(spec::NARX, trials, solver::ELS; weighting=:rows, max_bytes=512*1024^2) =
     Report(:ELS, _fit_els(spec, trials, solver; weighting, max_bytes))

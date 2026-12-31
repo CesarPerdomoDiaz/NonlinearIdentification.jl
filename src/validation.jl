@@ -86,16 +86,12 @@ end
 """
     metrics(prediction, trial; start=prediction.initialization+1, stop=length(trial))
 
-Score all samples from `start` through `stop`. Returns one row per output with
-the fields `rmse`, `mae`, `bias`, `p95`, `fit`, `n` and `nfinite`. `p95` is the
-95th percentile of the absolute error and `n` the number of scored samples. Bias
-is prediction minus measurement. Fit is 100 times one minus the ratio of
-error norm to mean-centred measurement norm. It is missing for constant
-measurements. Positive RMSE and MAE below Float64 resolution retain the
-smallest positive Float64 to distinguish them from exact fits. A failed path
-has infinite RMSE, MAE and absolute p95, even when the finite prefix was
-accurate. See `nfinite` for its length. Supply distinct trial IDs to detect
-swapped records on the same time grid.
+The errors of a prediction, one row for each output, over the samples `start` to `stop`. The fields `rmse`, `mae`, `bias`, `p95`, `fit`, `n` and `nfinite` are
+
+- `rmse`: the typical size of the error (root mean square), in the unit of the output. `mae`: the mean size.
+- `bias`: the mean of prediction minus measurement. `p95`: 95 % of the errors are smaller than this.
+- `fit`: 100 for a perfect prediction, 0 for one that is as good as the mean of the measurement, negative for a worse one.
+- `n`: the number of samples. `nfinite`: how many of them had a prediction. If one failed, `rmse`, `mae` and `p95` are infinite.
 """
 function metrics(p::Prediction, d::Experiment; start::Integer=p.initialization + 1,
                  stop::Integer=length(d))
@@ -192,30 +188,18 @@ end
 """
     diagnostics(prediction, trial; maxlag=10, start=prediction.initialization+1)
 
-Pearson correlations on overlapping, scored samples for lags `0:maxlag`.
-Returns one row per output with the fields `acf`, `squared_acf`, `input`,
-`squared_input`, `squared_residual`, `squared_pair`, `input_residual` and `band`.
-Residuals are measurement minus prediction. `acf` is their autocorrelation
-and `input[i, ℓ+1]` uses the past
-input `u[i, k-ℓ]`. Also report autocorrelation of squared residuals (`squared_acf`),
-residuals versus squared inputs (`squared_input`), squared residuals versus inputs
-(`squared_residual`) and versus squared inputs (`squared_pair`), and residuals
-versus the earlier product of residual and input (`input_residual`, from lag
-one). Together these cover the tests of
-[Billings and Chen (1989)](https://doi.org/10.1080/00207178908953473) at
-nonnegative lags.
-Constant segments, fewer than two pairs and failed paths give `missing`.
+Correlations of what a model has left over, one row for each output. If a model is complete, its one-step errors are independent of the past and of the inputs, and nearly all correlations stay inside `band`.
 
-`band[ℓ+1]` is `1.96/√pairs`, the large-sample 95% limit for one correlation
-of a correct model with independent innovations of constant variance. It is
-`missing` unless `prediction` is a one-step prediction. If a controller uses the present output,
-ignore lag zero of the fields with an input: the input then contains the present innovation. With known coefficients
-about one lag in twenty leaves the band by chance, more often on fresh records
-when the coefficients are estimated. With noise terms it is more often too: their innovations start from zeros, so
-give a later `start`. After `ELS` with two slow noise lags 6 to 13 % of the correlations then left the band on a fresh record.
+Returns the fields `acf`, `squared_acf`, `input`, `squared_input`, `squared_residual`, `squared_pair`, `input_residual` and `band`. Entry `l + 1` belongs to lag `l`. The fields with an input are
+matrices with one row for each input.
 
-Evidence: **synthetic evidence**. The rates come from simulated draws of two
-processes in `examples/residual_band.jl`.
+- `acf`: errors with earlier errors. `input`: errors with earlier inputs.
+- `squared_acf`, `squared_input`, `squared_residual`, `squared_pair`: the same with squares of both, of the input, of the error and of both, which find missing nonlinear terms.
+- `input_residual`: errors with the product of earlier errors and inputs.
+- `band`: 95 % of the correlations of a complete model stay below this. It is `missing` for forecasts over several steps.
+
+One value slightly outside means little. On a new recording it happens more often, because the coefficients are estimated. With noise terms give a later `start`, since their errors begin at zero. If a controller
+uses the present output, ignore lag zero of the fields with an input. After Billings and Chen, [1989](https://doi.org/10.1080/00207178908953473).
 """
 function diagnostics(p::Prediction, d::Experiment;
                      maxlag::Integer=10, start::Integer=p.initialization + 1)
@@ -225,7 +209,7 @@ function diagnostics(p::Prediction, d::Experiment;
     # Only one-step errors of a correct model are independent of the past.
     band = Union{Missing,Float64}[p.horizon == 1 && length(rows) - lag >= 2 ?
         1.959963984540054/sqrt(length(rows) - lag) : missing for lag in 0:maxlag]
-    return map(axes(d.y, 1)) do j
+    return Table(:diagnostics, map(axes(d.y, 1)) do j
         acf = Vector{Union{Missing,Float64}}(missing, maxlag + 1)
         squared_acf = copy(acf)
         input = Matrix{Union{Missing,Float64}}(missing, length(inputs), maxlag + 1)
@@ -246,7 +230,7 @@ function diagnostics(p::Prediction, d::Experiment;
             end
         end
         (; acf, squared_acf, input, squared_input, squared_residual, squared_pair, input_residual, band)
-    end
+    end)
 end
 
 function _check_draws(draws,seed,minimum)
@@ -327,42 +311,19 @@ end
 """
     paired_bootstrap(a, b; block=1, draws=2000, seed=123, level=0.95)
 
-Confidence interval for the paired mean difference `a - b`, with its
-moving-block bootstrap replicates. Returns the fields `estimate`, `lower`,
-`upper`, `block`, `draws`, `seed`, `level`, `replicates`, `stderr` and `dof`.
-Pass one aligned, time-ordered score per
-record. Use `block=1` for independent record pairs and longer blocks for
-neighbours that depend on each other.
+Interval for the mean difference `a - b` of two lists of scores, one pair for each recording. Use it to ask whether one model is better than another on such recordings.
 
-The interval is `estimate` plus and minus a Student-t quantile times `stderr`.
-This standard error comes from the spread of all complete moving blocks. Its
-scale and its `dof` make the interval reach `level` for independent, normally
-distributed differences, however few. With `block=1` it is the paired t
-interval with `n - 1` degrees of freedom. At least two complete blocks are
-required, so `2block <= n`. A shorter series raises an `ArgumentError`.
+With `block=1` the pairs are independent, and this is the paired interval of Student's t. If neighbouring recordings influence each other, take a `block` longer than that influence. At least two complete blocks are
+needed.
 
-Skewed differences, common with squared errors, are covered less often than
-`level` when there are few pairs. In simulations with 5 pairs, a nominal 95%
-interval covered 95% for normal but 82% for lognormal differences. With 20
-pairs the lognormal figure was 86.5%. Positive dependence that outlasts a block
-also lowers coverage. So do end records noisier than the rest when `block` is
-long, because fewer blocks contain them. The manual tabulates the measured
-values. Show every paired difference next to the interval.
+Returns the fields `estimate`, `lower`, `upper`, `block`, `draws`, `seed`, `level`, `replicates`, `stderr` and `dof`. The `replicates` come from `draws` resampled sets and serve for a plot of the spread. Do not
+take their percentiles as an interval, which would be too narrow.
 
-`level` holds for one comparison chosen in advance. Among 5 equally good
-candidates and 10 pairs, the best-looking one appeared better than the baseline
-in 8.2% of simulations instead of 2.5%. For m comparisons use
-`level=1-0.05/m`, or choose the candidate on other records.
+- The level holds for **one** comparison that you planned beforehand. For `m` comparisons use `level=1-0.05/m`.
+- With few pairs and squared errors, which are often skewed, the interval covers the truth less often than it says: 82 % instead of 95 % for 5 pairs from a lognormal distribution, 86.5 % for 20. Show every difference too.
+- Report failed recordings separately. Their scores are infinite.
 
-Evidence: **synthetic evidence**. Simulated differences, from `benchmarks/paired_interval.jl`.
-
-`draws` and `seed` only affect `replicates`, never the interval. Each replicate
-joins randomly chosen blocks without wrapping from the last record to the
-first, and truncates the final block to the observed length. Percentiles of
-the replicates are too narrow for a confidence interval with few blocks.
-Identical differences give an interval of zero width, which is no evidence
-of certainty. Scores, their paired differences and the interval must fit
-within Float64 range. Failed runs must be reported separately.
+(Synthetic evidence, from [`benchmarks/paired_interval.jl`](https://github.com/CesarPerdomoDiaz/NonlinearIdentification.jl/blob/research/benchmarks/paired_interval.jl).)
 """
 function paired_bootstrap(a::AbstractVector, b::AbstractVector;
                           block::Integer=1, draws::Integer=2000,
@@ -696,97 +657,31 @@ end
          objective=:simulation, horizon=1, warmup=nothing, scales=nothing,
          weighting=:rows, limit=Inf, plans=nothing, refit=false)
 
-Compare an ordered sequence of `(specification, estimator)` pairs on
-development data only. Pass one group label per record in record order.
-For a mapping `by_id`, use `groups=[by_id[d.id] for d in trials]`.
-Use consistent types and spelling for group identifiers. Floating-point
-labels require numeric identifiers throughout, without boolean flags
-or both signs of zero. Without `groups` every record is its own group, and
-[`split_gaps`](@ref) fragments that share a source raise a warning.
-Leave one group
-of whole records out at a time, or set `split=:chronological` and
-give the last training indices of expanding windows on one record as a
-single integer or a strictly increasing one-dimensional sequence. Lag
-histories restart at every split. All candidates use the same fitting and
-validation masks. For one-step prediction use `objective=:prediction`. Use it also to
-find a delay, with a noise term `E(1)` and [`ELS`](@ref): with a noisy sensor free simulation
-often favours a wrong delay, without a warning. A small lag of a valve or sensor still
-counts as delay, see the manual on delays. For
-rolling prediction use `objective=:horizon` and `horizon=h`. Fold means decide
-the winner. Each fold gives equal weight to records and then outputs,
-dividing each output's RMSE by its fixed, prespecified scale. Provide
-`scales` in output order when units differ. Named tuples of groups and
-scales must match the trial IDs and output names in order. Use `weighting=:records`
-to give each training record equal total weight in the regression. This
-does not change validation weights or pool fragments from the same run.
+Compare candidates on recordings that their fit has not seen. A candidate is a pair such as `(spec, LeastSquares())` or `(spec, FROLS(max_terms=4))`.
+Each recording is left out once, the candidates are fitted to the others, and the smallest mean error wins.
 
-`best` is the index of the first minimum or `nothing` if every candidate
-failed. `chosen` is the common-warmup specification and estimator pair, not
-yet fitted to all records. `refit=true` adds that one fit on all supplied
-trials with the same `weighting` and stores it as `model`. The one-line
-equivalent is `fit(cv.chosen[1], trials, cv.chosen[2]; cv.weighting)`, which for
-[`ELS`](@ref) returns a result that holds the model. If the refit fails or
-ELS does not converge, `model` is `nothing` and `refit_failure` holds the
-error. All records together can need more memory than any fold. Then run the
-line above with `blockrows` or `max_bytes`, as [`fit`](@ref) describes. Read
-`refit_warnings` before using the model. The refit uses the records that chose
-its terms, so standard errors computed from them are too small.
-[`compare_direct`](@ref) shares these field names, but it names its candidates:
-there `best` and `chosen` are names and the refit always runs.
+# Keywords
+- `objective`: the error to compare. `:simulation` is a free run, `:prediction` one step ahead, `:horizon` with `horizon=h` means `h` steps ahead. To find
+  a delay take `:prediction` and a noise term, see [Find lags and delays](@ref).
+- `groups`: one label for each recording. Recordings with the same label are left out together. Use it for runs of one machine or pieces of one run.
+- `split=:chronological` with `cutoffs=[1000, 1500]` works on one long recording: fit up to a cutoff, score on what follows.
+- `refit=true` fits the winner to all recordings and returns it as `model`.
+- `scales`: one divisor for each output, if their units differ.
+- `weighting` as in [`fit`](@ref), `limit` as in [`predict`](@ref), `plans` with one [`InputPlan`](@ref) for each recording, `warmup` for a longer common history.
 
-Returns the fields `best`, `chosen`, `ties`, `tie_tolerance`, `history`,
-`warmup`, `objective`, `horizon`, `split`, `folds`, `weighting`, `scales`,
-`limit`, `model`, `refit_failure` and `refit_warnings`. `folds` holds the
-training and validation indices. An entry of `history` has the fields
-`candidate`, `loss`, `folds`, `frequency`, `estimator_warnings` and
-`trajectory_warnings`. One of its folds has the fields `train_ids`,
-`validation_ids`, `converged`, `reason`, `message`, `warnings`,
-`trajectory_warnings`, `selected`, `coefficients`, `scaling`, `scores`, `loss`,
-`stops`, `ranks`, `conditions` and `initial_stops`. Each of its `scores` is one record, with `by_output` as in [`metrics`](@ref).
+# Result
+- `best`: position of the winner, or `nothing` if every candidate failed. `chosen`: the winning pair. `model`: its fit, if you asked for `refit`.
+- `ties`: all candidates whose loss is equal to the best one up to rounding (`tie_tolerance`). A tie means that these data do not decide.
+- `history`: for each candidate its `candidate` pair, `loss`, `frequency` (how often each term was chosen), `estimator_warnings`, `trajectory_warnings` and `folds`. A fold has the
+  `train_ids` and `validation_ids`, `converged`, `reason`, `message`, `warnings`, `trajectory_warnings`, `selected`, `coefficients`, `scaling`, `scores`, `loss`, `stops`, `ranks`, `conditions` and `initial_stops`.
+- `refit_warnings` and `refit_failure`: read them before you use `model`.
+- The settings: `warmup`, `objective`, `horizon`, `split`, `folds`, `weighting`, `scales` and `limit`.
 
-`history` includes fold-level fits, scores and frequency
-of selection by dictionary index. The chosen pair and history have separate
-copies of the term trees and built-in selector constraints. Keep user
-callbacks and any external estimator state fixed during tuning and refit.
-No held-out test data belong in this call.
+A candidate that cannot be fitted in some fold gets an infinite loss, and the search goes on. All candidates are scored on the same samples.
 
-The printed result is long, since it keeps every fold. For one line per
-candidate use
-```julia
-[(i, round(h.loss; sigdigits=3), h.estimator_warnings) for (i, h) in enumerate(cv.history)]
-```
-
-The selected loss is optimistic, because the winner is picked for its low
-loss on these records. Report the error on records not used for selection.
-On pure noise, 4 runs of 24 samples and 60 candidates, the best showed a loss
-about 6% below its error on fresh records. A single candidate showed no such
-gap. With 240 samples per run it was 0.4%.
-
-Evidence: **synthetic evidence**. Pure noise only, from `benchmarks/selection_optimism.jl`.
-
-Check `ties` before interpreting the winner. It lists every candidate whose loss
-exceeds the best one by at most `tie_tolerance`. With machine precision `ε` of
-the data (Float64 for standardized fits), this is `sqrt(ε)` times the best
-loss plus `64ε` times the largest
-scored target, averaged and scaled like the loss. Failed candidates never tie.
-A tie is a conservative selection rule. A large offset can make the tolerance
-larger than a useful signal. Inspect the actual losses in engineering units
-and choose scaling before comparison. Neither a tie nor a unique winner
-establishes statistical significance.
-
-Recorded inputs are replayed by default. For the `:prediction` and `:horizon`
-objectives, `plans` supplies one [`InputPlan`](@ref) per trial and scores each
-candidate as a forecast. Every entry in `scores` states its `mode`,
-`availability`, `evidence`, `input_leads` and `warnings`. In a fold, `warnings`
-come from the estimator and `trajectory_warnings` from the evaluation.
-Fold `stops`, `ranks` and `conditions` describe the returned equations in
-output order, or are empty if no model was returned. For ELS, `initial_stops`
-also records the deterministic initialization. A retained FROLS support
-after a numerical stop adds `:numerical_failure` to the fold's `warnings`
-and the candidate's `estimator_warnings`. The warning leaves scoring intact.
-
-A fold whose data cannot support the estimator is kept with its `reason`,
-`message` and infinite loss. Invalid specifications still raise an error.
+The loss of the winner is too good, because it won. Report the error on a recording that took no part. On pure noise, with 4 runs of 24 samples and 60 candidates, the winner looked about 6 % better
+than it was, with 240 samples 0.4 %. (Synthetic evidence, from
+[`benchmarks/selection_optimism.jl`](https://github.com/CesarPerdomoDiaz/NonlinearIdentification.jl/blob/research/benchmarks/selection_optimism.jl).)
 """
 function tune(candidates, trials; refit::Bool=false, kwargs...)
     _check_keywords(:tune, (:split,:groups,:cutoffs,:objective,:horizon,:warmup,:scales,:weighting,:limit,:plans,:refit),

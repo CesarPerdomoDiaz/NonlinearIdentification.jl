@@ -379,43 +379,13 @@ end
     ols_uncertainty(spec::NARX, trials; output=1, rtol=nothing, max_bytes=512*1024^2)
     ols_uncertainty(X, y; rtol=nothing)
 
-Classical conditional standard errors for a fixed, full-rank, unpenalized
-linear regression with exogenous regressors and independent, equal-variance
-disturbances. Returns the fields `coefficients`, `stderr`, `covariance`, `dof`
-and `sigma`, the estimated standard deviation of a disturbance.
-With a specification the result has the fields `coefficients`, `stderr`,
-`covariance`, `dof`, `sigma`, `terms`, `names`, `nrows`, `warmup` and `output`, like
-[`hac_uncertainty`](@ref).
-There is no `horizon` here, because overlapping multi-step targets have
-dependent disturbances. Use [`hac_uncertainty`](@ref) for those.
-The design and response are converted to Float64. For the rank check every
-column is divided by its length, so units do not matter. The smallest singular
-value must then exceed `rtol` times the largest. The default is
-`n*eps(Float64)` for `n` rows. For `p` columns stored in Float32 or Float16 it
-is at least `p*eps(T)`, where `T` is the coarsest type of any entry. With a
-specification the coarsest record counts, also after [`standardize`](@ref). `rtol` must
-be zero or remain strictly between zero and one in Float64.
-No adjustment for structure search, ridge, autocorrelation or feedback.
+Least-squares coefficients with their classical standard errors. They hold for an equation that you fixed beforehand, terms that are free of noise, and errors that are independent and of equal size. With past
+outputs in the equation they hold for long recordings. For errors with a memory use [`hac_uncertainty`](@ref).
 
-The residual targets the least-squares projection. Evaluating a rounded
-coefficient vector in nearly dependent coordinates can give very different
-predictions. Small ambiguous problems can use a bounded exact check of
-the stored Float64 values. Unresolved cancellation and unrepresentable
-diagonal variances raise [`EstimationError`](@ref). See also [`hac_uncertainty`](@ref).
+Returns the fields `coefficients`, `stderr`, `covariance`, `dof` (rows minus coefficients) and `sigma` (the spread of the errors). With a `spec` also `terms`, `names`, `nrows`, `warmup` and
+`output`. For an interval multiply `stderr` by the quantile of Student's t with `dof` degrees of freedom.
 
-At the same rank tolerance both routines use the same coefficient estimate.
-A large residual in a different group can obscure a precise contrast even
-in a well-conditioned design. For small problems, either routine can
-request exact verification when a coefficient's HC0 score is poorly resolved.
-A positive standard error below one Float64 spacing at the estimate also
-requires verification. If the reported coefficient would miss the exact
-fit of the stored data by more than that standard error, the routine
-warns if even the nearest Float64 incurs this error. The covariance
-still describes the fitted equation before output rounding. A larger
-avoidable error fails verification. Center the response or recode the
-contrast before fitting. These checks
-cannot recover information lost on input or guarantee relative accuracy
-for every near-zero coefficient.
+If the terms are too similar for reliable standard errors, the function refuses with an error. `rtol` is the relative limit for that, and lowering it does not add information.
 """
 ols_uncertainty(X::AbstractMatrix{<:Real}, y::AbstractVector{<:Real}; rtol=nothing) =
     Report(:ols_uncertainty, _ols_uncertainty(X, y; rtol))
@@ -549,38 +519,15 @@ function _inference_hac(X,y,tol,counts,L;rebuild=nothing,point=nothing)
 end
 
 """
-    hac_uncertainty(spec::NARX, trials; lags, output=1, horizon=nothing,
-                    rtol=nothing, max_bytes=512*1024^2)
+    hac_uncertainty(spec::NARX, trials; lags, output=1, horizon=nothing, rtol=nothing, max_bytes=512*1024^2)
 
-Bartlett (Newey–West) covariance for a **fixed**, full-rank, unpenalized
-least-squares equation. Returns the fields `coefficients`, `stderr`,
-`covariance`, `terms`, `names`, `lags`, `nrows`, `dof`, `warmup`, `output` and
-`horizon`. `terms` gives the regressor of each coefficient and `dof` is
-`nrows` minus their number. Pass a direct horizon to use its shifted terms.
-`lags` is the maximum within-trial score lag, in samples. No pair straddles
-a trial boundary. At zero lags this is HC0, with no degrees-of-freedom
-correction. The calculation uses Float64. The rank check and the meaning of
-`rtol` are those of [`ols_uncertainty`](@ref).
-Explicit relative tolerances must be zero or remain strictly between zero
-and one in Float64. A small score in a moderately ill-conditioned design
-can trigger one compensated reconstruction using the same SVD and rank.
+Least-squares coefficients with standard errors for errors that have a memory or change their size (Newey and West, Bartlett weights). `lags` is the length of the memory in samples. With `horizon=h` the
+equation is that of [`fitdirect`](@ref), whose errors overlap over `h` samples, so take `lags` of at least that. With `lags=0` only the size may change.
 
-Requires exogenous moment conditions and weakly dependent scores within
-independent trials. Repeated visits sharing a disturbance violate that
-independence, and so do the fragments that [`split_gaps`](@ref) makes of one run: pairs across a gap are left out, and with
-many short fragments the standard errors come out wrong, whatever `lags` is: too small if neighbouring scores have the same sign. A row of unit leverage contributes a zero residual to HC0.
-No adjustment for model selection, feedback bias or weak instruments.
-Vary the bandwidth and check sensitivity. Small ambiguous problems can
-use a bounded exact check of the stored Float64 values. Unresolved
-cancellation, unresolved scores and unrepresentable diagonal variances
-raise [`EstimationError`](@ref).
+Returns the fields `coefficients`, `stderr`, `covariance`, `terms`, `names`, `lags`, `nrows`, `dof`, `warmup`, `output` and `horizon`.
 
-Point estimates follow [`ols_uncertainty`](@ref), including its checks for
-small contrasts and Float64 spacing. Exact verification requires at most
-4096 rows, 8 columns and `(nrows + lags * ntrials) * ncols^2 <= 16384`,
-with a further bit budget per column. A required check outside these limits
-raises [`EstimationError`](@ref). A zero standard error from a saturated row
-does not certify the number of accurate digits in its coefficient.
+Try several values of `lags` and report the largest standard error. In short recordings the result is still somewhat too small. It misses everything that several recordings share, such as a sensor that is off in all of
+them, and it assumes that you fixed the equation beforehand. `rtol` is as in [`ols_uncertainty`](@ref).
 """
 function hac_uncertainty(spec::NARX,trials;lags,output=1,
                          horizon=nothing,rtol=nothing,max_bytes=512*1024^2)

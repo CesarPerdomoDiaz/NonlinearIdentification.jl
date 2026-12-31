@@ -13,29 +13,14 @@ end
 """
     cadence_report(m::DirectModel, trials; stride=m.horizon, baseline=:persistence, output_age=0, limit=Inf)
 
-Compare a frozen direct forecast to a causal baseline on held-out records.
-For each trial and output, the first row covers all common targets
-(`offset=missing`). The next `stride` rows partition them by the zero-based
-origin offset `mod(origin - 1, stride)`, restarting at each record's first
-sample. Each row has the fields `trial`, `output`, `unit`, `horizon`, `stride`,
-`baseline`, `offset`, `n`, `first_target`, `last_target`, `rmse`,
-`baseline_rmse`, `p99` and `baseline_p99`. Target indices are one-based. `n`
-counts targets, and `p99` is the type-7 99th percentile of absolute error. Both
-error measures are in output units.
+Compare a direct model with a simple forecast, separately for each phase of the clock. If a command changes every fourth sample, a forecast that starts right before a change is worse than the others, and the average hides
+it.
 
-At origin `o`, set `output_age=a` for a fixed delay of `a` samples.
-The latest delivered measurement is at `k=o-a`. Persistence uses `y[k]`
-and `baseline=:velocity` uses `y[k] + (m.horizon+a) * (y[k] - y[k-1])`.
-The default assumes immediate delivery. Pass the delay again at scoring,
-even after a delayed fit. A model reading newer outputs is rejected.
-Record the delay with the results. Scoring begins when both predictors
-have enough history. A failed prediction on this window, nonfinite error or
-empty offset invalidates the comparison and raises an error.
+The first row of each recording covers all samples (`offset=missing`), the next `stride` rows the starts `1, 1 + stride, ...`, then `2, 2 + stride, ...` and so on. The simple forecast repeats the last value
+(`:persistence`) or continues with the last change (`baseline=:velocity`). `output_age` is as in [`forecast`](@ref).
 
-Choose stride and baseline before scoring. Report all offsets, including
-those worse than baseline. These are descriptive scheduling sensitivities,
-not independent replicates or confidence bounds. Caller supplies separate
-assessment records and ensures origin-time availability of measurements.
+Each row has the fields `trial`, `output`, `unit`, `horizon`, `stride`, `baseline`, `offset`, `n`, `first_target`, `last_target`, `rmse`, `baseline_rmse`, `p99` and `baseline_p99`, where `p99` is the 99th percentile
+of the absolute error. A forecast that exceeds `limit` is an error here.
 """
 function cadence_report(m::DirectModel, trials; stride=m.horizon, baseline=:persistence,
                         output_age=0, limit::Real=Inf)

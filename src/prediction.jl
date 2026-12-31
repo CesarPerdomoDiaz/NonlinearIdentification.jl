@@ -1,38 +1,21 @@
 """
     Prediction
 
-Output aligned to the original sample grid. It has the fields `values`,
-`valid`, `initialization`, `status`, `first_invalid`, `failed_step`, `horizon`,
-`timestamps`, `ynames`, `yunits`, `availability`, `warnings`, `trial_id`,
-`mode`, `evidence`, `input_leads`, `clock_tolerance` and `lateness`.
-`values` is channels by samples,
-with NaN on initialization and failure rows. `initialization` counts the
-leading samples without a prediction. `first_invalid` identifies the
-first failed forecast target. For a rolling forecast, `failed_step` can be
-earlier than that target. With `horizon === nothing`, `mode=:replay`
-denotes a simulation and `mode=:forecast` a single-origin forecast path.
-The flag `:supplied_innovations` records explicit post-prefix noise,
-including zero arrays and draws from `ensemble`.
-The trial ID comes from the measured record or supplied history. Simulations
-without a history have no trial ID and are aligned by metadata and time only.
+What [`predict`](@ref), [`simulate`](@ref) and [`forecast`](@ref) return: the predicted output on the time grid of the recording. Score it with [`metrics`](@ref), or draw it with `plot(prediction, recording)`.
 
-Four fields describe the input information behind the values.
+- `values` has one row for each output and one column for each sample. `valid` says which samples hold a prediction. The first `initialization` samples and everything after a failure are `NaN`.
+- `status` is `:ok` or `:diverged`. `first_invalid` is the first sample without a value, and `failed_step` the step at which the calculation broke off.
+- `horizon` is the number of steps ahead, or `nothing` for a free run or a path from [`forecast`](@ref).
+- `timestamps`, `ynames`, `yunits` and `trial_id` describe the recording.
 
-- `mode` is `:replay` when the supplied input sequence was used as given and
-  `:forecast` when inputs after each origin came from an [`InputPlan`](@ref).
-- `input_leads` gives, per input channel, how many samples beyond the origin
-  the equation had to read. When all are zero, replay and forecast coincide.
-- `availability` gives the declared source of each input channel.
-- `evidence` says what supports that declaration. It is `:plan` for a checked
-  plan, `:record` for labels on the evaluated record, `:history` for labels on
-  the initialization record and `:none` for a bare input matrix.
+Where did the later inputs come from?
 
-`warnings` contains `:measured_inputs` or `:unknown_inputs` when a channel with
-that availability was read after the origin.
-
-`clock_tolerance` repeats the tolerance requested in the plan, in seconds, and
-`lateness` the largest delay accepted because of it. Both are zero for exact
-timing. A nonzero `lateness` adds the warning `:late_inputs`.
+- `input_leads`: for each input, how many samples after the start of the forecast the model had to read. All zero means none.
+- `mode`: `:forecast` if they came from a plan or were not needed by a direct model, `:replay` if they were taken as given.
+- `evidence`: `:plan`, `:record` (the recording itself), `:history` (a free run with inputs that you gave) or `:none`.
+- `availability`: the note about each input that you gave to the [`Experiment`](@ref) or the plan.
+- `warnings`: `:measured_inputs` or `:unknown_inputs` if such inputs were read after the start, `:late_inputs`, `:supplied_innovations`, or the reason of a failure.
+- `clock_tolerance` and `lateness`: how late a plan was allowed to be and was, in seconds.
 """
 struct Prediction{T<:AbstractFloat}
     values::Matrix{T}
@@ -207,17 +190,12 @@ end
 """
     predict(m, d; horizon=1, limit=Inf, plan=nothing, first_origin=m.warmup)
 
-Predict each eligible target k from observed outputs and innovations through
-k−horizon, then roll forward with zero future errors.
+Predict every sample of a recording from the measured outputs up to `horizon` samples before it. Returns a [`Prediction`](@ref).
 
-Without a `plan` the recorded input sequence is replayed, including inputs
-measured after the origin when the equation needs them. The first target is
-`m.warmup + horizon`.
+For more than one step an equation often needs inputs that come after the start of the forecast. Without a `plan` they are taken from the recording, which is a fair test of the equation, but no forecast. With an
+[`InputPlan`](@ref) only the values that were known at the start are used.
 
-With an [`InputPlan`](@ref), inputs after each origin come only from the values
-issued for that origin. A missing or late value is an error. Inputs and outputs
-up to the origin still come from the record. Set `first_origin` to start at a
-later origin, for example when the plan begins there.
+A prediction that exceeds `limit` in size ends there and counts as failed. `first_origin` starts at a later sample, for example when a plan begins there.
 """
 function predict(m::Model{T}, d::Experiment; horizon::Integer=1, limit::Real=Inf,
                  plan::Union{Nothing,InputPlan}=nothing, first_origin::Integer=m.warmup) where T
@@ -317,22 +295,12 @@ end
     simulate(m, d::Experiment; start=m.warmup, limit=Inf, noise=nothing)
     simulate(m, u; history, limit=Inf, noise=nothing)
 
-Let the model run alone. It sees the inputs and the first measured outputs, and from then on
-only its own output. With a record `d` it starts from the first `start` samples of `d` and follows
-its inputs.
+Let the model run alone. It sees the inputs and the first measured outputs, and from then on only its own output. Returns a [`Prediction`](@ref).
 
-With an input sequence `u`, one row per input, supply the first outputs with
-`history=prefix(d, n)` for n at least `m.warmup`. For an
-autonomous model, a total sample count can replace u. If warm-up is zero,
-history can be omitted. Optional additive innovations are a channels by
-post-prefix samples array. The default future innovation is identically zero.
-Float64 inputs promote a Float32 model's simulation to Float64, even
-when no output history is required. This includes complete arrays of
-`Union{Missing,Float64}`. An actual missing control is rejected.
+With a recording `d` it starts from the first `start` samples of `d` and follows its inputs. With a matrix of inputs `u`, one row for each input, give the first outputs with `history=prefix(d, n)`. If the
+model has no input, `u` is the number of samples.
 
-The inputs are used as given. `history` supplies the availability labels of its
-record, but the package cannot check that `u` belongs to it. Without a history
-the input availability is `:unknown`. See [`Prediction`](@ref).
+A run that exceeds `limit` in size ends there and counts as failed. `noise` adds errors that you supply, one row for each output and one column for each sample after the start. [`ensemble`](@ref) draws them for you.
 """
 function simulate(m::Model, d::Experiment; start::Integer=m.warmup, kwargs...)
     # Detach the start, so that no later output can reach the model.
@@ -392,13 +360,8 @@ end
     ensemble(m, d::Experiment; seed, start=m.warmup, draws=100, sigma=1.0, limit=Inf)
     ensemble(m, u; history, seed, draws=100, sigma=1.0, limit=Inf)
 
-Return one `Prediction` per independent Gaussian innovation sequence,
-preserving all failed paths. Set `sigma` in output units as a scalar or one
-standard deviation per channel in output order. Named tuples must also
-match the channel names. A nonzero draw that rounds to zero during
-scaling or conversion to simulation precision raises an error. For custom
-distributions, supply `noise` directly to `simulate`. No variance is
-estimated from evaluation data.
+Repeat [`simulate`](@ref) with random errors, normally distributed with the standard deviation `sigma`, one number or one for each output. Returns a vector with `draws` predictions, also those that failed. For other
+errors pass your own `noise` to `simulate`.
 """
 ensemble(m::Model, d::Experiment; start::Integer=m.warmup, kwargs...) =
     ensemble(m, isempty(d.unames) ? length(d) : d.u; history=prefix(d, start), kwargs...)

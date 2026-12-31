@@ -33,12 +33,8 @@ end
 """
     DirectModel
 
-An equation estimated for a single horizon by [`fitdirect`](@ref). Its `warmup`
-is the required number of observations through the origin. Its `horizon` is the
-number of samples from the origin to the predicted target. The fitted
-coefficients are in `model.equations`. `scaling` holds the learned
-[`ChannelScaling`](@ref) or `nothing`. Printed lags are relative to the target.
-A direct model has no recursive simulation or intermediate steps.
+An equation for one fixed number of steps ahead, from [`fitdirect`](@ref). `model` holds the equation, `horizon` the steps, `warmup` the number of earlier samples that a forecast needs, and `scaling` the
+[`ChannelScaling`](@ref) or `nothing`. The printed lags count back from the target. It cannot run freely, since it knows nothing about the steps between.
 """
 struct DirectModel{T}
     model::Model{T}
@@ -71,28 +67,19 @@ end
     fitdirect(spec, trials, solver=LeastSquares(); horizon, output_age=0, weighting=:rows,
               preprocess=:none, blockrows=0, max_bytes=512*1024^2)
 
-Fit a separate deterministic equation for `y[o+horizon]` from measurements
-through origin `o`. Returns a [`DirectModel`](@ref) with the fields `model`,
-`horizon`, `warmup` and `scaling`. Write the dictionary as a one-step equation. `Y(1)` and
-`U(1)` use sample `o`, `U(2)` uses `o-1`. The fitted equation shifts every
-signal lag by `horizon-1`, including nested functions and products. No row
-crosses a trial boundary. Zero-lag inputs and innovation terms are invalid.
-Set `output_age=a` to require every declared output lag to exceed `a`,
-including nested and forbidden candidates. This preflight does not shift
-rows. Supply the actual age again when calling `forecast`.
-With `preprocess=:standardize` terms and coefficients refer to standardized
-channels. Forecasts, metrics and limits stay in the original output units.
-The warning `:variation_ignored` in the equations means that a channel varied too
-little next to its level and was treated as constant. Its scale in `m.scaling` is
-exactly one. [`ChannelScaling`](@ref) gives the limits and the remedy.
+Fit an equation that jumps straight to the value `horizon` steps ahead and uses only what is known at the start of the forecast. It needs no later input.
+Returns a [`DirectModel`](@ref) with the fields `model`, `horizon`, `warmup` and `scaling`.
 
-The default is `preprocess=:none` here and in [`compare_direct`](@ref), but
-`preprocess=:standardize` in [`assess_direct`](@ref). To refit the equation
-of a comparison `r`, pass the keyword and the common warm-up of all candidates:
-`NARX(terms; warmup=r.warmup)`. A shorter one uses more rows and gives other coefficients.
+Write the terms as seen from the start: `Y(1)` and `U(1)` are the newest values that are known there. The printed equation counts from the target, so `U(1)`
+appears as `u[k-3]` for `horizon=3`. A delay of `d` samples becomes `U(d - horizon + 1)`. With `Y(1)` in the equation also offer all lags up to `U(d)`.
 
-Use `predict(m, d)` for a rolling backtest and `forecast(m, d; origin=o)`
-for a single target, including one beyond the end of the observation record.
+# Keywords
+- `preprocess=:standardize` subtracts the mean of each channel and divides by its spread. Forecasts stay in the original units. The default is `preprocess=:none` here and in
+  [`compare_direct`](@ref), but `preprocess=:standardize` in [`assess_direct`](@ref).
+- `output_age=2`: the newest output is two samples old when you forecast. Terms that need a newer one are refused.
+- `weighting`, `blockrows` and `max_bytes` as in [`fit`](@ref).
+
+`predict(m, d)` forecasts every sample of a recording, and [`forecast`](@ref) the next one after its end. `E` terms and inputs at lag zero are not possible.
 """
 function fitdirect(spec::NARX, trials, solver::Union{LeastSquares,FROLS}=LeastSquares();
                    horizon, output_age=0, weighting=:rows, preprocess=:none, blockrows=0, max_bytes=512*1024^2)
@@ -223,49 +210,32 @@ function _direct_point(m::DirectModel{T}, y, u, spacings, o, limit, age) where T
     S = T === Float32 && narrow_y && narrow_u ? Float32 : Float64
     buf = Vector{S}(undef, size(y,1))
     if age > 0 && any(_undelivered(t,m.horizon,age) for eq in m.model.equations for t in eq.terms)
-        return (;values=fill!(buf,S(NaN)),origin=o,target,horizon=m.horizon,
-                status=:unavailable,reason=:output_not_delivered)
+        return Report(:forecast, (;values=fill!(buf,S(NaN)),origin=o,target,horizon=m.horizon,
+                status=:unavailable,reason=:output_not_delivered))
     end
     if Missing <: eltype(u) && any(ismissing,view(u,:,o-n+1:o))
-        return (;values=fill!(buf,S(NaN)),origin=o,target,horizon=m.horizon,
-                status=:unavailable,reason=:unknown_input)
+        return Report(:forecast, (;values=fill!(buf,S(NaN)),origin=o,target,horizon=m.horizon,
+                status=:unavailable,reason=:unknown_input))
     end
     # Slice before conversion or scaling. Keep the two windows left-aligned.
     a = _direct_slice(S,y,o-n+1,o-age)
     b = _direct_slice(S,u,o-n+1,o)
     code = _observed_step!(buf,m,m.scaling,a,b,spacings,n+m.horizon,limit)
     code === :ok || fill!(buf, S(NaN))
-    (;values=buf,origin=o,target,horizon=m.horizon,
-      status=code === :ok ? :ok : :diverged,reason=code)
+    Report(:forecast, (;values=buf,origin=o,target,horizon=m.horizon,
+      status=code === :ok ? :ok : :diverged,reason=code))
 end
 
 """
     forecast(m::DirectModel, d::Experiment; origin=length(d), output_age=0, limit=Inf)
     forecast(m::DirectModel, y, u; output_age=0, limit=Inf)
 
-Return one target as a named tuple with the fields `values`, `origin`,
-`target`, `horizon`, `status` and `reason`. `values` has one entry per output.
-The origin and the target are sample indices. A failed target has
-NaN values. With a record, channel metadata are checked. For a [`Model`](@ref)
-the same verb returns the whole path as a [`Prediction`](@ref), whose last
-column is the target.
+Forecast the single value that a direct model was fitted for, `m.horizon` samples after `origin`. No later input is needed.
 
-Set `output_age` to the number of trailing output samples still in transit
-at the origin. All outputs share one contiguous delivered prefix. Inputs
-must be known through the origin. If any retained term needs a later
-output, return `status=:unavailable`, `reason=:output_not_delivered`
-and NaN values for every output without evaluating the equations. No
-holding, filling or horizon change is performed.
+Returns the fields `values`, `origin`, `target`, `horizon`, `status` and `reason`. Check that `status` is `:ok` before you use `values`, one for each output.
 
-For arrays give channels by samples in training order and units. The two
-histories start together. Supply only delivered outputs, so `u` has
-`output_age` more columns than `y`. With no inputs pass `nothing`.
-The origin is the number of delivered output samples plus `output_age`.
-Supply a vector for one channel. Indices are local to the supplied data.
-Input arrays may include `missing`, as in [`align_input`](@ref). A gap in
-the last `m.warmup` input columns makes the whole target unavailable
-with reason `:unknown_input` when the required outputs are delivered.
-Earlier gaps are outside the window. Nonfinite numeric histories are invalid.
+With `output_age=2` the last two outputs of the recording are treated as not yet arrived. If the equation needs them, `status` is `:unavailable`. The form with arrays takes the newest samples, one row for each channel. Give
+only the outputs that have arrived, so `u` has `output_age` more columns than `y`.
 """
 function forecast(m::DirectModel, d::Experiment; origin::Integer=length(d),
                   horizon=m.horizon, limit::Real=Inf, output_age=0)
@@ -301,63 +271,24 @@ end
                    warmup=nothing, weighting=:rows, limit=Inf, preprocess=:none,
                    blockrows=0, max_bytes=512*1024^2)
 
-Compare direct equations on development records. Supply a named tuple in
-order of preference, usually simplest first. Each value is a NARX dictionary
-or a pair `(spec, solver)`. All use measurements through the same origins.
-With `output_age=a`, reject the comparison before fitting if any declared
-output lag is at most `a`. The same check applies in `assess_direct`.
-Use grouped folds or chronological cutoffs as in [`tune`](@ref). Without
-`groups`, [`split_gaps`](@ref) fragments that share a source raise a warning. For a
-chronological split, common origin warmup must be at least `output_age`
-so the last training label has arrived by the first validation origin.
-A shorter history is rejected before fitting. Training
-and validation both restart the same common history at trial boundaries.
+Compare equations that forecast `horizon` steps ahead directly, as [`fitdirect`](@ref) fits them, on recordings that their fit has not seen. Name the candidates and put the simplest first:
+`(line=NARX([...]), curve=(NARX([...]), FROLS(max_terms=3)))`. The first one that is good enough is chosen and fitted to all recordings.
 
-The smallest finite cross-validation loss determines `best`, a candidate name.
-[`tune`](@ref) returns an index there and refits its winner only on request. Choose the first
-acceptable candidate within an absolute `margin` of that loss (or the numerical
-tie tolerance if larger). Declare this margin and the inclusive `max_loss`
-ceiling in advance, in the same units as the mean scaled RMSE. These are
-engineering decisions, not confidence intervals. `limit` bounds individual
-forecasts. Any failed fold disqualifies a candidate. If none qualify, `chosen`
-and `model` are `nothing`. Only the chosen equation is refitted on all supplied
-trials. If that fit fails with an `EstimationError`, `refit_failure` holds
-the error and `model` is `nothing`. A design of all records that needs more than
-`max_bytes` stops the call. Repeat it with `blockrows` or a larger limit. Never
-include a final test trial.
+# Keywords
+- `margin`: how much worse than the best a simpler candidate may be. `max_loss`: the largest loss that you accept at all. Decide both before you look.
+- `preprocess=:standardize` subtracts the mean of each channel and divides by its spread, with numbers from the training recordings of each fold only.
+- `output_age`: how many samples old the newest output is when you forecast. Candidates that would need a newer one are refused.
+- `split`, `groups`, `cutoffs`, `scales`, `warmup`, `weighting` and `limit` as in [`tune`](@ref), `blockrows` and `max_bytes` as in [`fit`](@ref).
 
-The selected loss is optimistic, because the choice favors candidates with a
-low loss on these records. Report the error on records not used for selection,
-for example with [`assess_direct`](@ref). On pure noise, 4 runs of 24 samples
-and 60 candidates, the best showed a loss about 5% below its error on fresh
-records. With 240 samples per run it was 0.4%.
+# Result
+- `chosen`: the name of the choice, or `nothing` if none qualified. `best`: the name with the smallest loss. `model`: the choice, fitted to all recordings.
+- `summary`: a table with `name`, `horizon`, `loss`, `failed_folds`, `acceptable`, `tied`, `selected` and `numerical_failure_folds`.
+- `history`: for each candidate its `folds`, `frequency`, `trajectory_warnings` and `estimator_warnings`, as in [`tune`](@ref).
+- `refit_warnings`, `refit_stops` and `refit_failure` of the last fit.
+- The settings: `horizon`, `warmup`, `margin`, `max_loss`, `tolerance` (the larger of `margin` and `tie_tolerance`), `scales`, `weighting`, `split`, `limit`, `preprocess` and `output_age`.
 
-Evidence: **synthetic evidence**. Pure noise only, from `benchmarks/selection_optimism.jl`.
-
-Returns the fields `best`, `chosen`, `model`, `refit_failure`, `summary`,
-`history`, `horizon`, `warmup`, `margin`, `max_loss`, `tolerance`,
-`tie_tolerance`, `scales`, `weighting`, `split`, `limit`, `preprocess`,
-`refit_stops`, `refit_warnings` and `output_age`. `tolerance` is the applied
-one, the larger of `margin` and `tie_tolerance`. A row of `summary` has the
-fields `name`, `horizon`, `loss`, `failed_folds`, `acceptable`, `tied`,
-`selected` and `numerical_failure_folds`. A candidate in `history` has the
-fields `folds`, `frequency`, `trajectory_warnings` and `estimator_warnings`.
-
-Inspect the Tables-compatible `summary` and per-candidate `history`, including
-each fold's scores, selected indices and equation `stops`. The summary's
-`numerical_failure_folds` counts folds with a retained numerical stop, once
-per fold even with multiple affected outputs. See `estimator_warnings` in
-the candidate history. Inspect `refit_stops` and `refit_warnings` separately
-for the final fit. Both are empty without a returned model. All future input leads
-are zero. Supply fixed `scales` for outputs with different physical units.
-With `preprocess=:standardize`, every fold learns a fresh transform solely
-from its training records. The final model learns one on all supplied data.
-`:variation_ignored` among the warnings marks a transform that treated a channel
-with a small spread as constant, see [`ChannelScaling`](@ref).
-
-The default is `preprocess=:none`, as in [`fitdirect`](@ref).
-[`assess_direct`](@ref) passes `preprocess=:standardize` unless told
-otherwise, so the two can rank the same candidates differently.
+The loss of the winner is too good, because it won. [`assess_direct`](@ref) adds a test on recordings that take no part. It uses `preprocess=:standardize` by default, while this
+function and [`fitdirect`](@ref) use `preprocess=:none`.
 """
 function compare_direct(candidates::NamedTuple,trials;kwargs...)
     _check_keywords(:compare_direct,(:horizon,:output_age,:margin,:max_loss,:split,:groups,:cutoffs,:scales,

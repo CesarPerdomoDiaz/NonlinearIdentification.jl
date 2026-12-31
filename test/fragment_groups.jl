@@ -78,9 +78,10 @@ end
     inner = split_gaps(z,z,1.;id=outer[4].id).records
     @test first(inner).id == "log[46-60][1-7]"
     warns([outer[1],first(inner)])
-    # The default source ID hides which run a fragment came from.
+    # A piece carries the label of its run. Whole runs from one table share nothing, pieces of one run do.
     audit = split_gaps(randn(rng,48),randn(rng,48),1.;runs=repeat([:A,:B,:C];inner=16))
-    warns(audit.records)
+    quiet(audit.records)
+    warns(split_gaps(randn(rng,48),[randn(rng,20);NaN;randn(rng,27)],1.;runs=repeat([:A,:B,:C];inner=16)).records)
     @test_logs compare_direct(CANDIDATES,audit.records;audit.groups,horizon=1)
     @test_logs tune(PAIRS,outer[2];split=:chronological,cutoffs=9)
     @test_logs assess_direct(CANDIDATES,audit;holdout=:C,horizon=1)
@@ -177,7 +178,7 @@ end
     @test_logs calibrate([Experiment(randn(rng,12),randn(rng,12),1.;id) for id in ("rig[10-90]","oven[20-100]","rig[7]")])
     y = randn(rng,120); y[[5,65,97]] .= NaN; runs = repeat([:A,:B,:C];inner=40)
     table = split_gaps(y,randn(rng,120),1.;runs,min_samples=12)
-    @test [(d.id,d.origin.start) for d in table.records] == [("trial[6-40]",6),("trial[41-64]",1),("trial[66-80]",26),("trial[81-96]",1),("trial[98-120]",18)]
+    @test [(d.id,d.origin.start) for d in table.records] == [("A[6-40]",6),("B[41-64]",1),("B[66-80]",26),("C[81-96]",1),("C[98-120]",18)]
     cut(k) = Experiment(table.records[k],1:12)
     @test_logs (:warn,differ) calibrate([cut(1),cut(2)];units...)
     @test_logs (:warn,r"from 1 to 6\.") calibrate([cut(1),whole[1]])

@@ -354,62 +354,25 @@ function _iv_check_basis(t)
 end
 
 """
-    fitiv(spec::NARX, trials; instruments, contemporaneous_instruments=Int[],
-          min_strength=0, rtol=nothing,
+    fitiv(spec::NARX, trials; instruments, contemporaneous_instruments=Int[], min_strength=0, rtol=nothing,
           weighting=:rows, blockrows=0, max_bytes=512*1024^2)
 
-Fit a fixed, single-output equation by two-stage least squares. Supply
-`instruments` as a vector of lagged input terms, usually functions of an
-independently excited reference channel. To use a reference assigned at the
-current tick, list its channel in `contemporaneous_instruments` explicitly.
-The structural equation has separate lag-zero permissions. Include a
-constant when appropriate.
-The user must justify zero correlation with the structural disturbance. In
-particular, feedback commands and measured outputs are generally endogenous.
+Fit an equation with instruments (two-stage least squares), for recordings made under a controller. An instrument is a signal that moves the input but has nothing to do with
+the noise, usually past values of the set point. See [Use recordings from a control loop](@ref). One output only.
 
-Returns the fields `model`, `strength`, `canonical_cosines`, `instrument_rank`,
-`rank_range`, `instrument_rank_range`, `warnings`, `regressors`, `instruments`,
-`warmup`, `nrows`, `projected_condition`, `rtol`, `weighting` and
-`instrument_terms`. `regressors` and `instruments` are column
-counts, `instrument_rank` is the numerical rank of the instruments,
-`instrument_terms` lists them and `nrows` counts the rows after `warmup`.
-The `model` uses the ordinary prediction, simulation and storage API.
-Both stages use the same rows, common warm-up and weights. Regressors and
-instruments use Float64 inputs before evaluating products and callbacks,
-matching the returned model. Custom functions must accept Float64 arguments
-and be deterministic and side-effect free. For a sensor with a specific
-rounding rule, implement that rule explicitly in the function.
+# Keywords
+- `instruments`: a vector of input terms, at least as many as `spec` has terms, for example `[U(1, 2), U(2, 2), U(3, 2)]` for a set point on channel 2.
+- `contemporaneous_instruments=[2]` allows channel 2 at lag zero as an instrument.
+- `min_strength` refuses a fit whose `strength` is lower.
+- `rtol` is the relative limit below which two directions count as the same. `weighting`, `blockrows` and `max_bytes` as in [`fit`](@ref).
 
-`canonical_cosines` are singular values of the cross-product of orthonormal
-bases for instruments and regressors. `strength` is the smallest cosine,
-including any intercept.
-It diagnoses sample alignment only. High alignment cannot prove exogeneity
-or adequate instrument strength in the population. `min_strength` is an
-optional inclusive threshold. The cosine must also strictly exceed
-`rtol`, which defaults to the larger dictionary size times the source
-precision epsilon, that of the coarsest record. With Float32 records, `weighting=:records` also checks for
-subnormal weighting loss on the Float32 projection of each term and
-response. That check does not change the Float64 design.
-Numerical ranks use a strict cutoff of `rtol` times
-the largest singular value. `projected_condition` refers to the projected
-regressors scaled by their original weighted column peaks.
+# Result
+- `model`: use it like any other. The result stands in for it.
+- `strength`: how closely the instruments follow the weakest combination of terms, 1 being perfect. `canonical_cosines` has all of them.
+- `warnings`: `:rank_ambiguous` or `:ill_conditioned`. Do not interpret the coefficients then.
+- For experts: `regressors` and `instruments` (their numbers), `instrument_terms`, `instrument_rank`, `rank_range`, `instrument_rank_range`, `projected_condition`, `nrows`, `warmup`, `rtol` and `weighting`.
 
-`rank_range` bounds the rank that the projected regressors could have if the recorded
-numbers were rounded differently, and `instrument_rank_range` that of the instruments.
-Neither sees what a function loses in its own arithmetic, see [`basis`](@ref).
-If either holds more than one rank, `warnings` contains `:rank_ambiguous`. Do not
-interpret the coefficients then. `:ill_conditioned` means that `projected_condition`
-exceeds the reciprocal square root of the source precision epsilon. The equation of
-`model` carries the same warnings.
-
-Close numerical decisions can trigger a slower higher-precision replay
-from the original weighted observations. Replay needs at least 128 bits
-of `BigFloat` precision and round-to-nearest. Even with `rtol=0`, directions
-unresolved by that replay are rejected. With `blockrows`, custom terms
-may be evaluated again. `max_bytes` bounds the Float64 design buffer
-including the response. Factorization and replay require additional workspace.
-Rank failure raises [`EstimationError`](@ref). No standard errors or
-automatic choice of instruments are supplied.
+No number here can prove that an instrument is independent of the noise. That is your claim about the experiment. There are no standard errors.
 """
 function fitiv(spec::NARX,trials; instruments, contemporaneous_instruments=Int[],
                min_strength::Real=0, rtol=nothing,

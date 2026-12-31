@@ -1,4 +1,3 @@
-# From the project root: julia --project=. examples/saturation.jl
 using NonlinearIdentification
 
 function saturation_demo()

@@ -119,7 +119,9 @@ end
     unlabelled = split_gaps(y,u,0.1; timestamps=clocks,meta...)
     @test_throws ArgumentError assess_direct(options,unlabelled; holdout=first(unlabelled.records).id,opts...)
     explicit = assess_direct(options,unlabelled; groups=machines,holdout=:test,opts...)
-    @test isequal(explicit.scores,result.scores)
+    # Without run labels the pieces have other names. Everything else agrees.
+    unnamed(rows) = [Base.structdiff(row,(;trial="")) for row in rows]
+    @test isequal(unnamed(explicit.scores),unnamed(result.scores))
 end
 
 @testset "Detached gap metadata and failed assessments" begin
@@ -163,7 +165,7 @@ end
                                     horizon=1,preprocess=:none,kw...)
     result = fixed(audit)
     @test only(result.scores).rmse ≈ 97.5
-    @test only(result.scores).trial == "trial[41-60]"
+    @test only(result.scores).trial == "C[41-60]"
     # Imported labels, previously saved audits and explicit equipment labels.
     old = (;audit.records,audit.ranges,audit.dropped,audit.breaks,audit.groups)
     @test fixed(old).partition == result.partition

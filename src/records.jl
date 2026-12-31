@@ -52,19 +52,19 @@ function _set_channel!(x,i,column)
 end
 
 """
-    Experiment(y, u, Ts; id="trial", orientation=:channels, timestamps=nothing,
-               ynames=nothing, unames=nothing, yunits=nothing, uunits=nothing,
-               availability=nothing, atol=0)
+    Experiment(y, u, Ts; id="trial", ynames=nothing, yunits=nothing, unames=nothing, uunits=nothing,
+               orientation=:channels, timestamps=nothing, availability=nothing, atol=0)
 
-Copy one uniformly sampled record. A vector denotes one channel. By default
-each matrix has channels in rows and samples in columns. Use
-`orientation=:samples` for one sample per row. Pass `nothing` as the input
-for an autonomous system. Supply timestamps exactly representable in Float64
-seconds. Rebase large clocks before conversion. Neither clock rounding nor
-`atol` permits a displacement of half a sample or more. Declare the input information
-as `:measured`, `:scheduled` or `:forecast` per channel. A record with over 20
-outputs and fewer samples than outputs raises a warning, since its matrix is
-probably transposed.
+One uninterrupted recording: the output `y`, the input `u` and the time `Ts` between two samples in seconds. Use vectors for one channel and matrices with one channel per row for several. Without an input
+pass `nothing`. The numbers are copied.
+
+# Keywords
+- `id`: a different one for each recording.
+- `ynames`, `yunits`, `unames`, `uunits`: names and units, one for each channel.
+- `orientation=:samples`: the matrices have one channel per *column*, as from a table or MATLAB.
+- `timestamps`: the time of each sample in seconds. A gap is an error here, and [`split_gaps`](@ref) cuts at gaps. `atol` is the tolerance of the clock in seconds, less than half a period. Count from the start of the
+  recording, since seconds since 1970 are too coarse for fast signals.
+- `availability`: `:measured` (the default), `:scheduled` or `:forecast` for each input, a note about its origin.
 """
 struct Experiment{T<:Union{Float32,Float64}}
     y::Matrix{T}
@@ -346,13 +346,8 @@ const _ROW_RANGE = r"^(.+)\[([0-9]+)-([0-9]+)\]$"s
 """
     Experiment(d::Experiment, samples; id)
 
-Copy consecutive samples of a record, for example `Experiment(d, 1:500)`, with their timestamps, channels and
-units. The ID gets the range, as in `"run 3[1-500]"`. If a clock wanders within `atol`, the piece can need
-up to twice as much on a grid of its own, and its `atol` grows by that. A piece from the first sample on can keep the ID, with `id=d.id`,
-and then takes the input plan of `d`. Any other piece needs a plan of its own. The copy also remembers in what precision the signals came, which `d.y[:,1:500]` does not if
-the record holds channels of both precisions or was standardized. Pieces of one run are not
-independent: give them one group label. Without labels the functions that compare runs warn of pieces with these
-IDs, and not if you name the pieces yourself.
+A piece of a recording, for example `Experiment(d, 1:500)`, with its times, names and units. Its `id` gets the range, as in `"run 3[1-500]"`, so that the functions that compare recordings notice pieces of the same run.
+Pieces of one run are not independent. Give them the same group label.
 """
 function Experiment(d::Experiment, samples::AbstractUnitRange{<:Integer};
                     id=string(strip(d.id),"[",first(samples),"-",last(samples),"]"))
@@ -445,11 +440,6 @@ end
 # runs in the string-based assessment interface.
 _same_run(a,b) = isequal(a,b) && (a isa Bool) == (b isa Bool)
 
-function _default_source_id(runs)
-    runs isa AbstractVector && !isempty(runs) || return "trial"
-    first_run = first(runs)
-    all(r -> _same_run(r,first_run), runs) ? first_run : "trial"
-end
 
 # What is known of a run so far: the sample that its last row was, its first time, and the last two rows with a time, `(row, time, sample)`.
 mutable struct _RunClock
@@ -501,37 +491,25 @@ function _sample_since(c, (row, earlier, sample), time, dt)
 end
 
 """
-    split_gaps(y, u, Ts; timestamps=nothing, runs=nothing, min_samples=1, id=...,
-               orientation=:channels, atol=0, kwargs...)
     split_gaps(table, Ts; outputs, inputs=Symbol[], time=nothing, run=nothing, kwargs...)
+    split_gaps(y, u, Ts; timestamps=nothing, runs=nothing, min_samples=1, id=nothing,
+               orientation=:channels, atol=0, kwargs...)
 
-Split a raw series at invalid rows, time jumps and clock resets. Returns the
-fields `records`, `ranges`, `dropped` and `breaks`: the retained records, their
-inclusive source ranges, the dropped rows and the start of each time
-discontinuity. An entry of the last two has the fields `index` and `reason`.
-Set `orientation=:samples` if each matrix row is one sample. `atol` is the
-absolute clock tolerance in seconds, as in [`Experiment`](@ref). Names, units
-and other keywords also go to [`Experiment`](@ref).
-Each retained segment has a new ID and a fresh lag history. Supply a nonempty
-string, symbol or integer as the source ID. Surrounding whitespace is removed
-before appending the source range. With a single run label throughout `runs`,
-the default ID is that label. Otherwise it is `"trial"`. Set a distinct `id`
-per source when importing multiple logs. No interpolation or sorting is performed.
+Cut a raw log into [`Experiment`](@ref)s at missing values, jumps of the clock and changes of the run. Nothing is interpolated or sorted. The first form needs a package that provides tables, such as DataFrames.jl.
 
-Supply a `runs` vector of identifiers to split at changes of acquisition,
-even on a continuous clock. Without it a clock that returns to its first time counts as a new run, which matters for
-[`calibrate_runs`](@ref). If a logger can restart during a run, give one identifier for all rows. The result then has the fields `records`,
-`ranges`, `dropped`, `breaks`, `groups` and `source_runs`. Here `groups` maps
-each retained fragment to its original run and `source_runs` snapshots
-fragment IDs and run names for checking this mapping in [`assess_direct`](@ref). Leave
-the audit intact and supply any coarser grouping separately.
+# Keywords
+- `outputs`, `inputs`, `time` and `run` name columns of the table. `timestamps` and `runs` are the same as vectors.
+- `min_samples` drops shorter pieces. Take at least the largest lag plus one.
+- `atol` is the tolerance of the clock in seconds. If the log is cut at almost every row, the clock jitters or its times are rounded.
+- `id` names the log. Each piece is named after its run, or else after `id`, with its rows, as in `"A1[7-240]"`.
+- All others, such as `yunits`, go to [`Experiment`](@ref).
 
-The table form needs Tables.jl loaded. It takes column names as in
-[`from_table`](@ref) where the array form takes vectors: `time` names the
-column of `timestamps` and `run` the column of `runs`. Both return the same fields.
+# Result
+The fields `records`, `ranges`, `dropped` and `breaks`: the pieces, their rows in the log, the rows left out and the places where the clock or the run jumped, the last two with `index` and `reason`. If you named
+the runs, also `groups`, the run of each piece, and `source_runs`. Use `groups` to keep the pieces of one run together when you compare models.
 """
 function split_gaps(y, u, Ts; timestamps=nothing, min_samples::Integer=1, runs=nothing,
-                    id=_default_source_id(runs), orientation=:channels, atol=0, kwargs...)
+                    id=nothing, orientation=:channels, atol=0, kwargs...)
     audit = _split_gaps(y, u, Ts; timestamps, min_samples, runs, id, orientation, atol, kwargs...)
     if isempty(audit.ranges)
         hint = _orientation_hint(y,u,orientation)
@@ -551,11 +529,9 @@ function _check_runs(runs)
 end
 
 function _split_gaps(y, u, Ts; timestamps=nothing, min_samples::Integer=1, runs=nothing,
-                     id=_default_source_id(runs), orientation=:channels, atol=0, kwargs...)
-    # The default ID comes from the labels, so a wrong label is no wrong ID.
+                     id=nothing, orientation=:channels, atol=0, kwargs...)
     isnothing(runs) || _check_runs(runs)
-    _check_record_id(id)
-    prefix_id = strip(string(id))
+    isnothing(id) || _check_record_id(id)
     !(min_samples isa Bool) && min_samples >= 1 || throw(ArgumentError("min_samples must be positive"))
     out, inputs, dt, t = _record_arrays(y, u, Ts, timestamps, orientation, atol)
     if !isnothing(runs)
@@ -601,9 +577,11 @@ function _split_gaps(y, u, Ts; timestamps=nothing, min_samples::Integer=1, runs=
     # A zero in one part can stand for a small number that another part of the recording still shows.
     small = _smalls(out),_smalls(inputs)
     samples = _samples_in_runs(t, dt, runs)
+    # A piece is named after its run, or after the log if the runs have no labels.
+    source(r) = strip(string(isnothing(id) ? (isnothing(runs) ? "trial" : runs[first(r)]) : id))
     records = map(ranges) do r
         o = _Origin(out[:, r],inputs[:, r])
-        _experiment(out[:, r], inputs[:, r], dt; id=string(prefix_id, "[", first(r), "-", last(r), "]"),
+        _experiment(out[:, r], inputs[:, r], dt; id=string(source(r), "[", first(r), "-", last(r), "]"),
                     timestamps=t[r], atol=atol, origin=_Origin(o.y,o.u,o.ylevel,o.ulevel,o.yfloor,o.ufloor,small...,
                                                                    samples[first(r)]), kwargs...)
     end
@@ -636,20 +614,13 @@ end
 """
     align_input(grid, measured_at, samples; received_at, max_age)
 
-Replay one measured input on one run's decision grid. At each decision,
-use the most recently acquired sample received by then, with no look-ahead
-or interpolation. All times are seconds on one clock. Supply receipt times
-explicitly, even for an instantaneous sensor. `grid` and `measured_at` must
-be strictly increasing. Receipt order may differ from acquisition order.
+What did a program know at each moment of `grid`? For a sensor whose readings arrive late, this returns the newest reading that had arrived by then. All times are in seconds on one clock. Call it for one run at a
+time.
 
-Return `values`, source row indices `source`, elapsed seconds since
-acquisition `age`, and `status` for each decision. The age limit applies
-before rounding the reported age to Float64. Values are missing
-before the first delivery (`:unavailable`), when older than `max_age`
-(`:stale`) or when the latest value is invalid (`:invalid`). Use
-[`split_gaps`](@ref) to break lag histories there. Never combine separate
-runs or clock epochs in a call. Holding a measurement reconstructs available
-information, which may differ from the physical signal at decision time.
+A reading older than `max_age` seconds is not used. The result has the fields `values`, `source` (the row of the reading), `age` in seconds and `status`: `:ok`, `:unavailable` before the first arrival, `:stale` if it is
+too old, `:invalid` if the newest reading is not a number. Without a usable reading the value is `missing`, and [`split_gaps`](@ref) cuts there.
+
+Use the result to judge forecasts. To learn how the plant works, take the readings at the time when they were measured, see [Load your recordings](@ref).
 """
 function align_input(grid::AbstractVector,measured_at::AbstractVector,samples::AbstractVector;
                      received_at::AbstractVector,max_age::Real)

@@ -228,7 +228,8 @@ end
     @test a.id == "rigA[1-6]" && b.id == "rigB[1-6]"
     @test fragment(:rigA,1.;id=" trial ").id == "trial[1-6]"
     multi = split_gaps(ones(6),nothing,1.;runs=Any[true,true,true,1,1,1])
-    @test [d.id for d in multi.records] == ["trial[1-3]","trial[4-6]"]
+    @test [d.id for d in multi.records] == ["true[1-3]","1[4-6]"]
+    @test [d.id for d in split_gaps(ones(6),nothing,1.;runs=repeat(["A1","B1"];inner=3)).records] == ["A1[1-3]","B1[4-6]"]
     m = Model(NARX([U(1)]),a,[1.])
     plan = InputPlan(a.u,a.Ts;id=a.id,issued_at=-Inf)
     p = predict(m,a;horizon=2,plan)

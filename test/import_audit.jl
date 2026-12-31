@@ -103,17 +103,14 @@
     end
 end
 
-@testset "Run the import guide with Tables" begin
-    manual = read(joinpath(@__DIR__,"..","docs","src","records.md"),String)
-    blocks = collect(eachmatch(r"```julia\r?\n(.*?)\r?\n```"s,manual))
-    @test length(blocks) >= 2
-    scope = Module(gensym(:ImportGuide))
-    for block in blocks
-        Base.include_string(scope,block.captures[1])
-    end
-    @test scope.a.ranges == [1:13,15:30,31:60,61:90]
-    @test scope.a.groups == ["A","A","B","C"]
-    @test length(scope.r.history.arx.folds) == 3
+@testset "Several runs in one table" begin
+    logger = (batch=repeat(["A","B","C"];inner=30), time=collect(0.:89.), drive=sin.(0.:89.), position=cos.(0.:89.))
+    logger.position[14] = NaN
+    a = split_gaps(logger,1.;run=:batch,time=:time,outputs=:position,inputs=:drive,yunits="m",uunits="N",min_samples=5)
+    @test a.ranges == [1:13,15:30,31:60,61:90] && a.groups == ["A","A","B","C"]
+    @test [d.id for d in a.records] == ["A[1-13]","A[15-30]","B[31-60]","C[61-90]"]
+    r = compare_direct((ar=NARX([Y(1)]), arx=NARX([Y(1),U(1)])),a.records;groups=a.groups,horizon=2)
+    @test length(r.history.arx.folds) == 3
 end
 
 @testset "Reimport held-out fragments from raw tables" begin

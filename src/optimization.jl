@@ -710,62 +710,27 @@ function _optimize_model(build_model, ds, initial; objective, horizon=1,
 end
 
 """
-    fitmap(spec::ParametricMap, trials, initial; objective=:prediction,
-           lower=nothing, upper=nothing, typical=nothing, starts=1, seed=0,
-           maxiter=30, kwargs...)
+    fitmap(spec::ParametricMap, trials, initial; objective=:prediction, lower=nothing, upper=nothing,
+           typical=nothing, starts=1, seed=0, maxiter=30, kwargs...)
 
-Estimate the parameters of a supplied scalar equation by damped nonlinear
-least squares. The initial parameter vector is always tried first. Additional
-starts use independent uniform coordinates inside finite bounds and a local
-seeded generator. The smallest final training loss wins, even if unconverged.
-With several outputs, differences within the rounding of a large one do not count.
-Inspect `.converged`, `.reason`, `.warnings` and `.runs` before using `.model`
-or `.parameters`. The warning `:unidentified` means that the record does not
-determine the parameters listed in `.identifiability.unidentified`, to first
-order at the returned point. `:rank_ambiguous` means that this could not be
-decided. `:unresolved_output` means that a larger coupled output hides where the
-outputs in `.identifiability.unresolved_outputs` have their minimum. Rescale the
-outputs then. `.identifiability` also holds the rank, condition, singular values and
-cutoff of the unit-column Jacobian (`singular_values`), its `column_norms` and the weakest direction.
-It says nothing about other solutions elsewhere or about statistical precision.
+Estimate the parameters of a law that you wrote as a function, by nonlinear least squares from the first guess `initial`. One output only. The result stands in for its model if it converged.
 
-Returns the fields `initial`, `parameters`, `loss`, `converged`, `reason`,
-`trace`, `model`, `identifiability`, `warnings`, `runs`, `best`, `seed`,
-`objective`, `horizon`, `limit`, `weighting` and `start`. `runs` holds one local
-fit per start and `best` is the index of the winner, whose `initial` point,
-`loss` and iteration `trace` are repeated at the top level. A step of the trace has the `trial_loss` that it reached, whether it
-was `accepted`, and its `damping`.
+# Keywords
+- `objective`: what to fit. `:prediction` is one step ahead, `:simulation` the free run, `:horizon` with `horizon=h` is `h` steps ahead.
+- `lower` and `upper`: bounds, one for each parameter. Equal bounds fix a parameter.
+- `starts=10` also tries random first guesses inside finite bounds, drawn with `seed`. The smallest loss wins.
+- `typical`: the usual size of each parameter, if the first guess does not show it.
+- `maxiter`, `atol` and `rtol`: when to stop. `max_bytes`: memory limit. `weighting`, `limit` and `start` as in [`model_loss`](@ref).
 
-The keywords `horizon`, `limit`, `weighting` and `start` belong to the objective.
-Uses the objectives and scoring options of [`model_loss`](@ref).
-Supply ordered numeric vectors, tuples or ranges for parameters and bounds.
-Use finite initial values. Bounds may include explicit infinities for one start.
-Use positive integers for `starts` and `max_bytes`, nonnegative integers for
-`maxiter` and `seed`, and real tolerances `atol` and `rtol` in `[0,1)`.
-Boolean flags are invalid for numeric controls.
-Derivatives are finite differences with a step of `6e-6` times the larger of
-`abs(p)` and the parameter's typical size. Pass `typical`, one positive number
-per parameter in its own unit, when the start does not show that size. The
-default is `abs.(initial)`. The step also widens if the effect of a parameter is
-close to the rounding of the output. At zero, or if no output responds, it grows
-within the box until one does. A law that fails there only limits the step.
-At nonzero residual, a one-sided slope that would exclude a free coordinate
-at a bound is checked at up to five smaller distances. Unresolved directions
-return `:invalid_jacobian`. Choose units that resolve the response.
-The solver stops with `:gradient`, `:step` or `:loss` if the projected
-gradient, the last step or the last decrease is small and every output has
-settled. An output has settled if an undamped Gauss-Newton step promises to
-lower its squared residual by at most `rtol` of its value, or if its residual
-is at most `atol` times the variation of the measured output. A step is small
-if each free parameter moves by at most `atol + rtol * abs(p)` in its own
-units. When a free coordinate lands on a bound, the next iteration checks the
-projected gradient first. A nearly undamped step that fails also ends with
-`:loss` if it promised less than `100 * rtol` or the rounding of the loss.
-If the search comes to rest with the residual of an output above 1000 times its
-signal, it ends with `:diverged` and `converged=false`.
-At apparent stationarity, strongly curved two-sided probes can hide a
-narrow response. Up to five smaller pairs check the slope. An unresolved
-check returns `:invalid_jacobian` and keeps the accepted parameters.
+# Result
+- `parameters`, `loss`, `converged`, `reason` and `model`.
+- `warnings`: with `:unidentified` the data do not determine the parameters listed in `identifiability.unidentified`. See [Warnings and what to do](@ref).
+- `identifiability`: also the `rank`, `condition`, `singular_values`, `cutoff`, `column_norms` and the `weakest` combination of the parameters.
+- `runs`: the search from every start, and `best`, the position of the winner. `trace`: its steps with `trial_loss`, `accepted` and `damping`.
+- The settings: `initial`, `seed`, `objective`, `horizon`, `limit`, `weighting` and `start`.
+
+The search is local. A small loss does not prove that the parameters are right, and other first guesses may lead elsewhere. Derivatives are computed with finite differences, so choose units in which the
+parameters are not extremely large or small.
 """
 function fitmap(spec::ParametricMap, trials, initial; objective=:prediction, kwargs...)
     ds = _records(trials)
@@ -775,24 +740,14 @@ end
 """
     refine(model, trials; objective=:simulation, kwargs...)
 
-Re-estimate the existing deterministic support with the fit's coefficients
-as the initial point. Bounds and returned parameters follow equation order,
-then each equation's stored coefficient order. The original model is unchanged.
-Uses the same controls and result format as [`fitmap`](@ref): keywords
-`horizon`, `limit`, `weighting`, `start`, `lower`, `upper`, `typical`, `starts`,
-`seed`, `maxiter`, `atol`, `rtol` and `max_bytes`, and the fields `initial`,
-`parameters`, `loss`, `converged`, `reason`, `trace`, `model`, `identifiability`,
-`warnings`, `runs`, `best`, `seed`, `objective`, `horizon`, `limit`, `weighting`
-and `start`. For a bound parametric map, use `fitmap` to change the map's
-internal parameters.
+Keep the terms of a fitted model and adjust its coefficients until its free run fits best. Models with noise terms are not possible.
 
-The default free run suits noise in the sensor. With noise inside the process
-and feedback it moves a correct least-squares fit to a biased one and still
-converges. Use `objective=:prediction` there. The manual's section on physical
-equations compares the objectives.
+All keywords and the fields of the result are those of [`fitmap`](@ref): `horizon`, `limit`, `weighting`, `start`, `lower`, `upper`, `typical`, `starts`, `seed`, `maxiter`, `atol`, `rtol` and `max_bytes`, and the
+fields `initial`, `parameters`, `loss`, `converged`, `reason`, `trace`, `model`, `identifiability`, `warnings`, `runs`, `best`, `seed`, `objective`, `horizon`, `limit`, `weighting` and `start`. The parameters are the
+coefficients in the order of the equation.
 
-Evidence: **synthetic evidence**. One simulated loop, 40 records, from
-`examples/training_objectives.jl`.
+This is right if the noise is only in the sensor. With noise inside the process and a controller it moves a correct fit to a wrong one and still converges. Take `objective=:prediction` then, see
+[Use recordings from a control loop](@ref). (Synthetic evidence: one simulated loop, 40 recordings.)
 """
 function refine(m::Model, trials; objective=:simulation, kwargs...)
     ds = _records(trials)

@@ -160,74 +160,29 @@ function _run_peak(selection,d)
 end
 
 """
-    calibrate_runs(candidates, training, calibration; horizon, level=9//10,
-                   training_units=nothing, calibration_units=nothing,
-                   visits=nothing, kwargs...)
+    calibrate_runs(candidates, training, calibration; horizon, level=9//10, training_units=nothing,
+                   calibration_units=nothing, visits=nothing, kwargs...)
 
-Select and refit a direct model with [`compare_direct`](@ref) on training
-records alone. Lags count back from the origin, as in [`fitdirect`](@ref), and not
-from the target as in `tune`: with past outputs in the equation, a delay of `d` samples
-needs every lag from `U(max(1, d-horizon+1))` to `U(d)`.
-Additional options such as `preprocess=:standardize`,
-`limit` and fixed output `scales` go to that comparison. Freeze the result.
-Each of the n calibration units contributes one score, the largest
-absolute error divided by its channel scale over all outputs and eligible
-rolling targets across its visits. Rank `ceil((n+1)*level)` gives the normalized radius.
-Use rational levels for exact rank comparisons. For a floating level the
-attainable fractions are compared in the precision of the supplied level.
-For a `BigFloat` level, the stored precision and round-to-nearest apply
-independently of the current arithmetic settings.
+Make a band around the forecasts of a direct model that contains a complete new run with probability `level`. The model is chosen and fitted on `training` alone, with [`compare_direct`](@ref).
+Then every calibration run contributes its largest error, and the band is as wide as the `ceil((n + 1) * level)`-th smallest of these `n` numbers (split conformal prediction).
 
-By default each calibration record represents an independent unit. Passing
-`groups` alone controls training folds only. Without labels, [`split_gaps`](@ref)
-fragments that share a source raise a warning. Labels are taken as given, so
-check that no source supplies two groups or units. The band holds for the part of a run that the calibration
-scored. If the pieces start at different samples of their runs, as after gaps, it holds only for new runs that are cut by
-the same rule, and a warning says so. A record knows where it starts if [`split_gaps`](@ref) or `Experiment(d, samples)` made it.
-In a table with several runs that needs the column of the runs. Without it a new run counts from where the clock returns to its first time,
-also in the log of a single run. If a logger can restart during a run, say that the run goes on: `split_gaps(...; runs=fill("run 3", n))`.
-Any other record counts as starting with its run. Rows that you removed before the import are not seen, also by `split_gaps`: if the first
-ones of a run are missing in the table, its first row counts as its start. Leave rows without a reading in, as `NaN` or `missing`. For repeated calibration
-visits, pass all three keywords `training_units`, `calibration_units`
-and `visits`. Supply one unit ID per record as a string, symbol or integer.
-Labels are compared as strings after trimming outer whitespace. Training
-folds leave out each entire training unit. Do not also pass `groups`.
-Declare a fixed positive number of visits per calibration and future unit.
-The training roster can have different visit counts.
+# Keywords
+- `level`: best as a fraction such as `9//10`. It needs at least `level / (1 - level)` calibration units, 9 for 90 % and 19 for 95 %.
+- `calibration_units`, `training_units` and `visits`: if each machine was recorded several times, give one machine label for each recording and the number of recordings per machine. A machine then counts once.
+- `horizon`, `preprocess`, `scales`, `limit` and all others go to [`compare_direct`](@ref).
 
-Returns a calibration record with the fields `selection`, `level`, `rank`,
-`scores`, `radius`, `widths`, `training_ids`, `calibration_ids`,
-`availability`, `samples`, `training_units`, `calibration_units`,
-`score_units`, `visits`, `sources`, `starts` and `start_ranges`. Its type is internal: read the fields and pass the
-object on. `selection` is the [`compare_direct`](@ref) result, `widths` are the
-nominal half-widths in output units and `samples` is the common run length.
-Use `run_interval` for the inclusive bounds used by the score comparison.
-`scores` follow `score_units` in order of first appearance. In grouped mode,
-`training_units` and `calibration_units` retain the per-record labels. Otherwise
-`sources` lists the runs whose fragments must not return as a fresh run.
-`starts` has the first sample of each visit within its run, empty if units differ in that. `start_ranges` has the smallest and the largest over the units, for each visit in the order of its start.
-Treat these and the fitted model as read-only. Use [`run_interval`](@ref)
-online, [`assess_run`](@ref) for one visit and [`assess_unit`](@ref) for a
-complete grouped assessment. In grouped mode pass `unit` to each call.
+# Result
+Print it for a summary. It has the fields `selection` (the comparison with the model), `level`, `rank`, `scores`, `radius`, `widths` (half of the width for each output), `training_ids`, `calibration_ids`,
+`availability`, `samples` (the length of a run), `training_units`, `calibration_units`, `score_units`, `visits`, `sources`, `starts` and `start_ranges`. Use it with [`run_interval`](@ref),
+[`assess_run`](@ref) and [`assess_unit`](@ref).
 
-Fix the protocol, candidate set, level, scales and failure policy in advance.
-Use independent training data and exchangeable calibration and future
-units under the same visit protocol with equal-length runs. Dependence
-within a unit is allowed. Distinct labels cannot certify independence.
-The caller must ensure roster completeness and identity. Check the planned
-IDs and sample count first. A wholly missing unit or equally truncated
-records cannot be detected from the observed records alone. Never drop
-or replace a unit after seeing its outcomes.
+# When it holds
+- The calibration runs and the new one are of the same kind and equally long, and no run is a piece of another one. Pieces of one run, or pieces that start at different points, raise a warning.
+- Nothing was changed after a look at the calibration runs, and no failed run was dropped. A forecast that breaks off counts as an infinite error.
+- The probability is an average over calibrations and new runs. It does not hold for a special kind of run, and not after conditions have changed.
 
-With finite scores and attainable finite bands the split conformal guarantee is marginal over
-calibration and one new unit, simultaneously across its visits, targets
-and outputs. It does not apply conditional on an operating regime or after
-distribution shift. Failed paths score infinity. An unattainable or
-nonfinite radius throws `ArgumentError`. Report these abstentions separately.
-In the only test on measured units, battery cells, the band failed twice: it covered too few new
-cells of the laboratories that the calibration had used to show what was asked, and almost none of another laboratory
-(independent experimental validation). The counts are in `experiments/cells/README.md`.
-There is no nominal coverage claim conditional on successful issuance.
+In our only test on real devices, battery cells, a 90 % band covered 114 of 140 new cells and 1 of 54 in another laboratory (independent experimental validation, see
+[the study](https://github.com/CesarPerdomoDiaz/NonlinearIdentification.jl/blob/research/experiments/cells/README.md)).
 """
 function calibrate_runs(candidates::NamedTuple,training,calibration;
                         horizon,level=9//10,training_units=nothing,
@@ -316,16 +271,11 @@ end
 """
     assess_run(band, d::Experiment; unit=nothing)
 
-Assess one fresh, complete run using a frozen [`calibrate_runs`](@ref)
-result. Returns the fields `id`, `score`, `covered` and `failed`.
-A single missed target misses the run. A forecast failure counts
-as a miss and sets `failed=true`. Keep assessment runs out of model tuning.
-A [`split_gaps`](@ref) fragment of a training or calibration run is not fresh.
-Without unit labels it raises a warning here and in [`run_interval`](@ref).
-With labels this is not checked, because the label states where the record belongs.
-A piece that starts at another sample of its run than the calibration pieces raises a warning in both cases.
-Grouped calibration requires the fresh `unit` label. This diagnostic covers
-one visit only. Use [`assess_unit`](@ref) to score all visits jointly.
+Did a complete new recording stay inside the band of [`calibrate_runs`](@ref)? Returns the fields `id`, `score`, `covered` and `failed`. One sample outside is enough for `covered=false`, and so is a forecast that broke
+off. `score` is the largest scaled error, to compare with `band.radius`.
+
+The recording must not have been used for the band, and it must be as long as the calibration runs. A warning comes if it looks like a piece of a run that was used, or starts at another point of its run. If the band was
+made with labels of machines, `unit` is the label of the new one. This covers one recording, [`assess_unit`](@ref) all recordings of a machine.
 """
 function assess_run(b::_RunCalibration,d::Experiment;unit=nothing)
     _fresh_unit(b,unit)
@@ -334,20 +284,15 @@ function assess_run(b::_RunCalibration,d::Experiment;unit=nothing)
     length(d) == b.samples || throw(ArgumentError(
         "expected a run of $(b.samples) samples as in the calibration, got $(length(d))"))
     score = _run_peak(b.selection,d)
-    (;id=d.id,score,covered=score <= b.radius,failed=!isfinite(score))
+    Report(:assess_run, (;id=d.id,score,covered=score <= b.radius,failed=!isfinite(score)))
 end
 
 """
     assess_unit(band, records; unit)
 
-Assess a complete fresh unit using a grouped [`calibrate_runs`](@ref)
-result. Pass the declared number of equal-length visits with distinct
-acquisition IDs and a fresh unit ID. The caller must ensure all records
-belong to this unit and follow the planned visit protocol. Returns the
-fields `unit`, `ids`, `scores`, `score`, `covered` and `failed`. The IDs and
-`scores` follow the input order, `score` is the maximum and `covered` holds
-for all visits jointly. Any failed path scores infinity.
-Incomplete units raise an error. Report missing visits separately.
+Did all recordings of a new machine stay inside the band? For a band from [`calibrate_runs`](@ref) with labels of machines. Give as many recordings as each calibration machine had, and the label `unit` of the new one.
+
+Returns the fields `unit`, `ids`, `scores`, `score`, `covered` and `failed`. `score` is the largest of the `scores`, and `covered` holds only if every recording stayed inside. If a recording is missing, report that instead.
 """
 function assess_unit(b::_RunCalibration,records;unit=nothing)
     isnothing(b.training_units) && throw(ArgumentError("assess_unit requires grouped calibration"))
@@ -364,22 +309,17 @@ function assess_unit(b::_RunCalibration,records;unit=nothing)
     _check_starts(b,ds)
     scores = Float64[_run_peak(b.selection,d) for d in ds]
     score = maximum(scores)
-    (;unit=label,ids,scores,score,covered=score <= b.radius,failed=!isfinite(score))
+    Report(:assess_unit, (;unit=label,ids,scores,score,covered=score <= b.radius,failed=!isfinite(score)))
 end
 
 """
     run_interval(band, d::Experiment; origin=length(d), unit=nothing)
 
-Forecast one target of a fresh run from the prefix through `origin` using
-a [`calibrate_runs`](@ref) result. Pass a prefix with the fresh record ID
-or specify an origin in the full record. Returns the
-fields `values`, `origin`, `target`, `horizon`, `status`, `reason`, `lower` and
-`upper`: a [`forecast`](@ref) result and its bounds in original units. Inspect `status` first.
-A failed forecast yields NaN bounds. The target must lie in the planned run.
-The inclusive bounds invert the same Float64 error calculation as
-[`assess_run`](@ref). Rounding can move the endpoints away from the
-forecast plus or minus `band.widths`, especially near cancellation.
-Grouped calibration requires the fresh `unit` label for this visit.
+One forecast with its limits, from a band of [`calibrate_runs`](@ref). `d` is the new recording so far, or a complete one with the start of the forecast in `origin`. If the band was made with labels of machines, `unit` is
+the label of the new one.
+
+Returns the fields `values`, `origin`, `target`, `horizon`, `status`, `reason`, `lower` and `upper`, in the units of the outputs. Check that `status` is `:ok` first. The band holds for the whole run at once, so it is wider than
+one for a single forecast.
 """
 function run_interval(b::_RunCalibration,d::Experiment;origin::Integer=length(d),unit=nothing)
     _fresh_unit(b,unit)
@@ -399,5 +339,5 @@ function run_interval(b::_RunCalibration,d::Experiment;origin::Integer=length(d)
         lower[j] = -_run_upper(-x,w,s,b.radius)
         upper[j] = _run_upper(x,w,s,b.radius)
     end
-    (;p...,lower,upper)
+    Report(:run_interval, (;p...,lower,upper))
 end

@@ -33,36 +33,19 @@ end
 """
     LeastSquares(; ridge=0.0, penalize_intercept=false, method=:auto)
 
-Estimate all declared terms by least squares. `method=:auto` uses pivoted QR
-and switches to a truncated SVD for poorly conditioned designs. A full
-unregularized online fit can reuse its triangular factor after the same
-rank and conditioning checks. `:qr` switches
-only when the design is rank deficient. `:svd` always uses the SVD.
-All three decide the rank on columns of unit length, so units do not matter.
+Estimate all terms by least squares.
 
-A positive `ridge` adds the squared coefficient norm to the loss with that
-weight. Signals stay in their original units, so the penalty, and with it the
-minimizer, depends on the choice of units. If the design is weak or the penalty
-would numerically erase a column, all methods solve the penalized problem in
-the singular vectors of the design, after projecting out the unpenalized
-intercept. If rank is lost, what the data cannot separate is taken out of the
-regressors, and the penalty alone sets the coefficients along it. If the units of
-the regressors are more than about 1e12 apart, or 1e120 without a ridge, a weak design
-or one under a heavy penalty needs at least 128 bits of `BigFloat` precision and
-round-to-nearest. With a ridge such a fit takes longer, by the cube of the number of terms: 220 terms
-can take ten seconds. Standardize the channels first.
+# Keywords
+- `ridge` adds this number times the sum of the squared coefficients to the loss. It calms fits with similar terms. It depends on the
+  units, so bring the channels to similar size first. The constant is left out unless `penalize_intercept=true`.
+- `method=:auto` uses a QR factorization and switches to a singular value decomposition if the terms are nearly dependent. `:qr` switches
+  only if they are dependent, `:svd` always uses the decomposition.
 
-A ridge fit with the warning `:rank_deficient` can be far from the best one if
-nearly equal sensors, or lags of a slow input, have units very different from other
-channels. Subtract the level from each channel, divide by its spread, choose the ridge
-again and compare the residuals, or keep one sensor of each group.
+Terms count as dependent on columns of equal length, so units do not matter. Then the coefficients are one choice among many, and the
+model warns with `:rank_deficient`.
 
-A small variation on a high level, such as the rate of a slow temperature in kelvin in a
-`Float32` record, can be lost with `:rank_deficient`, with or without a ridge. Subtract the
-level from that channel first.
-
-To protect the factorization at extreme scales, the design and response
-may be multiplied by powers of two, which changes no regressor.
+With a ridge such a fit can be far from the best one if nearly equal sensors have units very different from the other channels. Subtract the
+level from each channel and divide by its spread, or keep one of the sensors.
 """
 struct LeastSquares
     ridge::Float64
@@ -79,31 +62,17 @@ end
 """
     FROLS(; max_terms=8, forced=Int[], forbidden=Int[], min_err=0.0)
 
-Select terms by forward orthogonal least squares. Each step adds the candidate
-that most reduces the residual sum of squares, then refits all retained terms.
+Select terms one after another (forward regression orthogonal least squares). Each step adds the candidate that reduces the remaining error most and
+fits all chosen terms again. [`selectionpath`](@ref) shows the steps.
 
-`max_terms` bounds the support, including the terms in `forced`, which enter
-first and in the given order. Terms in `forbidden` are never selected. Both
-contain one-based positions in the declared dictionary, so `forced=3` is its
-third term and not three terms. Batch fitting keeps
-the declared warmup but omits forbidden terms before building or compressing
-the design. Dependence screening uses the size of the proposed support.
-Selection stops when the largest available error reduction ratio is at most
-`min_err`. The ratio refers to the energy of the response with its level. On a
-temperature near 300 K almost all of that energy is the level, so even
-`min_err=1e-6` can stop after the constant. Subtract the level or standardize
-first. A zero residual stops the next unforced step with `:exact`.
-When the remaining energy is at most machine epsilon times the original
-target energy, a projection no larger than unit roundoff times the target
-RMS (or Float64 epsilon times its norm, if larger) stops with `:threshold`.
-If the only terms left would raise the residual or are within rounding of
-dependence, the last accepted support is retained with `:numerical_failure`.
-The same reason is given if a clearly independent term cannot be added, because the
-retained ones are nearly dependent themselves. Clearly independent means farther from them than
-`sqrt(eps)` of its length, and too far for rounding of the data to make it dependent. Terms that depend on the
-retained ones count as used up. If no others are left, the reason is `:exhausted`.
-A term that the search never tried has no warning, even if its rank is open.
-Inspect the steps with [`selectionpath`](@ref).
+# Keywords
+- `max_terms` is the largest number of terms, with the forced ones.
+- `min_err` ends the search when the best remaining term explains no more than this share of the output. The share refers to the output with its level, so
+  subtract a high level first.
+- `forced` and `forbidden` hold positions in the list of candidates. `forced=3` is the third candidate, not three terms. Forced terms enter first.
+
+The reason for the end is in `model.equations[1].stop`: `:budget`, `:threshold` (nothing left above `min_err`), `:exact`, `:exhausted` (only copies of the chosen terms are left) or
+`:numerical_failure` (the remaining terms are too close to the chosen ones). The chosen terms are valid in every case. For equal gains the earlier candidate wins.
 """
 struct FROLS
     max_terms::Int
@@ -140,23 +109,15 @@ Equation(terms,b::Vector{T},selected,rank,condition,stop,path,range=rank:rank,
 """
     Model
 
-A fitted or specified set of `equations`, one per output, with the sample
-period `Ts` in seconds, the initialization length `warmup`, the channel names
-`ynames` and `unames`, their units `yunits` and `uunits`, the `availability` of
-each input and the inputs allowed at lag zero in `contemporaneous`. Create
-one with [`fit`](@ref), [`load_model`](@ref) or, for known coefficients, `Model(spec, trials, coefficients)`.
+A fitted equation for each output. Print it to read it, and use [`predict`](@ref), [`simulate`](@ref) and [`forecast`](@ref) to work with it. You get one from [`fit`](@ref), [`load_model`](@ref) or, for
+known coefficients, `Model(spec, trials, coefficients)`.
 
-Each entry of `model.equations` holds the retained `terms`, `coefficients`,
-dictionary indices `selected`, numerical `rank`, `condition` number and the
-reason the estimator stopped in `stop`. `path` holds the steps of a selection.
-**Read `warnings` before you use the equation**, for example
-`model.equations[1].warnings`: `:rank_deficient`, `:rank_ambiguous`,
-`:ill_conditioned` or `:variation_ignored`. `rank_range` bounds the ranks that
-rounding of the recorded numbers could produce. It does not see what a function
-loses in its own arithmetic, see [`basis`](@ref). A rank of zero is a computed result.
-Manually specified and refined equations use `rank == -1` and `isnan(condition)`
-for unknown diagnostics. Any selection path on a refined equation describes
-only the original selection fit.
+- `equations`: one for each output, with its `terms`, `coefficients`, `warnings` and the reason `stop` for which a selection ended. `selected` has the positions of the terms in the list of candidates, `path` the steps of
+  the selection, and `rank`, `rank_range` and `condition` describe how well the data separate the terms. `rank` is -1 for given or refined coefficients.
+- `warmup`: how many earlier samples the equation needs. `Ts`: the time between samples in seconds.
+- `ynames`, `unames`, `yunits`, `uunits`, `availability` and `contemporaneous`: the channels.
+
+Read the warnings before you interpret a coefficient, see [Warnings and what to do](@ref).
 """
 struct Model{T}
     equations::Vector{Equation{T}}
@@ -1468,42 +1429,28 @@ function _original_fit(ts,ds,w,output,rounding;options...)
 end
 
 """
-    fit(spec::NARX, trials, solver=LeastSquares(); weighting=:rows, blockrows=0,
-        max_bytes=512*1024^2)
+    fit(spec::NARX, trials, solver=LeastSquares(); weighting=:rows, blockrows=0, max_bytes=512*1024^2)
 
-Fit one equation per output and return a [`Model`](@ref). Its equations carry the
-`warnings` of the fit. With the iterative
-solver [`ELS`](@ref) the result is a named tuple that holds the model next to
-its convergence status. `trials` is one
-[`Experiment`](@ref) or a collection with distinct IDs. Lagged rows never
-cross a record boundary.
+Estimate the coefficients of an equation and return a [`Model`](@ref). `trials` is one
+[`Experiment`](@ref) or a vector of them. The end of one recording never acts on the start of the next.
 
-Choose [`LeastSquares`](@ref) to keep every declared term or [`FROLS`](@ref)
-to select a subset. `weighting=:records` gives each trial equal total weight.
-A positive `blockrows` compresses the design in blocks of that many rows to
-bound row storage. `max_bytes` limits the initial design allocation.
-Compressed Float32 least squares and FROLS keep a Float64 triangular
-factor and one work row, with the original Float32 cutoffs.
-Blocked least-squares fits can require another pass in single precision
-and up to two extra passes for weak designs. Blocked FROLS needs up to three
-extra passes for each step or candidate whose terms are nearly dependent. If the
-kept terms are, this includes every term left when the search stops at `min_err`.
-Basis callbacks must be pure and repeatable.
+The solver decides what happens to the terms: [`LeastSquares`](@ref) keeps all of them, [`FROLS`](@ref)
+selects some, and [`ELS`](@ref) also models the noise.
+
+# Keywords
+- `weighting=:records` gives every recording the same total weight, whatever its length. With `:rows` every sample counts the same.
+- `blockrows=2048` compresses the data on the way in blocks of so many rows and saves memory for long recordings.
+- `max_bytes` limits the memory of the regression problem.
+
+Doubts about the fit are in the `warnings` of each equation and are printed with the model. A function in a
+[`basis`](@ref) term must give the same value whenever it is called with the same numbers.
 
 ```jldoctest
-julia> using NonlinearIdentification
-
 julia> d = Experiment([0.0, 1.0, 2.5, 1.25], [1.0, 2.0, 0.0, 1.0], 0.1);
 
-julia> m = Model(NARX([Y(1), U(1)]), d, [0.5, 1.0]);
-
-julia> equation(m)
-"y1[k] = 0.5 * y1[k-1] + 1.0 * u1[k-1]"
-
-julia> refit = fit(NARX([Y(1), U(1)]), d);
-
-julia> isapprox(only(refit.equations).coefficients, [0.5, 1.0]; atol=1e-12)
-true
+julia> m = fit(NARX([Y(1), U(1)]), d)
+Model with 2 terms, sampled every 0.1 s
+  y1[k] = 0.5 * y1[k-1] + 1.0 * u1[k-1]
 ```
 """
 function fit(spec::NARX,trials,solver::Union{LeastSquares,FROLS}=LeastSquares();kwargs...)

@@ -225,14 +225,8 @@ end
 """
     save_model(path, model)
 
-Write a data-only TOML model with the retained terms, numerical estimates,
-selection trace, sample time, channels and units. Validate the complete
-document before opening the destination. A file that already exists there is
-replaced without a message, in one step once the new one is complete. Preserve the trusted functions
-separately for [`load_model`](@ref). The file contains no recorded signals.
-Save the whole direct model to preserve its horizon and any fitted scaling.
-Supply the same history, inputs, plans and evaluation options to reproduce
-a prediction. Inspect each equation's stopping reason before using the fit.
+Write a model to a text file (TOML) with its terms, coefficients, warnings, units, sampling period and, for a [`DirectModel`](@ref), its scaling. An existing file is replaced. The file holds no recorded data and no code: a
+function in a [`basis`](@ref) term is saved by its name only. [`load_model`](@ref) reads it.
 """
 function save_model(path::AbstractString, model::Union{Model{T},DirectModel{T}}) where T
     m = model isa DirectModel ? model.model : model
@@ -285,10 +279,8 @@ end
 """
     load_model(path; registry=Dict{Symbol,Any}())
 
-Reconstruct a model from a versioned TOML file. Every named basis or
-parametric map needs its original trusted callable in `registry`. The loader
-does not execute stored source or call those functions while decoding.
-Unknown schemas, terms, fields and missing registry entries are rejected.
+Read a model that [`save_model`](@ref) wrote. If it contains functions of your own, hand them over by name, as in `registry=Dict(:sat => tanh)`. The file can never run code. A file that is damaged, or that names a function
+missing in `registry`, is refused.
 """
 function load_model(path::AbstractString; registry=Dict{Symbol,Any}())
     filesize(path) <= _MODEL_LIMIT || _bad_model("model exceeds 64 MiB")

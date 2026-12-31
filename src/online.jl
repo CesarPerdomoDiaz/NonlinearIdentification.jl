@@ -11,42 +11,17 @@ Base.size(a::_LagWindow) = size(a.data)
     OnlineQR(spec::NARX, template::Experiment; forgetting=1, horizon=nothing,
              on_gap=:error, atol=template.atol, max_bytes=512*1024^2)
 
-Start an empty Float64 estimator using only the channel layout of `template`.
-Accumulate deterministic regressors by Givens rotations of the augmented
-matrix. The design factor retains rounding corrections in the unused
-lower triangle. Each eligible row multiplies the weight of all previous rows by
-`forgetting` in (0,1]. Warm-up samples do not age the estimate.
-With `forgetting=λ` below 1 an input that stops moving loses its information in the
-same way, and the rounding of new rows can then change its coefficient. A snapshot
-estimates this error. It warns `:ill_conditioned` if a coefficient may be off by more than
-a hundredth of itself and its effect, at the largest value of the term, by more than a
-hundredth of the standard deviation of the output. An input at exactly zero is dropped after
-about `460/log(1/λ)` rows. Its coefficient is then 0, with `:rank_deficient`, until it moves
-again. Do not rely on the gain of an input that has stopped, with or without a warning.
-Under feedback, stop updating once the response to a setpoint move has settled: with sensor noise the fit then turns to the
-relation that the controller imposes, without a warning.
+A fit that grows with every sample and does not store the history. `template` supplies names, units and sampling period, its samples are not used. Add data with `push!`, and call
+`fit(state)` for a [`Model`](@ref) at any moment. `fit(state, FROLS(max_terms=3))` selects terms, and `fit(state, smaller::NARX)` uses only some of them.
 
-Call `push!` for samples or whole trials and `fit(state)` for a
-snapshot. Use `fit(state, subset::NARX, solver=LeastSquares())` to fit
-a subset of each equation in the requested term order. Specify lags as
-at construction, before any direct shift. Each subset must have the
-same effective warmup and use the same basis functions. All subsets
-inherit the same data, history resets, transforms and weights.
-For repeated snapshots see [`OnlineSubset`](@ref).
-With a positive `horizon`, the snapshot is a direct model.
-`max_bytes` bounds numeric history, triangular buffers and scratch rows.
-Storage is independent of sample count and quadratic in dictionary size.
-Keep one writer per state. Overlapping updates or resets, or a write
-overlapping a snapshot, raise `ArgumentError` without waiting. Concurrent
-readers may take snapshots between writes.
-The rank is decided as in a batch fit, at the precision in which the samples came. One sample
-in Float32 is enough for its channel. The arithmetic is Float64 in any case. Each function is
-called again for every sample, twice for a function of one signal and 8 times or more for several, with the values next to that of the sample, to
-learn what rounding does to it. That can take most of the time of an update.
-For raw samples with timestamps the grid has period `template.Ts` and
-absolute tolerance `atol` in seconds. By default any discontinuity fails.
-With `on_gap=:reset`, a forward jump larger than 1.5 periods starts a new
-history and increments `state.gaps`. No updates or decay are imputed.
+# Keywords
+- `forgetting=0.98` multiplies the weight of all older samples by 0.98 at each new one. With 1 nothing is forgotten.
+- `horizon=h` fits a direct model for `h` steps ahead, as [`fitdirect`](@ref) does.
+- `on_gap=:reset` starts a new lag history after a gap in the time stamps. The default is an error. `state.gaps` counts them. `atol` is the tolerance of the clock in seconds.
+- `max_bytes` limits the memory, which depends on the number of terms and not on the number of samples.
+
+With `forgetting` below 1 the fit loses what it knew about an input that stops moving, and in a control loop that holds its set point it learns the controller instead of the plant, without a warning. Stop
+updating then, see [Follow a running process](@ref). Write to a state from one task only.
 """
 mutable struct OnlineQR
     # Keep timestamp checks and model construction concretely typed.
@@ -542,16 +517,8 @@ end
 """
     OnlineSubset(state::OnlineQR, subset::NARX)
 
-Prepare a fixed support for repeated `fit(plan)` or `fit(plan, solver)`
-calls on the same live state. Specify lags before any direct shift.
-The effective warmup must match. Solver indices follow the requested
-term order. Construction validates the support, even before training.
-
-Push samples and reset histories on the original state. A plan retains
-that state and the column mapping, with no copy of the factors. Each
-fit returns a detached snapshot of the current estimate. Use a new
-state and new plans for an independent fold. Do not mutate the state
-or plan fields directly or update the state concurrently with a fit.
+A second model from the same stream that uses only some of its terms. `fit(plan)` returns it for the current state. This is faster than `fit(state, subset)` if you call it often. Both need the same largest lag. If the
+subset has a shorter one, add `warmup` to it. Continue to add data to `state`, not to the plan.
 """
 struct OnlineSubset
     state::OnlineQR

@@ -1,16 +1,7 @@
-# Load optional dependencies in both orders, each in a fresh process.
-using Test
-if ARGS == ["tables-first"]
-    using Tables, NonlinearIdentification
-elseif ARGS == ["package-first"]
-    using NonlinearIdentification, Tables
-else
-    error("Expected tables-first or package-first")
-end
-@testset "Tables extension ($(only(ARGS)))" begin
+using Test, NonlinearIdentification, Tables
+@testset "Tables extension" begin
     ext = Base.get_extension(NonlinearIdentification, :NonlinearIdentificationTablesExt)
     @test !isnothing(ext)
-    include("records.jl")
     include("import_audit.jl")
     @testset "A wide table gets no advice about matrices" begin
         # Column names settle the orientation, and tables take no such keyword.

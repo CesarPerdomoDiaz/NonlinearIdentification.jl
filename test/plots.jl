@@ -10,11 +10,11 @@ using NonlinearIdentification, RecipesBase, Test
     @test length(series) == 4
     @test [s.plotattributes[:subplot] for s in series] == [1,1,2,2]
     @test series[1].plotattributes[:yguide] == "pos (mm)" && series[3].plotattributes[:yguide] == "vel"
-    @test series[2].plotattributes[:label] == "predicted, 2 steps (replay)"
+    @test series[2].plotattributes[:label] == "2 steps ahead"
     @test series[1].args == (d.timestamps, d.y[1,:])
     @test isequal(series[4].args[2], p.values[2,:]) && isnan(series[4].args[2][2])
     path = forecast(m, Experiment(d.y[:,1:2], d.u[:,1:2], 0.5; id="a", ynames=[:pos,:vel], yunits=["mm",""]); horizon=2)
-    @test RecipesBase.apply_recipe(Dict{Symbol,Any}(), path, d)[2].plotattributes[:label] == "path (forecast)"
+    @test RecipesBase.apply_recipe(Dict{Symbol,Any}(), path, d)[2].plotattributes[:label] == "forecast"
     other = Experiment(d.y, d.u, 0.5; id="b", ynames=[:pos,:vel], yunits=["mm",""])
     @test_throws ArgumentError RecipesBase.apply_recipe(Dict{Symbol,Any}(), p, other)
 end

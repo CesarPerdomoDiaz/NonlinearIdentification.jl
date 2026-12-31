@@ -41,84 +41,23 @@ end
                   rtol=nothing, leverage=false, probe=nothing, probe_leverage=false,
                   weighting=:rows, blockrows=0, max_bytes=512*1024^2)
 
-Check whether the measured regressor columns can be separated on these
-records, before fitting. Returns the fields `output`, `nrows`, `nterms`,
-`warmup`, `rank`, `full_rank`, `condition`, `rtol`, `cutoff`,
-`singular_values`, `columns`, `scaling`, `rank_range` and `warnings`. The
-`cutoff` is `rtol` times the largest singular value and `scaling` the learned
-[`ChannelScaling`](@ref), if any. By default uses the same unweighted rows as
-[`designmatrix`](@ref). With `weighting=:records`, each trial contributes
-equal total row weight before column normalization. Column ranges and
-constant flags refer to the unweighted features in both modes.
-Pass a positive `horizon` to check the exact rows of [`fitdirect`](@ref)
-instead. Use `preprocess=:standardize` to inspect standardized channels.
-In both cases `warmup` counts excluded targets per record.
-Each nonzero column is scaled to unit Euclidean norm without centering. The
-reported condition number and singular values refer to that scaled matrix.
-The numerical rank counts singular values strictly above `rtol * smax`.
-The default relative cutoff is `nterms * eps(T)` for the data precision T,
-as in the least-squares solver, which decides the rank on the same scaled
-columns. If the signals came in unlike precision, T is that of the coarsest one, and
-a direction of finer signals can count although its value is below the cutoff. `rank_range` bounds the ranks that rounding of the recorded numbers
-could produce, but does not see what a function loses in its own arithmetic, see [`basis`](@ref). If it holds more than one, `warnings` contains
-`:rank_ambiguous`. Other entries are `:rank_deficient` and `:ill_conditioned`,
-for a full-rank design whose condition exceeds `1/sqrt(eps(T))`, with the T of the finest signal
-if they are unlike or that of the coarsest one for the directions that it has a part in, and
-`:variation_ignored` if standardizing treated a channel with a small spread as
-constant, see [`ChannelScaling`](@ref). Measurement noise is usually far larger
-than rounding. Inspect the spectrum and vary the cutoff on noisy records.
+Ask whether these recordings can tell the terms apart, before you fit. Nothing is estimated.
 
-The Tables-compatible `columns` report lists each term's observed range,
-whether it is constant or zero and the other term most closely aligned
-with it by absolute cosine. A row has the fields `index`, `term`, `minimum`,
-`maximum`, `constant`, `zero`, `nearest` and `cosine`. The cosine retains its sign. It is missing if
-no other nonzero column exists. High alignment is a warning, not a significance
-test. Full rank alone cannot establish physical identifiability or exogeneity.
-Set `blockrows` to compress rows by QR while tracking ranges on the original
-regressors. Weak directions can trigger a second pass over the same
-training rows, so basis callbacks must be repeatable. They are also called again for each row, dense or in
-blocks, to learn what rounding of the signals does to them.
-`max_bytes` bounds the design buffer only. Factorization workspace
-and optional standardized copies of the input records are additional.
+# Result
+- `full_rank`, and the `rank` out of `nterms` terms on `nrows` rows. A large `condition` means that single coefficients are uncertain.
+- `columns`: a row for each term with its `index`, `term`, `minimum`, `maximum`, whether it is `constant` or `zero`, and the most similar other term, `nearest`, with its `cosine`.
+- `warnings`: `:rank_deficient`, `:rank_ambiguous`, `:ill_conditioned` or `:variation_ignored`, see [Warnings and what to do](@ref).
+- For experts: `singular_values` of the columns scaled to equal length, the `cutoff` and `rtol` of the rank decision, `rank_range`, the ranks that rounding of the data could produce, `scaling`,
+  `output` and `warmup`.
 
-Set `leverage=true` for a Tables-compatible `rows` vector of trial IDs,
-one-based target samples and diagonal entries of the orthogonal projector
-onto the retained column space. Each entry is the squared norm of the
-corresponding row of the retained left singular vectors. Their sum is
-the reported rank. This option needs the original rows and thin SVD
-workspace, so use `blockrows=0`. Leverage describes the selected row
-weighting before fitting or selection. It does not measure residual magnitude.
+# Keywords
+- `horizon`: check the rows of [`fitdirect`](@ref) for this horizon. `preprocess=:standardize`: check standardized channels.
+- `leverage=true` adds `rows` with the `trial`, `target` and `leverage` of every sample. A value near 1 means that a coefficient hangs on this single sample.
+- `probe`: recordings that you plan to predict. For each sample `probes` says how far it lies outside what the training data can support: `trial`, `target`, `unseen_column` and
+  `relative_residual`, which is 0 inside. `probe_leverage=true` adds how strongly the training errors act on that prediction.
+- `output`, `weighting`, `blockrows` and `max_bytes` as in [`fit`](@ref).
 
-Pass a separate experiment or collection as `probe` to check which new
-regressor rows lie outside the retained training row space. Each entry
-in `probes` gives the trial, target and relative Euclidean projection
-residual in training-normalized coordinates, as `relative_residual`. A zero row has residual zero.
-If a zero training column becomes nonzero the row is outside the space
-and `unseen_column=true` replaces the unscalable residual with `missing`.
-Choose a numerical tolerance suited to the data. A small residual does
-not rule out extrapolation or quantify prediction uncertainty. Probes
-reuse the training transform and never contribute to the decomposition.
-Probe terms are evaluated one row at a time, promoting the record to
-at least the training precision before products and callbacks. Dense
-mode still checks each requested record against the uncompressed design
-budget before allocating output. Choose positive `blockrows` for probes
-larger than that budget. The output table retains one row per target.
-Input availability must be consistent within each collection. It may
-differ between training and probes. Check what will actually be available
-at prediction time separately.
-
-Set `probe_leverage=true` to append `leverage` to each probe row. With
-full training column rank this is the squared norm of the linear weights
-mapping the training responses to an unregularized least-squares fitted
-mean at the probe. It can exceed one or overflow to `Inf`. It is `missing`
-when the retained design lacks full column rank. Compare to the average
-training leverage `rank/nrows`. This is a geometric sensitivity, without
-an error model, domain threshold or statistical guarantee. The formula
-uses the weighted response coordinates for `weighting=:records`, with
-each probe representing an unweighted prediction. It does not describe
-a penalized fit. When the reported
-condition number is large, check sensitivity to centering, precision
-and rank truncation before comparing probe values.
+Full rank does not prove that a coefficient has a physical meaning, and noise in the data is usually far larger than the rounding that these checks look at.
 """
 function design_report(spec::NARX, trials; output::Integer=1, horizon=nothing, rtol=nothing,
                        preprocess=:none, leverage::Bool=false, probe=nothing,

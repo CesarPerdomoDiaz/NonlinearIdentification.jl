@@ -34,7 +34,7 @@ using Test, LinearAlgebra, NonlinearIdentification
     @test split_gaps(y[1:3],nothing,2.; timestamps=ticks .- first(ticks)).ranges == [1:2,3:3]
 end
 
-include(joinpath(@__DIR__,"..","examples","field_workflow.jl"))
+include("support/pump_workflow.jl")
 
 @testset "Interrupted pump runs from the raw log through reload" begin
     demo = mktempdir() do dir

@@ -3,35 +3,18 @@ _replica(d,i) = Experiment(d.y,d.u,d.Ts,string(i),d.ynames,d.unames,d.yunits,d.u
                            d.availability,d.timestamps,d.atol,d.origin)
 
 """
-    selection_stability(candidates, trials; horizon, groups=nothing, draws=200,
-                        seed=123, probe=nothing, level=0.9, kwargs...)
+    selection_stability(candidates, trials; horizon, groups=nothing, draws=200, seed=123, probe=nothing, level=0.9, kwargs...)
 
-Resample independent groups of whole trials with replacement. Rerun grouped
-[`compare_direct`](@ref), including any preprocessing, selection and final
-refit, on each draw. Repeated copies share a validation fold to prevent
-leakage and retain their multiplicity in its weight. Default groups are
-trial IDs. Provide one group label per trial in a finite sequence. Without
-labels, [`split_gaps`](@ref) fragments that share a source raise a warning.
-Trial IDs, including the probe ID, must be distinct after trimming outer
-whitespace. Never split serially dependent observations into independent rows.
+Would other recordings have led to the same choice? This repeats [`compare_direct`](@ref) on `draws` sets of recordings, drawn with replacement, and counts the winners.
 
-Returns the fields `original`, `summary`, `replicates`, `spread`, `draws`,
-`accepted`, `seed`, `level` and `group_order`. `original` is the comparison on
-the supplied trials, `accepted` counts the draws with a chosen candidate and
-`group_order` lists the group labels that the drawn indices refer to.
-`summary` gives the frequency of each successful choice over **all** draws, with the candidate as `name` and its count as `selected`.
-`replicates` records the group indices drawn, the probe forecasts as `values` and any rejection or failure.
-For each draw, `selected_warnings` records estimator warnings across the
-chosen candidate's folds. `refit_warnings` records warnings on the pooled
-refit. Empty vectors can also mean there was no selection or no returned
-model. Check `status` alongside them. A retained support still counts in
-the original denominator, even after a numerical stop.
-An optional separate `probe` record supplies one fixed history. `spread`
-contains central empirical quantiles of successful forecasts, conditional
-on acceptance. An entry has the fields `output`, `unit`, `n`, `lower`,
-`median` and `upper`. These diagnose sensitivity of the estimated mean to the
-training sample. They are neither calibrated confidence intervals after
-selection nor prediction intervals for future measurements.
+# Keywords
+- `groups`: one label for each recording. Recordings with the same label are drawn together.
+- `probe`: a recording for which every chosen model makes a forecast. Their spread shows how much the forecast depends on the training data. It is no prediction interval.
+- `level` is the central share for that spread, `seed` fixes the draws, and all other keywords go to [`compare_direct`](@ref).
+
+# Result
+The fields `original`, `summary`, `replicates`, `spread`, `draws`, `accepted`, `seed`, `level` and `group_order`. `summary` has the `name` of each candidate, how often it was `selected` and its `frequency`. `accepted`
+counts the draws that led to a choice. `spread` has the fields `output`, `unit`, `n`, `lower`, `median` and `upper`. `replicates` holds every draw with its `status`, `values`, `selected_warnings` and `refit_warnings`.
 """
 function selection_stability(candidates::NamedTuple,trials;horizon,groups=nothing,
                              draws::Integer=200,seed::Integer=123,probe=nothing,

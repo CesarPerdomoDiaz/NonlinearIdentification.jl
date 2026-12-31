@@ -1,20 +1,12 @@
 ---
-name: Validation on a real system
+name: A test on a real system
 about: Report how a model did on recordings of a real device, also if it failed
 ---
 
-## System and data
+**System and data:** what did you measure, with which sensors and sampling period? Can others get the recordings, and under which terms?
 
-What did you measure, with which sensors and sampling period? Who may use the recordings, and where are they? If you cannot share them, say so.
+**Plan:** what did you fix *before* you looked at the held-out runs? Name the runs for the fit and those held out, the simple forecast you compare with, and what counts as a success. If you decided something afterwards, say so.
 
-## Plan
+**Result:** the errors of the model and of the simple forecast for each held-out run, in physical units. Include the runs that failed.
 
-What did you fix before you looked at the held-back runs? Name the runs for fitting and those held back, the baseline and the measure of success. If you decided something afterwards, say what.
-
-## Result
-
-Give the errors of the model and of the baseline in physical units, for each held-back run. Include runs that failed.
-
-## Setup
-
-Package revision, Julia version and a short script, or the terms and the estimator that you used.
+**Versions and script:** the output of `] status NonlinearIdentification`, and the terms and the fit that you used.

@@ -1,4 +1,4 @@
-# Run from the package root with julia --project=. examples/field_workflow.jl
+# A complete workflow on a simulated log: gaps, late packets, three machines. The tutorial of the manual shows a shorter one.
 module FieldWorkflow
 using NonlinearIdentification
 

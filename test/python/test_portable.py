@@ -1,4 +1,4 @@
-"""Run in a new Python process after test/portable_export.jl."""
+"""Run in a new Python process after test/python/export.jl."""
 import math
 import sys
 import tempfile
@@ -7,7 +7,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "examples" / "python_reader"))
 from portable_model import Reading, Sample, consume
 
 DT = 125_000_000

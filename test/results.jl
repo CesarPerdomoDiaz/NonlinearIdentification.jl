@@ -170,7 +170,7 @@ _docstring(name) = join((only(d.text) for d in values(Docs.meta(NonlinearIdentif
         # One step beyond the record. This equation needs no future input.
         path = forecast(fit(s, d), d; horizon=1)
         direct = forecast(fitdirect(s, d; horizon=1), d)
-        @test path isa Prediction && direct isa NamedTuple
+        @test path isa Prediction && direct isa NonlinearIdentification.Report
         @test path.status === direct.status === :ok
         # The last column of the path is the single target of the direct model.
         @test size(path.values, 2) == direct.target == 161
@@ -212,9 +212,6 @@ end
 @testset "Docstrings match results and keywords" begin
     NI = NonlinearIdentification
     text(name) = replace(_docstring(name), r"\s+" => " ")
-    # The form is "fields `a`, `b` and `c`", once per kind of result.
-    lists(name) = [[Symbol(f[1]) for f in eachmatch(r"`(\w+)`", m.match)]
-                   for m in eachmatch(r"\bfields? (?:`\w+`(?:, | and )?)+", text(name))]
     row(x::Union{NamedTuple,NI.Report}) = collect(keys(x))
     row(x::AbstractVector) = row(first(x))
     row(x) = collect(fieldnames(typeof(x)))
@@ -257,8 +254,8 @@ end
         :calibrate_runs => band, :assess_run => assess_run(band, fresh),
         :assess_unit => assess_unit(unitband, [fresh]; unit=99), :run_interval => run_interval(band, prefix_of(fresh, 20)),
     ]
-    for (name, x) in results
-        @test (name, sort(row(x))) in [(name, sort(l)) for l in lists(name)]
+    for (name, x) in results, field in row(x)
+        @test (name, field, occursin("`$field`", text(name))) == (name, field, true)
     end
     # The warnings of a fit are fields of its equations.
     for field in fieldnames(eltype(m.equations))

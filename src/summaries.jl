@@ -41,12 +41,12 @@ outputs read `model.equations[j].coefficients`.
 coef(m::Union{Model,DirectModel}) = copy(_one_equation(m).coefficients)
 coef(r::Report) = haskey(r, :model) ? coef(_fitted_model(r)) : copy(r.coefficients)
 
+_term_names(terms, layout) = [_format(t, layout.ynames, layout.unames) for t in terms]
 """
     coefnames(model)
 
 The terms that belong to [`coef`](@ref) as text, such as `"speed[k-1]"`.
 """
-_term_names(terms, layout) = [_format(t, layout.ynames, layout.unames) for t in terms]
 coefnames(m::Model) = _term_names(_one_equation(m).terms, m)
 coefnames(m::DirectModel) = coefnames(m.model)
 coefnames(r::Report) = haskey(r, :model) ? coefnames(_fitted_model(r)) : copy(r.names)
@@ -116,12 +116,12 @@ function _print_equation(io::IO, text::AbstractString; indent="  ")
     end
 end
 _print_warnings(io::IO, list) = isempty(list) || print(io, "\n  warnings: ", join(list, ", "))
-function _print_fields(io::IO, r::Report)
+function _print_fields(io::IO, names)
     get(io, :compact, false) && return
     width = max(60, last(displaysize(io)))
     line = "  fields: "
-    for (i, name) in enumerate(keys(r))
-        word = i == length(keys(r)) ? string(name) : "$name, "
+    for (i, name) in enumerate(names)
+        word = i == length(names) ? string(name) : "$name, "
         if textwidth(line) + textwidth(rstrip(word)) > width
             print(io, "\n", rstrip(line))
             line = "    "
@@ -160,7 +160,7 @@ end
 Base.show(io::IO, r::Report{K}) where K = print(io, "Report(", K, ": ", join(keys(r), ", "), ")")
 function Base.show(io::IO, ::MIME"text/plain", r::Report)
     _summary(io, r)
-    _print_fields(io, r)
+    _print_fields(io, keys(r))
 end
 Base.show(io::IO, ::MIME"text/plain", t::Table) = _summary(io, t)
 Base.show(io::IO, t::Table) = show(io, t.rows)
@@ -288,11 +288,29 @@ function _summary(io::IO, r::Report{:align_input})
     end
 end
 
+_point(r) = string("Forecast for sample ", r.target, ", ", _count(r.horizon, "step"), " after sample ", r.origin, ": ")
+function _summary(io::IO, r::Report{:forecast})
+    print(io, _point(r), r.status === :ok ? join(_cell.(r.values), ", ") : "$(r.status), $(r.reason)")
+end
+function _summary(io::IO, r::Report{:run_interval})
+    print(io, _point(r), r.status === :ok ? join(("$(_cell(v)), between $(_cell(a)) and $(_cell(b))"
+        for (v, a, b) in zip(r.values, r.lower, r.upper)), "; ") : "$(r.status), $(r.reason)")
+end
+_verdict(r) = r.failed ? "a forecast failed, which counts as a miss" : r.covered ? "stayed inside the band" : "left the band"
+_summary(io::IO, r::Report{:assess_run}) = print(io, r.id, ": ", _verdict(r))
+_summary(io::IO, r::Report{:assess_unit}) = print(io, r.unit, ", ", _count(length(r.ids), "visit"), ": ", _verdict(r))
+function Base.show(io::IO, ::MIME"text/plain", b::_RunCalibration)
+    m = b.selection.model
+    widths = [string(name, " ± ", _cell(w), isempty(unit) ? "" : " $unit") for (name, w, unit) in zip(_physical(m).ynames, b.widths, _physical(m).yunits)]
+    print(io, "Band for ", _count(m.horizon, "step"), " ahead, level ", _cell(Float64(b.level)), ", from ", _count(length(b.scores), "calibration unit"))
+    print(io, "\n  ", join(widths, ", "), "\n  chosen: ", b.selection.chosen)
+end
+
 # --- Tables of scores ---
 
 _test_name(r) = r.evaluation === :simulation ? "free run" : string(_count(r.horizon, "step"), " ahead")
 # A forecast that needs later inputs and got them from the record is a replay.
-_input_note(r) = r.evaluation === :simulation || any(>(0), r.input_leads) ?
+_input_note(r) = any(>(0), r.input_leads) ?
     (r.evidence === :plan ? "plan" : r.mode === :replay ? "recorded" : string(r.evidence)) : "none"
 function _summary_scores(io::IO, t)
     rows = collect(t)
@@ -313,6 +331,36 @@ end
 function _summary(io::IO, t::Table{:metrics})
     print(io, "Errors of ", _count(length(t), "output"))
     isempty(t) || _print_table(io, (string(k) => [getfield(r, k) for r in t] for k in keys(first(t)))...)
+end
+function _summary(io::IO, t::Table{:requirements})
+    if all(r -> r.max_lead == 0, t)
+        print(io, "Needs no input after the forecast origin")
+    else
+        rows = filter(r -> r.max_lead > 0, t)
+        print(io, "Inputs that are needed after the forecast origin")
+        _print_table(io, "input" => [r.name for r in rows], "lags in the model" => [r.lags for r in rows], "samples after the origin" => [r.leads for r in rows])
+    end
+end
+function _summary(io::IO, t::Table{:diagnostics})
+    isempty(t) && return print(io, "No outputs")
+    r = first(t)
+    lags = 1:length(r.acf)-1
+    print(io, "Correlations of the errors with")
+    columns = Pair{String,Vector}["lag" => collect(lags), "earlier errors" => r.acf[2:end]]
+    for i in 1:min(3, size(r.input, 1))
+        push!(columns, "input $i" => r.input[i, 2:end])
+    end
+    push!(columns, "95 % band" => r.band[2:end])
+    _print_table(io, columns...)
+    length(t) > 1 && print(io, "\n  for output 1 of ", length(t))
+    _print_fields(io, keys(r))
+end
+function _summary(io::IO, t::Table{:cadence})
+    print(io, _count(length(t), "row"), ", errors by the offset of the origin")
+    isempty(t) || _print_table(io, "trial" => [r.trial for r in t], "output" => [r.output for r in t], "offset" => [r.offset for r in t],
+        "samples" => [r.n for r in t], "RMSE" => [r.rmse for r in t], "baseline" => [r.baseline_rmse for r in t],
+        "99th percentile" => [r.p99 for r in t], "baseline" => [r.baseline_p99 for r in t])
+    isempty(t) || print(io, "\n  baseline: ", first(t).baseline)
 end
 function _summary(io::IO, t::Table{:selection})
     print(io, _count(length(t), "selected term"))

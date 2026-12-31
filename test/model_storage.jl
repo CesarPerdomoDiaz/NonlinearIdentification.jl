@@ -1,7 +1,7 @@
 module ModelStorageTests
 
 using Test, NonlinearIdentification, TOML
-include(joinpath(@__DIR__,"..","examples","model_handoff.jl"))
+include(joinpath(@__DIR__,"..","examples","python_reader","export.jl"))
 const H = ModelHandoff
 
 inner(m::Model) = m

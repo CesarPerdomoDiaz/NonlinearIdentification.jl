@@ -1,0 +1,11 @@
+[deps]
+ControlSystemIdentification = "3abffc1c-5106-53b7-b354-a47bfc086282"
+LeastSquaresOptim = "0fc2ff8b-aaa3-5acd-a817-1944a5e08891"
+NonlinearIdentification = "5f54c329-f716-4fb8-847b-4f0e3a9dfce7"
+StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
+
+[compat]
+ControlSystemIdentification = "2.14"
+LeastSquaresOptim = "0.8"
+StaticArrays = "1"
+julia = "1.10"

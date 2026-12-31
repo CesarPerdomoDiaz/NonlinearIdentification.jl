@@ -1,34 +1,11 @@
 """
     ChannelScaling
 
-Training-only channel means and population standard deviations from
-[`fit_scaling`](@ref). A constant channel has scale exactly one. So has a channel
-whose whole range is at most 9.1e-13 of its largest value, or 9.5e-7 if any
-training record is in Float32 and 7.8e-3 if one is in Float16. Rounding and a real signal look the same there.
-The variation is ignored either way, and the fit carries the warning
-`:variation_ignored`. If it is real, subtract the known offset before converting
-or storing the records. Fitting without standardizing can also keep it, but not for
-an input that `:rank_deficient` then calls dependent on the intercept, as is usual
-in Float32.
+Mean and spread of each channel, from [`fit_scaling`](@ref). A standardized output is `(y - ycenter) / yscale`. It has the fields `Ts`, `ynames`, `unames`, `yunits`, `uunits`, `ycenter`, `ucenter`, `yscale` and
+`uscale`.
 
-Only the size of the range is checked, so not all rounding is recognized. The last
-digit of a raw value exceeds the limit if a subtraction leaves less than about
-1/5000 of that value, or 1/10 in Float32. So 298.15 K minus 273.15 is recognized in
-Float64 but not in Float32. Numbers logged in Float32 and stored as Float64 are not
-recognized either. What is left is standardized like a signal, so round such a
-channel first.
-
-Standardized records are in Float64 and remember the precision and the level that
-the signals had, so that fits do not take the rounding of a record for a signal.
-The transform itself does not record the training precision. In later records a channel
-of scale one is therefore set to exactly zero if it is within 9.5e-7 of its center,
-relative to that center, also in Float64, or within 7.8e-3 if it was recorded in Float16. A record of another
-type that was trained together with one in Float16 keeps a movement between these limits, although the warning comes. [`unstandardize`](@ref) returns the
-center there. Larger shifts are kept in full.
-Channel order, units and sample period describe the physical record. All
-calculations use Float64. Holds the fields `Ts`, `ynames`, `unames`, `yunits`,
-`uunits`, `ycenter`, `ucenter`, `yscale` and `uscale`, with one entry per channel
-in each list. A standardized output is `(y - ycenter) / yscale`.
+A channel that does not move has scale 1. So has one that moves by less than about 1e-12 of its level, or 1e-6 if it was recorded in `Float32`, because rounding looks the same there. The fit then warns with
+`:variation_ignored`. If the movement is real, subtract the level before you store or convert the signal.
 """
 struct ChannelScaling
     Ts::Float64

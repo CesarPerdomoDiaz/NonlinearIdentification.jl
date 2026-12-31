@@ -55,16 +55,11 @@ constant() = Term(:one,0,0,:none,nothing,Term[])
 """
     basis(key, f, args::Term...)
 
-Apply the scalar function `f` to one or more terms, for example
-`basis(:sat, tanh, U(2))`. At each sample `f` receives only the scalar values
-of `args`. The symbol `key` identifies the function in printed equations and
-model files. Use one key per function. [`load_model`](@ref) needs the same
-key and function to restore the model.
+A function of one or more signals as a term, for example `basis(:sat, tanh, U(2))` or `basis(:ratio, (a, b) -> a/b, U(1), Y(1))`. `key` is its name in printed equations and files, so use a different one for each
+function. [`load_model`](@ref) needs the same name and function again.
 
-`f` gets `Float64` numbers, also from `Float32` records, and should have no side effects.
-Rank decisions follow the rounding of a signal through `f`, but cannot know what `f` loses
-in its own arithmetic. For small angles write `2sin(x/2)^2` and not `1-cos(x)`, see
-[Fit an equation](equations.md#From-a-library-of-terms-to-a-fitted-equation).
+`f` gets the numbers of one sample as `Float64` and must return the same result for the same numbers. The package cannot know what `f` loses in its own arithmetic. For small angles write `2sin(x/2)^2` and not
+`1-cos(x)`.
 """
 function basis(key::Symbol, f, args::Term...)
     !isempty(args) && !isempty(string(key)) || throw(ArgumentError("a basis needs a name and regressors"))
@@ -171,22 +166,13 @@ end
     NARX(terms; contemporaneous=Int[], warmup=0)
     NARX(; ylags=1:1, ulags=1:1, basis=PolynomialBasis(1), contemporaneous=Int[], warmup=0)
 
-Declare the candidate regressors of a discrete-time equation.
+The terms that may appear in an equation. The first form takes a vector of terms, `NARX([constant(), Y(1), U(2)^2])`, or one vector for each output. The second writes all products of the given lags up to the degree of
+the [`PolynomialBasis`](@ref).
 
-Pass a vector of [`Term`](@ref)s to share one dictionary across all outputs,
-or a vector of such vectors to give each output its own. The keyword form
-generates a dictionary from output and input lags. A single lag list applies
-to every channel, and a list of lists gives one per channel in record
-order. Write `1:3` for the lags 1, 2 and 3 and `[3]` for lag 3 alone. A plain `3` is
-refused, because it could mean either. `[2, 3]` means the lags 2 and 3 of every
-channel, not an order per channel. That is `[1:2, 1:3]`. Supply finite ordered sequences. One-pass iterators are consumed once.
-Extract named lag lists in that order before constructing the
-dictionary, which has no record to check their names against.
-
-`contemporaneous` lists the input channels allowed at lag zero. Each record
-loses as many initial samples as the largest declared lag. Set `warmup` to
-raise that number, for example to score models of different order on the same
-samples.
+# Keywords
+- `ylags`, `ulags`: the samples to look back, `1:3` or `[1, 4]`. One list serves all channels. `[1:3, 1:1]` gives channel 1 three lags and channel 2 one. A single number is refused, because it could mean both.
+- `contemporaneous=[1]` allows input 1 of the same instant, `U(0)`.
+- `warmup`: leave out at least so many samples at the start of each recording. The largest lag is always left out. Use it to score models with different lags on the same samples.
 """
 struct NARX
     terms::Vector{Vector{Term}}

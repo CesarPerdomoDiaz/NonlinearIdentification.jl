@@ -35,7 +35,7 @@ using Test, NonlinearIdentification
         save_model(file,other.comparison.model)
         @test read(file,String) == content
     end
-    for id in (missing,nothing," ",1.5)
+    for id in (missing," ",1.5)
         @test_throws ArgumentError split_gaps(y,u,0.1;runs,id)
         @test_throws ArgumentError split_gaps([NaN],nothing,1.;id)
     end

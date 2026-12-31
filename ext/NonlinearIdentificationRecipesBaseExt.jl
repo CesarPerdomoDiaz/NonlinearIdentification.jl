@@ -3,16 +3,13 @@ module NonlinearIdentificationRecipesBaseExt
 import NonlinearIdentification as NI
 using RecipesBase
 
-function _input_title(p)
-    active = findall(>(0),p.input_leads)
-    isempty(active) && return "Inputs · history only"
-    if p.evidence === :plan
-        used = p.availability[active]
-        kind = all(==(:scheduled),used) ? "issued schedule" :
-               all(==(:forecast),used) ? "issued input forecast" : "issued schedule + input forecast"
-        return "Inputs · $kind" * (p.lateness > 0 ? " (late within tolerance)" : "")
-    end
-    p.evidence === :record ? "Inputs · future recorded inputs" : "Inputs · supplied future inputs"
+# A free run follows the inputs by definition. For steps ahead say where the later inputs came from.
+function _label(p)
+    isnothing(p.horizon) && p.mode === :replay && return "free run"
+    what = isnothing(p.horizon) ? "forecast" : p.horizon == 1 ? "1 step ahead" : "$(p.horizon) steps ahead"
+    any(>(0), p.input_leads) || return what
+    source = p.evidence === :plan ? "planned inputs" : p.evidence === :record ? "recorded inputs" : "given inputs"
+    "$what, $source" * (p.lateness > 0 ? " (late within tolerance)" : "")
 end
 
 # Draw each series on its own validated clock. In particular a simulation
@@ -27,13 +24,8 @@ end
              all(isfinite,view(p.values,:,i)) for i in 1:n]
     isolated = any(i -> valid[i] && (i == 1 || !valid[i-1]) && (i == n || !valid[i+1]),1:n)
     ny = size(d.y, 1)
-    what = !isnothing(p.horizon) ? "predicted, $(p.horizon) step" * (p.horizon == 1 ? "" : "s") :
-           p.mode === :forecast ? "path" : "simulated"
     layout := (ny, 1)
     xguide --> "Time (s)"
-    if !isempty(p.input_leads)
-        title --> _input_title(p)
-    end
     for j in 1:ny
         unit = isempty(d.yunits[j]) ? "" : " ($(d.yunits[j]))"
         guide = d.ynames[j] * unit
@@ -42,6 +34,7 @@ end
             subplot := j
             yguide --> guide
             label --> "measured"
+            seriescolor --> :gray60
             copy(d.timestamps), d.y[j, :]
         end
         drawn = p.values[j, :]
@@ -50,7 +43,8 @@ end
             seriestype := :path
             subplot := j
             yguide --> guide
-            label --> "$what ($(p.mode))"
+            label --> _label(p)
+            seriescolor --> 1
             if isolated
                 markershape --> :circle
                 markersize --> 3

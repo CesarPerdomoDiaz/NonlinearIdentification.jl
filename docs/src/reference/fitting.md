@@ -1,0 +1,49 @@
+# Fitting
+
+## Fit a model
+
+```@docs
+fit
+LeastSquares
+FROLS
+ELS
+fitdirect
+fitiv
+```
+
+## Laws of your own
+
+```@docs
+ParametricMap
+fitmap
+refine
+map_residuals
+map_loss
+model_loss
+```
+
+## Live data
+
+```@docs
+OnlineQR
+Base.push!(::OnlineQR,::Any,::Any)
+OnlineSubset
+reset_history!
+```
+
+## Look at a model
+
+```@docs
+Model
+DirectModel
+equation
+coef
+coefnames
+selectionpath
+design_report
+designmatrix
+EstimationError
+```
+
+!!! details "Evidence: implemented"
+    Tests exercise these functions. A docstring that reports a result gives its own level.

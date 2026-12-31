@@ -30,49 +30,27 @@ For a simulation, pass the number of simulated samples as `horizon`.
 function input_requirements(m::Model; horizon::Integer=1)
     !(horizon isa Bool) && horizon >= 1 || throw(ArgumentError("horizon must be a positive sample count"))
     lags, leads = _input_lags(m), _input_leads(m, Int(horizon))
-    [(; channel=i, name=m.unames[i], lags=lags[i], max_lead=leads[i], leads=collect(1:leads[i]))
-     for i in eachindex(m.unames)]
+    Table(:requirements, NamedTuple{(:channel,:name,:lags,:max_lead,:leads),Tuple{Int,String,Vector{Int},Int,Vector{Int}}}[
+        (i, m.unames[i], lags[i], leads[i], collect(1:leads[i])) for i in eachindex(m.unames)])
 end
 
 """
+    InputPlan(schedule, Ts; id, issued_at, source=:scheduled, unames=nothing, uunits=nothing, clock_tolerance=0)
     InputPlan(issues, Ts; id, source=:forecast, unames=nothing, uunits=nothing, clock_tolerance=0)
-    InputPlan(schedule, Ts; id, issued_at, source=:scheduled, unames=nothing, uunits=nothing,
-              clock_tolerance=0)
 
-Future inputs as they were known at each forecast origin. Pass a plan to
-[`predict`](@ref) or [`forecast`](@ref) to forecast without using recorded
-future inputs.
+The later inputs as they were known when a forecast was made. Pass it to [`predict`](@ref), [`forecast`](@ref) or [`scorecard`](@ref) instead of using the inputs that were recorded afterwards.
 
-`issues` is a vector of named tuples `(; origin, issued_at, values)`. The
-`origin` is the index of the last observed sample. `issued_at` is the time at
-which the values became known, in seconds on the trial's clock. `values` has
-one row per input channel and one column per lead, starting one sample after
-the origin. A vector is accepted for a single channel. Use `missing` for
-values that were not issued.
+- A `schedule` has one value for every sample of the recording and was fixed at the time `issued_at`, with `-Inf` for a schedule from before the start.
+- `issues` is a vector with one entry `(origin=k, issued_at=time, values=[...])` for each moment of a forecast. `origin` is the last known sample. `values` begin one sample later, with one row for each input.
+  Use `missing` for a value that was not known.
 
-A `schedule` with one value per trial sample declares that the complete
-sequence was fixed at `issued_at`. Use `issued_at=-Inf` for a sequence fixed
-before the recording. Passing recorded inputs here is a claim about the
-experiment that the package cannot check.
+# Keywords
+- `id`: the `id` of the recording. The sampling period `Ts`, the names `unames` and the units `uunits` must match it too.
+- `source`: `:scheduled` or `:forecast`, for all inputs or one for each.
+- `clock_tolerance`: how late a value may be, in seconds, if two clocks do not agree. It must be less than half a sampling period.
 
-Issue times must be exactly representable in Float64 seconds. Rebase large
-clocks before conversion. A value issued at the time of the origin is
-accepted, and one issued later by the smallest
-representable difference is not. Take `issued_at` from the same clock as the
-timestamps, for example `d.timestamps[origin]`, instead of recomputing it.
-At physical origin zero the deadline is one stored period before the first
-timestamp, with no intermediate rounding of that difference. If two
-clocks have a known error, state it in seconds with `clock_tolerance`, below half
-a sample period. A higher precision tolerance is rounded down to Float64
-so conversion cannot increase the allowance. Results report the stored
-tolerance and the largest accepted lateness. Float64 seconds since 1970
-resolve only about 0.24 µs, so record fast
-signals relative to a local time origin.
-
-The plan must match the trial's `id`, sample period, input names and units.
-Use a nonempty string, symbol or integer as the ID, as for `Experiment`.
-`source` is `:scheduled` or `:forecast`, for all channels or one per channel
-in input order. Named tuples must match input names and order.
+A value that is missing or came too late is an error. Take `issued_at` from the time stamps of the recording, as in `d.timestamps[k]`, because a time that you compute again can be later by one digit.
+The package checks that a plan is complete and in time. It cannot check that it is true.
 """
 struct InputPlan{T<:Union{Float32,Float64}}
     fixed::Bool
@@ -346,18 +324,11 @@ end
 """
     forecast(model, observed, plan=nothing; horizon, limit=Inf)
 
-Forecast `horizon` steps beyond the last sample of `observed`, which should
-contain only the data available at that moment. The result spans the observed
-record and the forecast, with valid values on the forecast samples only.
-It is a [`Prediction`](@ref). A [`DirectModel`](@ref) has one target per
-origin and returns a named tuple with a `values` vector instead.
+Continue a recording: predict the next `horizon` samples after the end of `observed`, which holds what is known at this moment. Returns a [`Prediction`](@ref) over the recording and the forecast, with values
+on the forecast samples only.
 
-Supply an [`InputPlan`](@ref) covering the inputs listed by
-[`input_requirements`](@ref). Missing or late values raise an error. Nothing is
-interpolated or held constant on your behalf. The plan can be omitted when the
-equation needs no input after the origin. Unknown future innovations are zero.
-
-To score many origins of one record, use [`predict`](@ref) with `plan`.
+If the equation needs later inputs, give them as an [`InputPlan`](@ref). [`input_requirements`](@ref) lists them. A missing value is an error and never filled in. To score many forecasts of one recording use
+[`predict`](@ref) with a plan.
 """
 function forecast(m::Model{T}, d::Experiment, plan::Union{Nothing,InputPlan}=nothing;
                   horizon::Integer, limit::Real=Inf) where T

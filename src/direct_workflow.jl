@@ -35,70 +35,29 @@ end
 
 """
     assess_direct(candidates::NamedTuple, trials; holdout, horizon, groups=nothing,
-                  split=:grouped, cutoffs=nothing, preprocess=:standardize, scales=nothing,
-                  numerical_stop=:retain, kwargs...)
+                  split=:grouped, cutoffs=nothing, preprocess=:standardize,
+                  scales=nothing, numerical_stop=:retain, kwargs...)
 
-Reserve complete records before selecting a direct forecast and scoring the
-selected model in physical units. By default `holdout` names a trial ID or a
-vector or tuple of IDs. To keep runs of a physical unit together, pass one
-label per trial in `groups` and name the **groups** to reserve in `holdout`.
-Compare labels as strings after trimming surrounding whitespace. Every requested label
-must exist. Trial IDs must be unique even within one group.
+Choose a direct model with [`compare_direct`](@ref) and test it on recordings that took no part in the choice. `trials` can be a vector of recordings or the complete result of
+[`split_gaps`](@ref), which brings the labels of its runs along.
 
-For interrupted acquisitions pass the complete [`split_gaps`](@ref) result
-as `trials`. With `runs` supplied at import, all fragments of a run share
-its label by default. Explicit `groups` may pool runs of the same unit but
-cannot split a run. Without `runs`, supply one group per retained fragment.
-Keep the original fragment IDs, ranges, groups, source runs and row order
-from `split_gaps`. Older audits without `source_runs` cannot be checked
-for reordered run labels.
-Passing only `trials.records` discards the original run labels and raises a
-warning if fragments share a source.
+# Keywords
+- `holdout`: the group, or several, to keep for the test. `groups`: one label for each recording, by default its `id`.
+- `preprocess=:standardize` is the default here. [`compare_direct`](@ref) and [`fitdirect`](@ref) use `preprocess=:none` by default.
+- `numerical_stop=:withhold` refuses a model whose selection ended early for numerical reasons.
+- `split`, `cutoffs`, `scales` and all other keywords go to [`compare_direct`](@ref).
 
-[`compare_direct`](@ref) sees only the remaining development trials. Grouped
-validation leaves out each development group in turn. Use
-`split=:chronological` for one continuous development trial with `cutoffs`
-given as a training end index or a strictly increasing vector of such indices.
-The default fits fresh channel scaling inside each fold and during the final
-development refit. This `preprocess=:standardize` differs from the default
-of [`compare_direct`](@ref) and [`fitdirect`](@ref), which use raw channels.
-Use `preprocess=:none` for raw regressors. For unlike
-output units give `scales` as one positive number per output in channel
-order. These fixed divisors affect model selection only. All other
-keywords go to `compare_direct`, including `margin`, `max_loss` and `limit`.
+# Result
+- `status`: `:scored`, or why there is no score: `:not_selected`, `:refit_failed`, `:numerical_stop`. With `:forecast_failed` a forecast broke off, and its row says so.
+- `scores`: the [`scorecard`](@ref) of the held-out recordings, or `nothing`.
+- `comparison`: the complete [`compare_direct`](@ref) result with the model in `comparison.model`.
+- `partition`: for each trial its `group` and whether it was `held_out`.
 
-Returns the fields `status`, `partition`, `comparison` and `scores`: the
-outcome, the trial-to-group assignment with `held_out` for the assessed group, the complete `comparison`
-(including `comparison.model`), and per-trial, per-output `scores` from
-[`scorecard`](@ref). With `status=:not_selected` or `:refit_failed`, `scores`
-is `nothing` and assessment was skipped. A `:forecast_failed` result keeps
-all rows including failed ones. `:scored` requires all forecasts to complete
-with finite RMSE. A row can have `status=:ok` but infinite RMSE if finite
-predictions and measurements overflow during subtraction.
-The loss ceiling governs selection only.
-
-With `numerical_stop=:withhold`, a retained FROLS numerical failure in
-any fold of the chosen candidate or in its refit returns
-`status=:numerical_stop` and `scores=nothing` before predicting on
-the holdout. The diagnostic model remains in `comparison`. No alternative
-candidate is substituted. The default `:retain` scores the retained
-support and preserves the warnings. Neither policy changes the ranking.
-
-Declare groups, candidates, scales and thresholds before assessment. Distinct
-identifiers cannot guarantee independent data. Once scored, a holdout used
-to change the procedure is development data for subsequent studies.
+A test counts once. If you change anything after you have seen the scores, the held-out recordings have become training data.
 
 ```julia
-using NonlinearIdentification
-function trial(i)
-    u = sin.((1:100) .* (0.13 + 0.01i))
-    Experiment([0.0, 0.0, (3 .+ 2 .* u[1:end-2])...], u, 0.1; id=i, yunits="V")
-end
 candidates = (memory=NARX([Y(1)]), driven=NARX([constant(), U(1)]))
-result = assess_direct(candidates, trial.(1:6); horizon=2,
-                       groups=[:A,:A,:B,:B,:C,:C], holdout=:C)
-result.comparison.chosen  # :driven
-result.scores             # one row each for trials 5 and 6
+result = assess_direct(candidates, runs; horizon=2, groups=["A", "A", "B", "B", "C"], holdout="C")
 ```
 """
 function assess_direct(candidates::NamedTuple, trials; holdout, horizon,
