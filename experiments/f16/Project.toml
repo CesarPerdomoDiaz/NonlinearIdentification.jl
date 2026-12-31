@@ -1,0 +1,14 @@
+[deps]
+Downloads = "f43a241f-c20a-4ad4-852c-f6b1247861c6"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+NonlinearIdentification = "5f54c329-f716-4fb8-847b-4f0e3a9dfce7"
+SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
+TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
+Zlib_jll = "83775a58-1f1d-513f-b197-d71354ab007a"
+p7zip_jll = "3f19e933-33d8-53b3-aaab-bd5110c3b7a0"
+
+[sources]
+NonlinearIdentification = {url = "https://github.com/CesarPerdomoDiaz/NonlinearIdentification.jl", rev = "294af03"}
+
+[compat]
+julia = "1.13"

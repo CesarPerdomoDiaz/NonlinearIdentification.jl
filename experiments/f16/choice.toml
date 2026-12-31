@@ -1,0 +1,25 @@
+models = ["chosen", "best_linear", "arx_control", "arx_control_now"]
+
+[notes.best_linear]
+cubic = 0
+finish = "refine"
+lags = 20
+loss = 0.23932
+thin = "means"
+training_errors = [0.1378, 0.30526, 0.30847, 0.38531, 0.04362, 0.13214, 0.18447, 0.33925]
+weighting = "records"
+
+[notes.chosen]
+cubic = 20
+finish = "refine"
+lags = 30
+loss = 0.18944
+thin = "every"
+training_errors = [0.08137, 0.1119, 0.27151, 0.37636, 0.02511, 0.07802, 0.171, 0.26832]
+weighting = "records"
+
+[sha256]
+"models/arx_control.toml" = "f2cc331af69451b10824a7fc4de525b830402ea8e99514aa4e19d2345d34622a"
+"models/arx_control_now.toml" = "ea8893dc0c1fd4bcfab51d1c31303e17ba1f4ed2b86cd25392c82d9da02a9578"
+"models/best_linear.toml" = "aac9141cec8fe73d538f92463d8ddabcb4a89976991b61b19e1447448ad5b5ef"
+"models/chosen.toml" = "a33353498ce85bba47c4b31251901fc087d422698cdc231d7ae2e1a405c24c17"

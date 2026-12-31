@@ -1,0 +1,79 @@
+Ts = 0.0025
+availability = ["measured"]
+contemporaneous = []
+format = "NonlinearIdentification"
+numeric_type = "Float64"
+schema_version = 1
+transform = "identity"
+unames = ["force"]
+uunits = ["N"]
+warmup = 13
+ynames = ["acceleration"]
+yunits = [""]
+
+[[equations]]
+coefficients = [-4.904472746329785e-6, 0.9594220441751709, -0.3878636067052162, 0.9106149467310404, -0.3043757880000525, -0.1675064900508714, -0.6948399857348281, 0.7925034406687815, -0.14827297187914804, -0.07458262773719088, 0.20401451281100766, 0.011603450633787442, -0.11533886786572188, -0.1484512047441138, 0.12223828457377064]
+condition = 14442.17565012237
+path = []
+rank = 15
+selected = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+stop = "fixed"
+
+    [[equations.terms]]
+    kind = "one"
+    [[equations.terms]]
+    channel = 1
+    kind = "y"
+    lag = 1
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 1
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 2
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 3
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 4
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 5
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 6
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 7
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 8
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 9
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 10
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 11
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 12
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 13

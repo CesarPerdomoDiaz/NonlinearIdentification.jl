@@ -1,0 +1,185 @@
+Ts = 0.0025
+availability = ["measured"]
+contemporaneous = [1]
+format = "NonlinearIdentification"
+numeric_type = "Float64"
+schema_version = 1
+transform = "identity"
+unames = ["force"]
+uunits = ["N"]
+warmup = 160
+ynames = ["acceleration"]
+yunits = [""]
+
+[[equations]]
+coefficients = [1.716726230442623, -1.00137738805839, -0.6558710961775124, 1.0974609591602913, -0.6634196701766857, 0.32909998992032696, -0.5955383882551599, 0.5628327170050617, -0.1670561016962455, -0.39533609140162396, 0.5884693826067497, -0.12543131908121893, -0.4300942488162926, 0.3264122005994105, 0.14730214886095874, -0.08242030767472458, -0.11002910899845587, -0.11803997310899492, 0.48841346367557137, -0.2683508059047822, 0.017969895278377376, -0.04447210950368642, 0.0567600500222923, -0.04880742281550447, 0.03779289797570485, -0.022617697289083832, 0.0037271762944773323, 0.007388080098321259, 0.0023655832380688347, -0.026456726296239443, 0.04813497760123269, -0.053163606978819625, 0.034518329899389605, -0.0048153692310864415, -0.015569942387347824, 0.019132857036111277, -0.018261437511731492, 0.012384442821954191, -0.001337129084556944, -0.006857078202569291, 0.003796055567995406]
+condition = nan
+path = []
+rank = -1
+selected = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41]
+stop = "specified"
+
+    [[equations.terms]]
+    channel = 1
+    kind = "y"
+    lag = 8
+    [[equations.terms]]
+    channel = 1
+    kind = "y"
+    lag = 16
+    [[equations.terms]]
+    channel = 1
+    kind = "y"
+    lag = 24
+    [[equations.terms]]
+    channel = 1
+    kind = "y"
+    lag = 32
+    [[equations.terms]]
+    channel = 1
+    kind = "y"
+    lag = 40
+    [[equations.terms]]
+    channel = 1
+    kind = "y"
+    lag = 48
+    [[equations.terms]]
+    channel = 1
+    kind = "y"
+    lag = 56
+    [[equations.terms]]
+    channel = 1
+    kind = "y"
+    lag = 64
+    [[equations.terms]]
+    channel = 1
+    kind = "y"
+    lag = 72
+    [[equations.terms]]
+    channel = 1
+    kind = "y"
+    lag = 80
+    [[equations.terms]]
+    channel = 1
+    kind = "y"
+    lag = 88
+    [[equations.terms]]
+    channel = 1
+    kind = "y"
+    lag = 96
+    [[equations.terms]]
+    channel = 1
+    kind = "y"
+    lag = 104
+    [[equations.terms]]
+    channel = 1
+    kind = "y"
+    lag = 112
+    [[equations.terms]]
+    channel = 1
+    kind = "y"
+    lag = 120
+    [[equations.terms]]
+    channel = 1
+    kind = "y"
+    lag = 128
+    [[equations.terms]]
+    channel = 1
+    kind = "y"
+    lag = 136
+    [[equations.terms]]
+    channel = 1
+    kind = "y"
+    lag = 144
+    [[equations.terms]]
+    channel = 1
+    kind = "y"
+    lag = 152
+    [[equations.terms]]
+    channel = 1
+    kind = "y"
+    lag = 160
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 0
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 8
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 16
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 24
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 32
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 40
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 48
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 56
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 64
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 72
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 80
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 88
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 96
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 104
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 112
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 120
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 128
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 136
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 144
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 152
+    [[equations.terms]]
+    channel = 1
+    kind = "u"
+    lag = 160

@@ -20,6 +20,8 @@ Evidence: **unresolved**. A register. The times are forecast horizons, not resul
 | Wiener–Hammerstein benchmark | Benchmark | used up |
 | EMPS servo axis, both records | Benchmark, [20 ms forecast](../examples/emps_forecast.jl) | used up |
 | CubeSpec fine steering mirror, all three amplitudes | Benchmark, [change of amplitude](../examples/mirror_transfer.jl) | used up |
+| F-16 ground vibration test, the eight training and six test recordings with multisines and sweeps | [Benchmark](../experiments/f16/README.md) | used up |
+| The same archive, recordings `SpecialOddMSine`, with other forces on the same aircraft | Not opened | free for one new study with its own protocol |
 | Series J gas furnace of Box and Jenkins | [27 s forecast](../examples/series_j.jl) | used up |
 | Coupled electric drives, the two records with uniform input | [100 ms forecast](COUPLED_DRIVES.md) | used up |
 | APMonitor temperature lab, two records | [12 s forecast](two_heater.md) | used up |

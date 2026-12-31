@@ -1,0 +1,55 @@
+test,model,source,rmse,failed
+FullMSine_Level2_Validation,zero,simple,0.45190288450377336,false
+FullMSine_Level2_Validation,last_value,simple,0.49529460558534427,false
+FullMSine_Level2_Validation,chosen,this study,0.09586282312816871,false
+FullMSine_Level2_Validation,best_linear,this study,0.22484683083083848,false
+FullMSine_Level2_Validation,arx_control,this study,0.3047493649344307,false
+FullMSine_Level2_Validation,arx_control_now,this study,0.30310631722171477,false
+FullMSine_Level2_Validation,linear_state_space,published,0.225,false
+FullMSine_Level2_Validation,linear_arx,published,0.289,false
+FullMSine_Level2_Validation,polynomial_narx,published,0.289,false
+FullMSine_Level4_Validation,zero,simple,0.9832998523340782,false
+FullMSine_Level4_Validation,last_value,simple,1.2180381891048961,false
+FullMSine_Level4_Validation,chosen,this study,0.218160692980161,false
+FullMSine_Level4_Validation,best_linear,this study,0.2762698806002926,false
+FullMSine_Level4_Validation,arx_control,this study,0.5432162995971445,false
+FullMSine_Level4_Validation,arx_control_now,this study,0.5370496555059054,false
+FullMSine_Level4_Validation,linear_state_space,published,0.279,false
+FullMSine_Level4_Validation,linear_arx,published,0.494,false
+FullMSine_Level4_Validation,polynomial_narx,published,0.498,false
+FullMSine_Level6_Validation,zero,simple,1.3396253705420096,false
+FullMSine_Level6_Validation,last_value,simple,1.7943598914074883,false
+FullMSine_Level6_Validation,chosen,this study,0.32100228570447514,false
+FullMSine_Level6_Validation,best_linear,this study,0.34825025100318024,false
+FullMSine_Level6_Validation,arx_control,this study,0.7002863144889683,false
+FullMSine_Level6_Validation,arx_control_now,this study,0.6908744254583532,false
+FullMSine_Level6_Validation,linear_state_space,published,0.346,false
+FullMSine_Level6_Validation,linear_arx,published,0.634,false
+FullMSine_Level6_Validation,polynomial_narx,published,0.643,false
+SineSw_Level2_Validation,zero,simple,0.2629648275785438,false
+SineSw_Level2_Validation,last_value,simple,0.26300503064106306,false
+SineSw_Level2_Validation,chosen,this study,0.06152117169105181,false
+SineSw_Level2_Validation,best_linear,this study,0.1264376755961302,false
+SineSw_Level2_Validation,arx_control,this study,0.18719502353019918,false
+SineSw_Level2_Validation,arx_control_now,this study,0.18537237481322968,false
+SineSw_Level2_Validation,linear_state_space,published,0.128,false
+SineSw_Level2_Validation,linear_arx,published,0.177,false
+SineSw_Level2_Validation,polynomial_narx,published,0.178,false
+SineSw_Level4_Validation,zero,simple,0.6188695863846073,false
+SineSw_Level4_Validation,last_value,simple,0.6188788519072534,false
+SineSw_Level4_Validation,chosen,this study,0.12874084497241378,false
+SineSw_Level4_Validation,best_linear,this study,0.13716110559933611,false
+SineSw_Level4_Validation,arx_control,this study,0.3284184269648306,false
+SineSw_Level4_Validation,arx_control_now,this study,0.32343514176567323,false
+SineSw_Level4_Validation,linear_state_space,published,0.134,false
+SineSw_Level4_Validation,linear_arx,published,0.297,false
+SineSw_Level4_Validation,polynomial_narx,published,0.298,false
+SineSw_Level6_Validation,zero,simple,0.9348867374187031,false
+SineSw_Level6_Validation,last_value,simple,0.9348867407182934,false
+SineSw_Level6_Validation,chosen,this study,0.21763407273815083,false
+SineSw_Level6_Validation,best_linear,this study,0.272849229534363,false
+SineSw_Level6_Validation,arx_control,this study,0.4577436012436091,false
+SineSw_Level6_Validation,arx_control_now,this study,0.4489153697506876,false
+SineSw_Level6_Validation,linear_state_space,published,0.258,false
+SineSw_Level6_Validation,linear_arx,published,0.404,false
+SineSw_Level6_Validation,polynomial_narx,published,0.408,false
