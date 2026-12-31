@@ -1,4 +1,5 @@
 * text=auto eol=lf
+*.py linguist-detectable=false
 *.npz binary
 *.gz binary
 *.png binary

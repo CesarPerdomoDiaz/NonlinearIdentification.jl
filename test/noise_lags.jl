@@ -1,4 +1,4 @@
-using NonlinearIdentification, Test, Random, Statistics
+using NonlinearIdentification, Test, Random
 
 @testset "Noise terms of a generated library" begin
     library = NARX(ylags = 1:2, ulags = 1:1, elags = [1, 3], basis = PolynomialBasis(2))
@@ -61,7 +61,8 @@ end
         with_noise = fit(NARX(; lags..., elags = 1:2, basis), train, ELS(selector = FROLS(max_terms = 3)))
         error_of(plain, clean), error_of(with_noise, clean)
     end
-    @test median(last.(errors)) < 0.4median(first.(errors))
+    middle(v) = sort(v)[cld(end, 2)]
+    @test middle(last.(errors)) < 0.4middle(first.(errors))
 
     function spring(id, seed; noise = 0.005)
         rng = Xoshiro(seed)

@@ -73,5 +73,8 @@ import NonlinearIdentification as NLI
 NLI.fit(NLI.NARX([NLI.Y(1), NLI.U(1)]), d)
 ```
 
+A `Model` is an equation and holds no data, so `nobs`, `r2`, `aic` and `residuals` do not work on it. Take `metrics(predict(model, d), d)` for its errors on a recording and [`innovations`](@ref)`(model, d)` for the
+errors one by one.
+
 !!! details "How well is this tested? (implemented)"
     Tests save and load models in both precisions, also in another Julia process and in Python, and use the package beside StatsBase.jl and ControlSystemIdentification.jl.

@@ -68,4 +68,5 @@ function _run_quietly(path)
     end
 end
 
-@compile_workload _run_quietly(_tutorial_path)
+# Called this way, Julia compiles the path only when it stores the result, and not when somebody loads the package without a cache.
+@compile_workload Base.invokelatest(_run_quietly, _tutorial_path)

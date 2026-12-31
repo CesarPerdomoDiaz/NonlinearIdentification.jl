@@ -261,8 +261,8 @@ module IVSafety
                 # A single pair at a small angle. The limit is eps, and rounding turns each column by eps/2.
                 v, z = ones(T, 64), T.(b)
                 weak(k) = fitrows(v .+ k * eps(T) .* z, z, z; blockrows = br)
-                @test weak(2).rank_range == 0:1 && weak(2).warnings == [:rank_ambiguous]
-                @test weak(4).rank_range == 1:1 && isempty(weak(4).warnings)
+                @test weak(2).rank_range == 0:1 && weak(2).warnings == [:rank_ambiguous, :weak_instruments]
+                @test weak(4).rank_range == 1:1 && weak(4).warnings == [:weak_instruments]
                 @test occursin("within rounding from the limit", message(() -> weak(1)))
                 @test !occursin("rounding", message(() -> fitrows(v, z, z; blockrows = br)))
                 # Both spaces and the angle are clear, but together they leave a projected design
@@ -298,7 +298,8 @@ module IVSafety
                 tiny = 2.0^-1060 * (a + 4gap * b .* (1:64 .<= 16))
                 r = flip ? fitrows(b, tiny, b; blockrows = br) : fitrows(tiny, b, 2.0^-1000 * b; blockrows = br)
                 @test r.strength ≈ gap rtol = 1.0e-3
-                @test r.rank_range == range && r.warnings == (length(range) > 1 ? [:rank_ambiguous] : Symbol[])
+                @test r.rank_range == range && setdiff(r.warnings, [:weak_instruments]) == (length(range) > 1 ? [:rank_ambiguous] : Symbol[])
+                @test :weak_instruments in r.warnings
             end
             for br in (0, 3)
                 # Two signals that are stored as the same small numbers need not be equal.
@@ -332,7 +333,7 @@ module IVSafety
             for br in (0, 3), (link, range) in ((0.25, 0:1), (0.6, 1:1))
                 r = fitrows(link * b + b .* c, Z, b; blockrows = br)
                 @test r.instrument_rank_range == 3:3 && r.strength ≈ link / hypot(1, link)
-                @test r.rank_range == range && r.warnings == (length(range) > 1 ? [:rank_ambiguous] : Symbol[])
+                @test r.rank_range == range && setdiff(r.warnings, [:weak_instruments]) == (length(range) > 1 ? [:rank_ambiguous] : Symbol[])
             end
         end
 

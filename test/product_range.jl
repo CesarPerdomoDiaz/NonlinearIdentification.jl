@@ -33,7 +33,7 @@ end
     for T in (Float32, Float64)
         @testset "Known gain and fit $T" begin
             (; trial, spec, model) = growth_case(NonlinearIdentification, T)
-            neutral = growth_case(NonlinearIdentification, T; neutral = true).record
+            neutral = growth_case(NonlinearIdentification, T; neutral = true).trial
             p = simulate(model, trial.u; history = prefix(trial, 1))
             @test p.status === :ok && p.values[1, 2] == T(77 / 64)
             @test p.values[:, 2:end] ≈ trial.y[:, 2:end] rtol = 16eps(T)

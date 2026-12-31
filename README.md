@@ -56,11 +56,12 @@ alone = simulate(model, test)
 metrics(alone, test)            # typical error 0.05, as large as the noise of the sensor
 ```
 
-Is your sensor noisier? Then add [noise terms](https://cesarperdomodiaz.github.io/NonlinearIdentification.jl/dev/guide/noise/) with `elags`.
-
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/motor-dark.svg"><img src="docs/src/assets/motor.svg" alt="The found equation lies on top of the measured speed for 40 seconds. A linear model with the same lags misses the high and the low speeds."></picture>
 </p>
+
+Is your sensor noisier? Then add [noise terms](https://cesarperdomodiaz.github.io/NonlinearIdentification.jl/dev/guide/noise/) with `elags`. In
+[this example](https://cesarperdomodiaz.github.io/NonlinearIdentification.jl/dev/guide/noise/#Find-the-terms-at-the-same-time) they cut the error to a fifteenth.
 
 ## What it can do
 
