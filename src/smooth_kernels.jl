@@ -4,11 +4,13 @@
 # weights, however long its memory is. The size of the weights, the noise, and how fast and how smoothly the kernels
 # die out follow from the data, by the largest marginal likelihood (MacKay, Neural Computation 4, 1992).
 
-# `filters` has one row for each lag and one column for each function. The first `counts[m]` of them enter the products
-# of degree `m`, and `followed[m]` is the share of a kernel of this shape that they can follow, for one factor.
+# `filters` has one row for each lag and one column for each function. For the kernels of degree `m` the first `counts[m]` of
+# them enter the products, and the first `early[m]` filter products that were formed before. `followed[m]` is the share of a
+# kernel of this shape that the products can follow, for one factor.
 struct _KernelBasis
     filters::Matrix{Float64}
     counts::Vector{Int}
+    early::Vector{Int}
     followed::Vector{Float64}
     inputs::Int
 end
@@ -22,7 +24,9 @@ function _kernel_basis(n, inputs, decay, smoothness, functions)
     counts = min.(functions, something(findfirst(>(0.9999), parts), length(parts)))
     kept = 1:counts[1]
     filters = F.vectors[:, end:-1:1][:, kept] .* sqrt.(max.(F.values[end:-1:1][kept], 0.0))' ./ sqrt(tr(P))
-    return _KernelBasis(filters, counts, parts[counts], inputs)
+    # Ten inputs have 55 products of two. Share the functions among them, or the work grows without need.
+    early = [clamp(cld(counts[1], length(_tuples(inputs, m))), counts[m], counts[1]) for m in eachindex(counts)]
+    return _KernelBasis(filters, counts, early, parts[counts], inputs)
 end
 
 # All products of `m` out of `q` signals, each once, and in how many orders each can be written.
@@ -51,15 +55,14 @@ function _kernel_columns(b, v, rows, lags)
     for m in 2:length(b.counts)
         leading = reduce(hcat, [view(z, :, 1:b.counts[m]) for z in Z])
         push!(blocks, _products(leading, _tuples(size(leading, 2), m)))
-        early = _products(v, _tuples(b.inputs, m))
-        push!(blocks, reduce(hcat, [_filtered(x, rows, lags, b.filters) for x in eachcol(early)]))
+        filters = view(b.filters, :, 1:b.early[m])
+        push!(blocks, reduce(hcat, [_filtered(x, rows, lags, filters) for x in eachcol(_products(v, _tuples(b.inputs, m)))]))
     end
     return blocks
 end
 function _group_sizes(b)
-    r = size(b.filters, 2)
-    higher = [[length(_tuples(b.inputs * b.counts[m], m)), r * length(_tuples(b.inputs, m))] for m in 2:length(b.counts)]
-    return reduce(vcat, higher; init = [r * b.inputs])
+    higher = [[length(_tuples(b.inputs * b.counts[m], m)), b.early[m] * length(_tuples(b.inputs, m))] for m in 2:length(b.counts)]
+    return reduce(vcat, higher; init = [b.counts[1] * b.inputs])
 end
 # Which weights belong to each group, and to each degree.
 function _groups(b)
@@ -92,6 +95,7 @@ _whitened(x::AbstractMatrix, correlation) = x[2:end, :] .- correlation .* view(x
 _whitened(x::AbstractVector, correlation) = x[2:end] .- correlation .* view(x, 1:(length(x) - 1))
 function _kernel_moments(b, lags, blocks, correlation)
     p = sum(_group_sizes(b))
+    p <= 5000 || throw(ArgumentError("this series has $p weights, too many. Take a lower degree or fewer functions, as in SmoothDecay(functions=(100, 15, 5))"))
     G, sums, c = zeros(p, p), zeros(p), zeros(p)
     yy = ysum = mass = 0.0
     for d in blocks
@@ -118,6 +122,7 @@ end
 # Weights of each group are drawn from a normal distribution of one size. Find these sizes and that of the noise by the
 # fixed point of MacKay. Return the weights, a root of their covariance and the logarithm of the evidence.
 function _shrink(M, groups; steps = 200, tolerance = 0.001)
+    M.yy > 0 || return (; w = zero(M.b), root = zero(M.G), noise = 0.0, score = Inf)
     n, energy = M.n - 1, diag(M.G)
     sizes = [(t = sum(view(energy, g)); t > 0 ? M.yy / (2length(groups) * t) : 0.0) for g in groups]
     noise, score = 0.1M.yy / n, -Inf
@@ -125,7 +130,7 @@ function _shrink(M, groups; steps = 200, tolerance = 0.001)
     while true
         foreach((g, s) -> spread[g] .= sqrt(s), groups, sizes)
         # Below this level rounding decides, also in a recording without noise.
-        noise = max(noise, 64eps() * dot(energy, spread .^ 2), floatmin())
+        noise = max(noise, (64 + length(spread)) * eps() * dot(energy, spread .^ 2), floatmin())
         F = cholesky!(Symmetric(spread .* M.G .* spread' + noise * I))
         w = spread .* (F \ (spread .* M.b))
         explained = dot(w, M.b)
@@ -168,12 +173,12 @@ function _kernel_gram(b, m)
     late = _tuples(b.inputs * q, m)
     diagonal = [prod(a -> energy[mod1(a, q)], t) for t in late]
     m == 1 && return Matrix(Diagonal(diagonal))
-    early = _tuples(b.inputs, m)
-    G = Matrix(Diagonal([diagonal; repeat(energy, length(early))]))
+    early, r = _tuples(b.inputs, m), b.early[m]
+    G = Matrix(Diagonal([diagonal; repeat(energy[1:r], length(early))]))
     for (i, t) in enumerate(late), (j, s) in enumerate(early)
         fld1.(t, q) == s || continue
-        columns = length(late) .+ ((j - 1) * length(energy) .+ eachindex(energy))
-        G[i, columns] = B' * [prod(a -> B[l, mod1(a, q)], t) for l in axes(B, 1)] .* sqrt(_orders(t) / _orders(s))
+        columns = length(late) .+ ((j - 1) * r .+ (1:r))
+        G[i, columns] = B[:, 1:r]' * [prod(a -> B[l, mod1(a, q)], t) for l in axes(B, 1)] .* sqrt(_orders(t) / _orders(s))
         G[columns, i] = G[i, columns]
     end
     return G
@@ -193,11 +198,10 @@ end
 # latter has the function as its first index.
 function _kernel_arrays(b, w)
     groups, _ = _groups(b)
-    r = size(b.filters, 2)
     late = Any[_symmetric(w[groups[max(1, 2m - 2)]], _tuples(b.inputs * b.counts[m], m), b.inputs * b.counts[m], m) for m in eachindex(b.counts)]
-    early = Any[zeros(r, b.inputs)]
+    early = Any[zeros(b.early[1], b.inputs)]
     for m in 2:length(b.counts)
-        rows = [_symmetric(x, _tuples(b.inputs, m), b.inputs, m) for x in eachrow(reshape(w[groups[2m - 1]], r, :))]
+        rows = [_symmetric(x, _tuples(b.inputs, m), b.inputs, m) for x in eachrow(reshape(w[groups[2m - 1]], b.early[m], :))]
         push!(early, stack(rows; dims = 1))
     end
     return late, early
@@ -219,13 +223,13 @@ function _shift_level(b, offset, late, early, shift)
     sums = vec(sum(b.filters; dims = 1))
     late, early, old = copy.(late), copy.(early), (late, early)
     for m in eachindex(b.counts)
-        q = b.counts[m]
+        q, r = b.counts[m], b.early[m]
         constant = vec(sums[1:q] .* shift')
-        offset += only(_contract(old[1][m], constant, m)) + dot(sums, _contract(old[2][m], shift, m))
+        offset += only(_contract(old[1][m], constant, m)) + dot(sums[1:r], _contract(old[2][m], shift, m))
         for j in 1:(m - 1)
             places = [(i - 1) * b.counts[j] + f for i in 1:b.inputs for f in 1:q]
             late[j][ntuple(_ -> places, j)...] .+= binomial(m, j) .* _contract(old[1][m], constant, m - j)
-            early[j] .+= binomial(m, j) .* _contract(old[2][m], shift, m - j)
+            early[j][1:r, ntuple(_ -> :, j)...] .+= binomial(m, j) .* _contract(old[2][m], shift, m - j)
         end
     end
     return offset, late, early
@@ -243,7 +247,7 @@ function _kernel_values(b, late, early, inputs, rows)
     m = length(inputs)
     q, B = b.counts[m], b.filters[rows, :]
     A = _expand(late[m][ntuple(j -> (inputs[j] - 1) * q .+ (1:q), m)...], B[:, 1:q])
-    for (l, x) in enumerate(B * early[m][:, inputs...])
+    for (l, x) in enumerate(B[:, 1:b.early[m]] * early[m][:, inputs...])
         A[ntuple(_ -> l, m)...] += x
     end
     return A

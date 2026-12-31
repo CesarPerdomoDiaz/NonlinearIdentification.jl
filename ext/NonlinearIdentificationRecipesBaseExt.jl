@@ -115,8 +115,9 @@ end
 # `output`, `inputs` and `lags` mean the same as for `kernel`. Without `lags` the picture ends where the kernels have died out.
 @recipe function f(m::NI.VolterraModel)
     output, inputs, lags = pop!(plotattributes, :output, 1), pop!(plotattributes, :inputs, (1, 1)), pop!(plotattributes, :lags, nothing)
-    first_lag, last_lag = extrema(m.ulags)
-    shown = isnothing(lags) ? (first_lag:min(last_lag, first_lag + ceil(Int, 5m.series[output].decay))) : lags
+    NI._check_output(m, output)
+    # A little more than the memory, so that the end can be seen.
+    shown = isnothing(lags) ? (first(m.ulags):clamp(ceil(Int, 1.5m.series[output].memory), first(m.ulags), last(m.ulags))) : lags
     layout := (1, min(m.degree, 2))
     time = shown .* m.Ts
     for i in eachindex(m.unames)

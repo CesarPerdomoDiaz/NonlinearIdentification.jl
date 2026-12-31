@@ -8,9 +8,10 @@ A Volterra series: the output is a weighted sum of the last inputs, of the produ
 Take it for a system that forgets its past and whose equation you do not know. See [Describe a system by its response](@ref).
 
 # Keywords
-- `ulags=1:200`: how far to look back, in samples. All lags of the range are used, for every input. Take it longer than the system remembers, since the fit finds out how fast the kernels die out.
+- `ulags`: how far to look back, in samples, as in `ulags=1:200`. You must give it. All lags of the range are used, for every input. Take it longer than the system remembers, since the fit finds out how fast the kernels die out. If the
+  output starts to react only after a dead time, begin behind it.
 - `degree`: 1 for a linear response, 2 with the products of two inputs, 3 with those of three.
-- `contemporaneous=1` allows input 1 of the same instant, so that `ulags` can begin at 0. Name all inputs.
+- `contemporaneous=1` allows input 1 of the same instant, so that `ulags` can begin at 0. Name all inputs. Never do this if a controller computes the input from the output, because the fit then finds the controller.
 - `warmup`: leave out at least so many samples at the start of each recording, as in [`NARX`](@ref).
 """
 struct Volterra
@@ -37,10 +38,10 @@ How [`fit`](@ref) estimates a [`Volterra`](@ref) series: with kernels that die o
 recording itself, by the largest marginal likelihood. No data have to be held back for it.
 
 # Keywords
-- `decay`, `smoothness`: set one of them yourself, in samples. After `decay` samples a kernel is down to about a third, and lags that are `smoothness` samples apart are still alike.
-- `functions`: a kernel is a sum of this many smooth functions, for degree 1, 2 and 3, shared among the inputs from degree 2 on. More of them resolve finer detail and take more time.
+- `decay`, `smoothness`: what the fit expects of a kernel, in samples, if you want to set it yourself. The expected size falls to a third in `decay` samples, and lags that are `smoothness` samples apart are still alike.
+- `functions`: a kernel is a sum of at most this many smooth functions, for degree 1, 2 and 3. Several inputs share them. More of them take more time and seldom help.
 
-After Birpoutsoukis, Marconato, Lataire and Schoukens, [2017](https://doi.org/10.1016/j.automatica.2017.04.014).
+The idea is that of Birpoutsoukis, Marconato, Lataire and Schoukens, [2017](https://doi.org/10.1016/j.automatica.2017.04.014).
 """
 struct SmoothDecay
     decay::Union{Nothing, Float64}
@@ -62,7 +63,7 @@ struct VolterraSeries
     basis::_KernelBasis
     offset::Float64
     weights::Vector{Float64}
-    decay::Float64
+    memory::Int
     smoothness::Float64
     correlation::Float64
     noise::Float64
@@ -77,8 +78,12 @@ end
 A fitted [`Volterra`](@ref) series. Print it for a summary, read its kernels with [`kernel`](@ref), draw them with `plot(model)`, and use it with [`predict`](@ref), [`simulate`](@ref), [`forecast`](@ref) and
 [`scorecard`](@ref) like an equation.
 
-- `series`: for each output an object with these fields. `share`: how much each degree moves the output, relative to the movement of the output. `uncertainty`: the likely error of the kernels of each degree, relative to
-  their size, so 0.1 means 10 %. `noise`: the typical size of what the model does not explain. `decay` and `smoothness`, as in [`SmoothDecay`](@ref). `warnings`: see [Warnings and what to do](@ref).
+- `series`: for each output an object with these fields.
+  - `share`: how much each degree moves the output, relative to the movement of the output.
+  - `uncertainty`: the likely error of the kernels of each degree, relative to their size, so 0.1 means 10 %.
+  - `noise`: the typical size of what the model does not explain, in the unit of the output. `correlation`: how alike two neighbouring errors are, from 0 to 1.
+  - `memory`: the lag after which less than 1 % of the squared kernels is left.
+  - `warnings`: see [Warnings and what to do](@ref).
 - `ulags`, `degree`: as in [`Volterra`](@ref). `warmup`: how many earlier inputs the model needs.
 - `ucenter`: the level of each input around which the kernels are written, its mean in the fit. `urange`: the smallest and largest value of each input in the fit.
 - `Ts`, `ynames`, `unames`, `yunits`, `uunits`, `availability` and `contemporaneous`: the channels, as in [`Model`](@ref).
@@ -148,6 +153,8 @@ function _fit_volterra(spec, records, method; weighting = :rows)
     ds = _records(records)
     _, w = _resolve(spec, first(ds))
     all(d -> length(d) > w + 1, ds) || throw(ArgumentError("a record is too short for this memory" * _short_hint(ds, w + 2)))
+    usable = sum(d -> length(d) - w - 1, ds)
+    usable >= 30 || throw(EstimationError(:unidentified, "only $usable samples are left after the first $(w + 1) of each recording, 30 are the least. Record longer, or take fewer lags"))
     scaling, ignored = _channel_scaling(ds)
     all(i -> scaling.uscale[i] == 1 && all(d -> allequal(view(d.u, i, :)), ds), eachindex(scaling.unames)) &&
         throw(EstimationError(:unidentified, "the input never changes, so its effect cannot be seen"))
@@ -163,8 +170,8 @@ end
 
 _standardized(u, center, scale) = (Float64.(u) .- center) ./ scale
 
-# Shared among the inputs, so that a second input does not multiply the number of products by four.
-_function_counts(method, degree, nu) = [m == 1 ? method.functions[1] : max(1, cld(method.functions[m], nu)) for m in 1:degree]
+# Shared among the inputs, or the work would explode with their number.
+_function_counts(functions, nu) = [m == 1 ? max(min(f, 25), cld(f, nu)) : cld(f, nu) for (m, f) in enumerate(functions)]
 
 const _KERNEL_ROWS = 2048
 const _SEARCH_ROWS = 10_000
@@ -184,41 +191,82 @@ end
 function _fit_series(spec, ds, method, weighting, scaling, w, j)
     lags, nu = spec.ulags, length(scaling.unames)
     blocks = _kernel_blocks(ds, weighting, scaling, w, j)
-    counts = _function_counts(method, spec.degree, nu)
+    counts = _function_counts(method.functions[1:spec.degree], nu)
+    fitted = _choose_fit(method, lags, nu, counts, blocks)
+    b, w = fitted.basis, fitted.found.w
+    similar = _similarity(fitted.errors)
+    white = [_whitened(e, similar) for e in fitted.errors]
+    energy = _energy_by_lag(b, w)
+    memory = first(lags) - 1 + something(findfirst(>=(0.99sum(energy)), cumsum(energy)), length(lags))
+    center, scale = scaling.ycenter[j], scaling.yscale[j]
+    s = VolterraSeries(
+        b, center + scale * fitted.offset, scale .* w, memory, fitted.smoothness, similar, scale * _unexplained(fitted),
+        _spread_of_columns(fitted.parts), _kernel_uncertainty(b, fitted.found), Symbol[]
+    )
+    append!(s.warnings, _volterra_warnings(s, lags, blocks, white, energy, _unexplained(fitted)))
+    return s
+end
+
+# Neighbouring errors can be alike for two reasons. If the noise changes slowly, a fit that allows for it finds much better
+# kernels. If the model misses something that the inputs do, the same fit takes the effect for noise and bends the kernels, and a
+# plain fit is the better choice. Free runs over samples that were held back tell the two cases apart.
+function _choose_fit(method, lags, nu, counts, blocks)
+    n = length(lags)
     # Some 10,000 samples from all over the recordings are enough to find the settings.
     part = blocks[1:max(1, fld(sum(d -> length(d.samples), blocks), _SEARCH_ROWS)):end]
-    decay, smoothness, correlation = _kernel_settings(method, spec, nu, counts, part)
+    score = _settings_score(method, lags, nu, counts, part)
+    start = _coarse_shape(shape -> score(shape, 0.0), n)
+    correlation = _coarse_correlation(c -> score(start, c))
+    shape = _fine_shape(x -> score(x, correlation), n, start)
+    correlation = _fine_correlation(c -> score(shape, c), correlation)
+    estimate(shape, correlation, data) = _fit_kernels(_given(method, shape), correlation, lags, nu, counts, data)
+    correlation > 0.2 || return estimate(shape, correlation, blocks)
+    plain = _fine_shape(x -> score(x, 0.0), n, start)
+    first_half, second_half = _halves(blocks)
+    missed(shape, correlation) = _root_mean_square(_free_run(estimate(shape, correlation, first_half), lags, second_half).errors)
+    return missed(shape, correlation) > 1.2missed(plain, 0.0) ? estimate(plain, 0.0, blocks) : estimate(shape, correlation, blocks)
+end
+function _halves(blocks)
+    cut(d) = fld(first(d.samples) + last(d.samples), 2)
+    part(d, samples) = _KernelBlock(d.v, d.y, samples, d.weight)
+    long = filter(d -> length(d.samples) > 1, blocks)
+    return [part(d, first(d.samples):cut(d)) for d in long], [part(d, (cut(d) + 1):last(d.samples)) for d in long]
+end
+_given(method, shape) = (something(method.decay, shape[1]), something(method.smoothness, shape[2]))
+
+# Fewer products are enough to find the shape, and much faster. A difference of 0.05 in the logarithm of the likelihood
+# decides nothing.
+function _settings_score(method, lags, nu, counts, blocks)
+    few = min.(counts, _function_counts((100, 15, 7)[1:length(counts)], nu))
+    known = Dict{NTuple{3, Float64}, Float64}()
+    return function (shape, correlation)
+        shape = _given(method, shape)
+        return get!(known, (shape..., correlation)) do
+            b = _kernel_basis(length(lags), nu, shape..., few)
+            _shrink(_kernel_moments(b, lags, blocks, correlation), first(_groups(b)); tolerance = 0.05).score
+        end
+    end
+end
+
+function _fit_kernels((decay, smoothness), correlation, lags, nu, counts, blocks)
     basis = _kernel_basis(length(lags), nu, decay, smoothness, counts)
     M = _kernel_moments(basis, lags, blocks, correlation)
     found = _shrink(M, first(_groups(basis)))
     offset = (M.ymean - dot(M.means, found.w)) / (1 - correlation)
-    parts = [_degree_response(basis, found.w, d.v, (first(d.samples) - 1):last(d.samples), lags) for d in blocks]
-    errors = [_whitened(d.y[(first(d.samples) - 1):last(d.samples)] .- offset .- vec(sum(p; dims = 2)), correlation) for (d, p) in zip(blocks, parts)]
-    center, scale, rest = scaling.ycenter[j], scaling.yscale[j], sqrt(found.noise / (1 - correlation^2))
-    s = VolterraSeries(
-        basis, center + scale * offset, scale .* found.w, decay, smoothness, correlation, scale * rest,
-        _spread_of_columns(parts), _kernel_uncertainty(basis, found), Symbol[]
-    )
-    append!(s.warnings, _volterra_warnings(s, lags, blocks, errors, rest))
-    return s
+    return _free_run((; basis, found, offset, smoothness, correlation), lags, blocks)
 end
-
-# Fewer products are enough to find the shape, and much faster. The shape and the correlation of the errors depend on each
-# other, so look at each of them twice.
-function _kernel_settings(method, spec, nu, counts, blocks)
-    n = length(spec.ulags)
-    few = min.(counts, (100, cld(15, nu), cld(7, nu))[1:length(counts)])
-    given(shape) = (something(method.decay, shape[1]), something(method.smoothness, shape[2]))
-    # A difference of 0.05 in the logarithm of the likelihood decides nothing.
-    function score(shape, correlation)
-        b = _kernel_basis(n, nu, given(shape)..., few)
-        return _shrink(_kernel_moments(b, spec.ulags, blocks, correlation), first(_groups(b)); tolerance = 0.05).score
-    end
-    fixed = !isnothing(method.decay) && !isnothing(method.smoothness)
-    shape = fixed ? (1.0, 1.0) : _coarse_shape(x -> score(x, 0.0), n)
-    correlation = _coarse_correlation(c -> score(shape, c))
-    fixed || (shape = _fine_shape(x -> score(x, correlation), n, shape))
-    return given(shape)..., _fine_correlation(c -> score(shape, c), correlation)
+# What each degree adds, and the errors of the sum, for each block with the sample before the first.
+function _free_run(fitted, lags, blocks)
+    around(d) = (first(d.samples) - 1):last(d.samples)
+    parts = [_degree_response(fitted.basis, fitted.found.w, d.v, around(d), lags) for d in blocks]
+    errors = [d.y[around(d)] .- fitted.offset .- vec(sum(p; dims = 2)) for (d, p) in zip(blocks, parts)]
+    return (; fitted..., parts, errors)
+end
+_root_mean_square(errors) = sqrt(sum(e -> sum(abs2, e), errors) / sum(length, errors))
+# The errors of the fit are a little too small, because the weights have adapted to them. The size of the noise allows for it.
+function _unexplained(fitted)
+    white = _root_mean_square([_whitened(e, fitted.correlation) for e in fitted.errors])
+    return white > 0 ? _root_mean_square(fitted.errors) * sqrt(fitted.found.noise) / white : 0.0
 end
 
 # The standard deviation of each column. The output has been standardized, so this is a share of its movement.
@@ -265,8 +313,9 @@ end
 The kernel of a [`VolterraModel`](@ref) as an array with one index for each factor. The first entry belongs to the first lag of `lags`.
 
 - `kernel(model, 0)` is a number, the output while all inputs rest at their level `around`.
-- `kernel(model, 1)` is a vector, the response to a short push: how much one unit of the input adds to the output so many samples later.
-- `kernel(model, 2)` is a symmetric matrix, the extra response if two pushes meet.
+- `kernel(model, 1)` is a vector, the response to a small push for one sample: what it adds to the output so many samples later, for each unit of the input.
+- `kernel(model, 2)` is a symmetric matrix. Two pushes of the size `p` and `q` that lie `a` and `b` samples back add `2h2[a, b]*p*q` to the sum of their responses, since `(a, b)` and `(b, a)` both count. The diagonal belongs to a single
+  push, which adds `h2[a, a]*p^2`.
 
 The model is the sum over all entries: `y[k] = h0 + sum(h1[a] * x[k-a]) + sum(h2[a, b] * x[k-a] * x[k-b])`, where `x` is the input minus `around`, by default its mean in the fit. The same series can be written around any other
 level, and `around=0` gives the form of the textbooks. The unit is that of the output divided by those of the inputs.
@@ -277,7 +326,7 @@ With several inputs `inputs=(1, 2)` asks for the products of input 1 and input 2
 """
 function kernel(m::VolterraModel, degree::Integer; inputs = ones(Int, degree), output::Integer = 1, around = m.ucenter, lags = m.ulags)
     0 <= degree <= m.degree || throw(ArgumentError("this series has the kernels 0 to $(m.degree)"))
-    checkbounds(Bool, m.series, output) || throw(ArgumentError("the model has $(length(m.series)) outputs"))
+    _check_output(m, output)
     length(inputs) == degree && all(i -> i in eachindex(m.unames), inputs) ||
         throw(ArgumentError("give one input for each of the $degree factors, as in inputs=$(Tuple(ones(Int, degree)))"))
     lags isa AbstractUnitRange && !isempty(lags) && issubset(lags, m.ulags) || throw(ArgumentError("choose lags within $(m.ulags)"))
@@ -292,9 +341,10 @@ function kernel(m::VolterraModel, degree::Integer; inputs = ones(Int, degree), o
     return _kernel_values(s.basis, late, early, inputs, lags .- (first(m.ulags) - 1)) ./ unit
 end
 
+_check_output(m, output) = output in eachindex(m.series) || throw(ArgumentError("the model has $(length(m.series)) output$(length(m.series) == 1 ? "" : "s")"))
 function _warn_level(m, level)
     far = [i for (i, (x, (lo, hi))) in enumerate(zip(level, m.urange)) if !(lo - (hi - lo) / 10 <= x <= hi + (hi - lo) / 10)]
-    return isempty(far) || @warn "In the fit $(join(m.unames[far], ", ")) never came near the level around which you ask for the kernels. They are an extrapolation" maxlog = 3
+    return isempty(far) || @warn "In the fit $(join(m.unames[far], ", ")) never came near the level around which you ask for the kernels. They are an extrapolation"
 end
 
 coef(m::VolterraModel) = throw(ArgumentError("a Volterra series has kernels instead of a list of coefficients, see kernel(model, 1) to kernel(model, $(m.degree))"))
@@ -302,18 +352,22 @@ coefnames(m::VolterraModel) = coef(m)
 
 # --- Doubts about a fit ---
 
-function _volterra_warnings(s, lags, blocks, errors, rest)
+# `white` has the errors without what they have in common with their neighbours, and `rest` is the size of the errors relative
+# to the output. Below one percent they do not matter.
+function _volterra_warnings(s, lags, blocks, white, energy, rest)
     found, b, degree = Symbol[], s.basis, length(s.share)
     # A degree that hardly moves the output may well be uncertain.
     uncertain = any(s.uncertainty[s.share .> 0.1maximum(s.share)] .> 0.5)
     (uncertain || _directions(b, lags, blocks) < min(5, b.counts[1])) && push!(found, :weak_excitation)
     degree > 1 && any(i -> _few_levels(blocks, i, degree), 1:b.inputs) && push!(found, :few_levels)
-    # Errors that hardly change from sample to sample look as if the output never forgot an input. Below one percent of the
-    # output they do not matter.
+    # Errors that hardly change from sample to sample look as if the output never forgot an input.
     endless = s.correlation > 0.99 && rest > 0.01
-    (endless || _tail_share(b, s.weights) > 0.005 || _older_inputs_act(blocks, errors, last(lags))) && push!(found, :short_memory)
+    tail = sum(energy[(end - fld(length(energy), 10) + 1):end]) > 0.005sum(energy)
+    (endless || tail || _others_act(blocks, white, last(lags) .+ (1:10), 60)) && push!(found, :short_memory)
     _rough(b, s.smoothness) && push!(found, :rough_kernel)
-    rest > 0.01 && _similarity(errors) > 0.3 && push!(found, :dependent_errors)
+    s.correlation > 0.3 && rest > 0.01 && push!(found, :dependent_errors)
+    # The past cannot depend on inputs that come later, unless these answer it.
+    first(lags) <= 1 && _others_act(blocks, white, -10:-1, 100) && push!(found, :feedback)
     return found
 end
 
@@ -324,8 +378,8 @@ function _rough(b, smoothness)
     return lost > (smoothness < 1 ? 0.02 : 0.1)
 end
 
-# How alike neighbouring errors still are, after the correlation that the fit allowed for.
-_similarity(errors) = abs(sum(e -> dot(view(e, 1:(length(e) - 1)), view(e, 2:length(e))), errors)) / max(sum(e -> sum(abs2, e), errors), floatmin())
+# How alike neighbouring errors are, between 0 and 1.
+_similarity(errors) = clamp(sum(e -> dot(view(e, 1:(length(e) - 1)), view(e, 2:length(e))), errors) / max(sum(e -> sum(abs2, e), errors), floatmin()), 0.0, 1.0)
 
 # In how many independent ways did an input move, as the kernel sees it? A sine has two, noise as many as there are functions.
 function _directions(b, lags, blocks)
@@ -337,30 +391,30 @@ function _directions(b, lags, blocks)
     end
 end
 
-# Do inputs from before the memory, or their squares, still explain a part of the errors? Look at the next ten lags. The output
-# has been standardized, so an effect below 0.0001 in the square moves it by less than one percent.
-function _older_inputs_act(blocks, errors, memory)
+# Do inputs at other lags, or their squares, still explain a part of the errors? The output has been standardized, so an effect
+# below 0.0001 in the square moves it by less than one percent.
+function _others_act(blocks, errors, lags, surprise)
     n, size = sum(length, errors), sum(e -> sum(abs2, e), errors)
     return any(Iterators.product(axes(first(blocks).v, 1), 1:2)) do (i, power)
-        share = sum(lag -> _explained(blocks, errors, i, power, lag), (memory + 1):(memory + 10)) / max(size, floatmin())
-        # Chance alone gives 10/n, and seldom more than five times that if the input changes slowly.
-        share > max(0.02, 60 / n) && share * size / n > 1.0e-4
+        share = sum(lag -> _explained(blocks, errors, i, power, lag), lags) / max(size, floatmin())
+        # Chance alone gives 10/n for ten lags, and more if the input changes slowly.
+        share > max(0.02, surprise / n) && share * size / n > 1.0e-4
     end
 end
-# How much of the squared errors one older input explains.
+# How much of the squared errors the input at one other lag explains.
 function _explained(blocks, errors, i, power, lag)
-    product = older = 0.0
+    product = other = 0.0
     for (d, e) in zip(blocks, errors), (k, x) in zip(d.samples, e)
-        k > lag || continue
+        1 <= k - lag <= size(d.v, 2) || continue
         z = d.v[i, k - lag]^power - (power - 1)
         product += x * z
-        older += z^2
+        other += z^2
     end
-    return product^2 / max(older, floatmin())
+    return product^2 / max(other, floatmin())
 end
 
-# The share of the squared kernels that lies in the last tenth of the memory.
-function _tail_share(b, w)
+# The squares of the kernels, summed for each lag.
+function _energy_by_lag(b, w)
     n = size(b.filters, 1)
     late, early = _kernel_arrays(b, w)
     energy = zeros(n)
@@ -368,7 +422,7 @@ function _tail_share(b, w)
         energy .+= abs2.(_kernel_values(b, late, early, (i,), 1:n))
         length(late) > 1 && (energy .+= vec(sum(abs2, _kernel_values(b, late, early, (i, i), 1:n); dims = 2)))
     end
-    return sum(energy[(n - fld(n, 10) + 1):n]) / max(sum(energy), floatmin())
+    return energy
 end
 
 # Two levels of an input cannot show a square: with u either 0 or 1, u^2 is u. Is the highest power a sum of the lower ones?

@@ -14,6 +14,13 @@ module VolterraSystems
     push(n) = slow([0.0; 0.0; 1.0; zeros(n)])[4:(n + 3)]
     curve_after(u) = (x = slow(u); x .+ 0.3 .* x .^ 2)        # memory first: kernel 2 is 0.3 g g'
     curve_before(u) = slow(u .+ 0.5 .* u .^ 2)                # curve first: kernel 2 is diagonal
+    function drifting(rng, n, a = 0.98)
+        e = zeros(n)
+        for k in 2:n
+            e[k] = a * e[k - 1] + sqrt(1 - a^2) * randn(rng)
+        end
+        return e
+    end
     spread(x) = sqrt(sum(abs2, x .- sum(x) / length(x)) / length(x))
     function noisy(system, seed; n = 1500, level = 0.1, input = randn, id = "run $seed")
         rng = Xoshiro(seed)
@@ -47,16 +54,16 @@ warned(m, name) = name in m.series[1].warnings
 end
 
 @testset "A linear response agrees with a ridge fit written by hand" begin
-    d = VS.noisy(VS.slow, 4; n = 300, level = 0.3)
+    quick(u) = accumulate((y, x) -> 0.6y + x, [0; u[1:(end - 1)]])
+    d = VS.noisy(quick, 4; n = 300, level = 0.3)
     m = fit(Volterra(ulags = 1:20, degree = 1), d, SmoothDecay(decay = 10, smoothness = 30))
     s = m.series[1]
     # The same estimate as the conditional mean of a normal distribution, with all lags and without any filter.
-    a, r, rho = s.decay, s.smoothness, s.correlation
-    P = [exp(-(i + j) / a - abs(i - j) / r) for i in 0:19, j in 0:19]
-    x = [d.u[1, k - l] for k in 21:300, l in 1:20]
-    X, y = x[2:end, :] .- rho .* x[1:(end - 1), :], d.y[1, 22:300] .- rho .* d.y[1, 21:299]
+    @test s.correlation < 0.2
+    P = [exp(-(i + j) / 10 - abs(i - j) / 30) for i in 0:19, j in 0:19]
+    X, y = [d.u[1, k - l] for k in 22:300, l in 1:20], d.y[1, 22:300]
     X, y = X .- sum(X; dims = 1) ./ length(y), y .- sum(y) / length(y)
-    noise = s.noise^2 * (1 - rho^2)
+    noise = s.noise^2
     # Only the size of the prior is found by the fit. Take the one for which the evidence is largest.
     evidence(c) = (S = Symmetric(c .* X * P * X' + noise * I); -logdet(S) - dot(y, S \ y))
     c = argmax(evidence, exp.(range(-12, 5; length = 2000)))
@@ -107,6 +114,14 @@ end
         @test dot(w[g], NonlinearIdentification._kernel_gram(b, degree), w[g]) ≈
             sum(t -> sum(abs2, NonlinearIdentification._kernel_values(b, arrays..., t, 1:5)), all_inputs)
     end
+    # With more lags the products of two inputs get fewer functions of their own. The formula still holds.
+    long = fit(Volterra(ulags = 1:30), d, SmoothDecay(decay = 20, smoothness = 5))
+    @test long.series[1].basis.early[2] < long.series[1].basis.early[1]
+    level = [0.2, 0.9]
+    x = [u[i, 100 - l] - level[i] for l in 1:30, i in 1:2]
+    total = kernel(long, 0; around = level) + sum(dot(kernel(long, 1; around = level, inputs = (i,)), x[:, i]) for i in 1:2) +
+        sum(dot(x[:, i], kernel(long, 2; around = level, inputs = (i, j)), x[:, j]) for i in 1:2, j in 1:2)
+    @test total ≈ predict(long, d).values[1, 100]
     # An output in other units has the same kernels in these units.
     other = Experiment(1000 .* d.y, d.u ./ 100, 0.5)
     @test kernel(fit(Volterra(ulags = 1:5, degree = 3), other), 2) ≈ 1.0e7 .* kernel(m, 2) rtol = 1.0e-4
@@ -215,23 +230,65 @@ end
     taps(u) = [k > 50 ? u[k - 3] * u[k - 45] + u[k - 20] : 0.0 for k in eachindex(u)]
     @test warned(fit(spec, VS.noisy(taps, 65)), :rough_kernel)
     @test_throws EstimationError fit(spec, Experiment(good.y, ones(1, 1500), 0.1))
+    # Hardly longer than the memory: a clear answer instead of a failed factorization.
+    held = repeat([1.0, 2.0, 0.5, 3.0], inner = 12)
+    @test_throws "30 are the least" fit(Volterra(ulags = 1:25), Experiment(randn(Xoshiro(1), 48), held, 1.0))
+    @test fit(Volterra(ulags = 1:10), Experiment(randn(Xoshiro(1), 48), held, 1.0)) isa VolterraModel
+    # A constant output has nothing to explain and nothing to warn of.
+    flat = fit(Volterra(ulags = 1:10, degree = 1), Experiment(fill(2.0, 1500), good.u[1, :], 0.1))
+    @test all(iszero, kernel(flat, 1)) && kernel(flat, 0) == 2 && flat.series[1].noise == 0
     @test_throws "needs an input" fit(spec, Experiment(good.y, 0.1))
-    @test (@test_logs (:warn, r"never came near") kernel(fit(Volterra(ulags = 1:20, degree = 1), good), 1; around = 50)) isa Vector
+    m = fit(Volterra(ulags = 1:20, degree = 1), good)
+    for _ in 1:4
+        @test (@test_logs (:warn, r"never came near") kernel(m, 1; around = 50)) isa Vector
+    end
 end
 
 @testset "Noise that changes slowly" begin
-    function drifting(rng, n)
-        e = zeros(n)
-        for k in 2:n
-            e[k] = 0.98e[k - 1] + sqrt(1 - 0.98^2) * randn(rng)
-        end
-        return e
-    end
     clean = VS.noisy(VS.curve_after, 71; level = 0)
-    d = Experiment(clean.y .+ 0.3VS.spread(vec(clean.y)) .* drifting(Xoshiro(72), 1500)', clean.u, 0.1)
+    d = Experiment(clean.y .+ 0.3VS.spread(vec(clean.y)) .* VS.drifting(Xoshiro(72), 1500)', clean.u, 0.1)
     m = fit(Volterra(ulags = 1:60), d)
-    @test m.series[1].correlation > 0.9
+    @test m.series[1].correlation > 0.9 && warned(m, :dependent_errors)
     @test distance(kernel(m, 1), VS.push(60)) < 0.06
+end
+
+# What the model leaves out must not pass for slow noise, or it bends the kernels.
+@testset "Effects that the model cannot have" begin
+    steps(rng, n) = repeat(randn(rng, n ÷ 5); inner = 5)
+    better(m, d, spec) = (
+        test = VS.noisy(VS.slow, 99; level = 0, input = steps, id = "test");
+        line = fit(spec, d); only(metrics(simulate(m, test), test)).fit - only(metrics(simulate(line, test), test)).fit
+    )
+    # The last four inputs are left out, as in a forecast five steps ahead. Least squares on the same lags is no worse off.
+    d = VS.noisy(VS.slow, 101; input = steps)
+    m = fit(Volterra(ulags = 5:60, degree = 1), d)
+    @test better(m, d, NARX(ylags = Int[], ulags = 5:60)) > -3 && warned(m, :dependent_errors)
+    # A relay and play in a gear depend on the way that led there.
+    relay(u) = (s = -1.0; VS.slow([s = x > 1 ? 1.0 : x < -1 ? -1.0 : s for x in u]))
+    play(u) = (z = 0.0; VS.slow([z = clamp(z, x - 0.5, x + 0.5) for x in u]))
+    for (system, degree) in ((relay, 3), (play, 2))
+        m = fit(Volterra(ulags = 1:60; degree), VS.noisy(system, 102; level = 0.05))
+        test = VS.noisy(system, 103; level = 0, id = "test")
+        @test warned(m, :dependent_errors) && only(metrics(simulate(m, test), test)).fit > 5
+    end
+end
+
+@testset "A controller answers the output" begin
+    function loop(seed; gain, n = 2000)
+        rng = Xoshiro(seed)
+        target, disturbance = repeat(randn(rng, n ÷ 20); inner = 20), 0.3 .* VS.drifting(rng, n, 0.95)
+        x, y, u = zeros(n), zeros(n), zeros(n)
+        for k in 2:n
+            x[k] = 0.8x[k - 1] + 0.2u[k - 1]
+            y[k] = x[k] + disturbance[k]
+            u[k] = target[k] - gain * y[k]
+        end
+        return Experiment(y, u, 1.0)
+    end
+    for seed in 1:3
+        @test warned(fit(Volterra(ulags = 1:60, degree = 1), loop(seed; gain = 2)), :feedback)
+        @test !warned(fit(Volterra(ulags = 1:60, degree = 1), loop(seed; gain = 0)), :feedback)
+    end
 end
 
 @testset "Requests that make no sense" begin
@@ -279,4 +336,8 @@ end
     @test line.args[2] == kernel(m, 1; lags = 1:n) && line.args[1] ≈ 0.1 .* (1:n) && n < 60
     @test map.args[3] == kernel(m, 2; lags = 1:n) && map.plotattributes[:seriestype] === :heatmap
     @test length(RecipesBase.apply_recipe(Dict{Symbol, Any}(:lags => 1:60), m)[1].args[1]) == 60
+    @test_throws "1 output" RecipesBase.apply_recipe(Dict{Symbol, Any}(:output => 3), m)
+    # The end of the memory comes from the kernels: nearly all of their squares lie before it.
+    h = kernel(m, 1)
+    @test 15 < m.series[1].memory < 40 && sum(abs2, h[1:m.series[1].memory]) > 0.98sum(abs2, h)
 end

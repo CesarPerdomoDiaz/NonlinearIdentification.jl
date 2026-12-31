@@ -19,7 +19,7 @@ function Base.show(io::IO, ::MIME"text/plain", m::VolterraModel)
     length(m.series) > 1 && pushfirst!(columns, "output" => [m.ynames[j] for (j, _) in rows])
     _print_table(io, columns...)
     for (name, unit, s) in zip(m.ynames, m.yunits, m.series)
-        print(io, "\n  ", name, ": kernels die out over about ", _count(ceil(Int, s.decay), "sample"), ", unexplained ", _with_unit(_digits(s.noise), unit))
+        print(io, "\n  ", name, ": kernels end after about ", _count(s.memory, "sample"), ", unexplained ", _with_unit(_digits(s.noise), unit))
         isempty(s.warnings) || print(io, "\n  ", name, " warnings: ", join(s.warnings, ", "))
     end
     return
@@ -44,8 +44,8 @@ function save_model(path::AbstractString, m::VolterraModel)
     return _write_model(path, doc, Dict{Symbol, Any}())
 end
 _pack_series(s) = Dict(
-    "filters" => collect.(eachcol(s.basis.filters)), "counts" => s.basis.counts, "followed" => s.basis.followed,
-    "offset" => s.offset, "weights" => s.weights, "decay" => s.decay, "smoothness" => s.smoothness, "correlation" => s.correlation,
+    "filters" => collect.(eachcol(s.basis.filters)), "counts" => s.basis.counts, "early" => s.basis.early, "followed" => s.basis.followed,
+    "offset" => s.offset, "weights" => s.weights, "memory" => s.memory, "smoothness" => s.smoothness, "correlation" => s.correlation,
     "noise" => s.noise, "share" => s.share, "uncertainty" => s.uncertainty, "warnings" => String.(s.warnings)
 )
 
@@ -73,20 +73,22 @@ function _unpack_volterra(d)
     )
 end
 function _unpack_series(d, n, nu, degree)
-    _model_fields(d, "filters", "counts", "followed", "offset", "weights", "decay", "smoothness", "correlation", "noise", "share", "uncertainty", "warnings")
-    counts, followed, weights = _model_ints(d["counts"]), _model_vector(Float64, d["followed"]), _model_vector(Float64, d["weights"])
+    _model_fields(d, "filters", "counts", "early", "followed", "offset", "weights", "memory", "smoothness", "correlation", "noise", "share", "uncertainty", "warnings")
+    counts, early = _model_ints(d["counts"]), _model_ints(d["early"])
+    followed, weights = _model_vector(Float64, d["followed"]), _model_vector(Float64, d["weights"])
     filters = [_model_vector(Float64, f) for f in _model_array(d["filters"])]
-    length(counts) == length(followed) == degree && counts[1] == length(filters) && issorted(counts; rev = true) && counts[end] > 0 &&
-        all(f -> length(f) == n, filters) || _bad_model("invalid functions of a Volterra series")
-    basis = _KernelBasis(reduce(hcat, filters), counts, followed, nu)
+    length(counts) == length(early) == length(followed) == degree && counts[1] == early[1] == length(filters) && issorted(counts; rev = true) &&
+        counts[end] > 0 && all(counts .<= early .<= counts[1]) && all(f -> length(f) == n, filters) || _bad_model("invalid functions of a Volterra series")
+    basis = _KernelBasis(reduce(hcat, filters), counts, early, followed, nu)
     length(weights) == sum(_group_sizes(basis)) || _bad_model("invalid number of weights")
     share = _model_vector(Float64, d["share"])
     uncertainty = Float64[_model_real(x; condition = true) for x in _model_array(d["uncertainty"])]
     length(share) == length(uncertainty) == degree || _bad_model("invalid quality of a Volterra series")
     warnings = Symbol.(_model_strings(d["warnings"]))
     issubset(warnings, _VOLTERRA_WARNINGS) || _bad_model("unknown warning")
-    decay, smoothness, correlation, noise, offset = (_model_real(d[k]) for k in ("decay", "smoothness", "correlation", "noise", "offset"))
-    min(decay, smoothness) > 0 && abs(correlation) < 1 && noise >= 0 || _bad_model("invalid settings of a Volterra series")
-    return VolterraSeries(basis, offset, weights, decay, smoothness, correlation, noise, share, uncertainty, warnings)
+    memory = _model_int(d["memory"])
+    smoothness, correlation, noise, offset = (_model_real(d[k]) for k in ("smoothness", "correlation", "noise", "offset"))
+    memory >= 0 && smoothness > 0 && 0 <= correlation <= 1 && noise >= 0 || _bad_model("invalid settings of a Volterra series")
+    return VolterraSeries(basis, offset, weights, memory, smoothness, correlation, noise, share, uncertainty, warnings)
 end
-const _VOLTERRA_WARNINGS = (:weak_excitation, :few_levels, :short_memory, :rough_kernel, :dependent_errors, :variation_ignored)
+const _VOLTERRA_WARNINGS = (:weak_excitation, :few_levels, :short_memory, :rough_kernel, :dependent_errors, :feedback, :variation_ignored)

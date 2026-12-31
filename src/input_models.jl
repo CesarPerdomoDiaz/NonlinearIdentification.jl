@@ -1,6 +1,6 @@
 # What the models share whose output follows from the inputs alone. They never read a measured output, so a prediction for any
 # number of steps ahead and a free run give the same numbers. Such a model has the fields `warmup`, `Ts`, `ynames`, `unames`,
-# `yunits`, `uunits`, `availability` and `urange`, the smallest and largest value of each input in the fit, and two methods:
+# `yunits`, `uunits`, `availability` and `urange`, the smallest and largest value of each input in the fit, and three methods:
 #
 #     _input_lags(m)            the lags that it reads, one list for each input
 #     _response(m, u, samples)  its output at these samples, one row for each output
