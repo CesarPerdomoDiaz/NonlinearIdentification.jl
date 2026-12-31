@@ -1,0 +1,10 @@
+level 1, cubic: stayed bounded, largest value 2.70
+level 2, cubic: left the bound of 1000 after 0.60 s
+level 3, cubic: left the bound of 1000 after 0.32 s
+level 1, linear, where its simulated vibration lies: 0 to 15 Hz 0.6 %, 15 to 20 Hz 1.5 %, 20 to 30 Hz 95.3 %, 30 to 35 Hz 1.5 %, 35 to 48 Hz 0.6 %, 48 to 61 Hz 0.5 %
+level 2, linear, where its simulated vibration lies: 0 to 15 Hz 0.6 %, 15 to 20 Hz 1.5 %, 20 to 30 Hz 95.3 %, 30 to 35 Hz 1.5 %, 35 to 48 Hz 0.6 %, 48 to 61 Hz 0.5 %
+level 3, linear, where its simulated vibration lies: 0 to 15 Hz 0.6 %, 15 to 20 Hz 1.5 %, 20 to 30 Hz 95.3 %, 30 to 35 Hz 1.5 %, 35 to 48 Hz 0.6 %, 48 to 61 Hz 0.5 %
+linear equation, strongest answer from 2 to 15 Hz: 0.0379 per N at 7.25 Hz
+linear equation, strongest answer from 15 to 25 Hz: 0.6313 per N at 24.32 Hz
+linear equation, strongest answer from 25 to 35 Hz: 0.6313 per N at 25.68 Hz
+linear equation, strongest answer from 35 to 48 Hz: 0.0379 per N at 42.75 Hz
