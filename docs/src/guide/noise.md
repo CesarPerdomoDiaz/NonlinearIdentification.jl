@@ -106,8 +106,8 @@ The noise itself is 0.005, so the first equation is nearly perfect. The second o
 
 **It can fail too, and no warning tells you.** We found two cases:
 
-- **Far more readings than the signal needs.** If the signal hardly moves between two readings, the noise hides what the equation has to see. With ten times as many readings for each swing of this spring the error was 41 to 90 % of the
-  spread of the position in all five repeats. With every tenth reading of the same runs it was 1 to 7 %. So also try every fifth or tenth reading, `[Experiment(d, 1:10:length(d)) for d in runs]`, and keep what predicts best alone.
+- **Far more readings than the signal needs.** If the signal hardly moves between two readings, the noise hides what the equation has to see. With ten times as many readings for each swing of this spring the error was 41 to 75 % of the
+  spread of the position in five repeats. With the mean of every ten readings, `downsample(d, 10)`, it was 0.6 to 1.2 %. See [Too many readings](@ref).
 - **A controller.** If the input answers the output, the free run is the wrong judge. In 3 of 12 simulated loops the search lost a term that the equation needs. With `tune(...; objective=:prediction)` all 12 did well. See [Use recordings from a control loop](@ref).
 
 ## Which noise terms?

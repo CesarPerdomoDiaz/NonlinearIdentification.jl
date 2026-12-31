@@ -134,14 +134,18 @@ heater rows.
 
 ## Too many readings
 
-A slow process and a fast logger give a hundred readings in which hardly anything happens. The noise is then larger than the movement from one reading to the next, and a fit sees little else. Keep every tenth reading:
+A slow process and a fast logger give a hundred readings in which hardly anything happens. The noise is then larger than the movement from one reading to the next, and a fit sees little else. Take the mean of every fifty readings:
 
 ```@example records
-fast = furnace(1)
-Experiment(fast, 1:10:length(fast))
+seconds = 0:0.1:600
+oven(t) = 25 - 5exp(-t / 200)
+fast = Experiment(oven.(seconds) + 0.05randn(Xoshiro(1), length(seconds)), fill(60.0, length(seconds)), 0.1; ynames="temperature", unames="heater")
+downsample(fast, 50)
 ```
 
-The time between two samples grows with it. Only the inputs at the kept readings stay, which is right if the input holds its value in between. If it does not, take its mean since the last kept reading and build a new `Experiment`.
+A mean has less noise than a single reading, and a fast vibration cannot disguise itself as a slow movement in it. If you only pick every fiftieth reading, it can.
+
+The means of the inputs cover the time in which the output moved. So allow the input of the same instant in the equation: `NARX(ylags=1:2, ulags=0:2, contemporaneous=1)`.
 
 !!! details "How well is this tested? (implemented)"
     The examples run whenever this page is built, and tests cover import, splitting, alignment and rejected input.

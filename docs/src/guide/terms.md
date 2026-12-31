@@ -79,7 +79,7 @@ design_report(NARX([constant(), U(1), U(1)^2]), d)
 
 The square of 0 or 1 is the same number, so no fit can say which of the two terms is at work. Other settings of the valve would
 answer that, more of the same data would not. The column `closest` names the most similar term, and a `cosine` near 1 or −1 is a warning. So is a condition number above 30: the
-fit works, but single coefficients are uncertain.
+fit works, but single coefficients can be uncertain.
 
 Typical causes: an input that never changes, only two different settings, two sensors for the same thing, or neighbouring lags of a slow signal.
 The fit still works, and it predicts well as long as the signals behave as before. But do not interpret the coefficients. One case is worse: a small movement on a high level, such as a temperature near 300 K that moves by

@@ -45,7 +45,7 @@ end
 Ask whether these recordings can tell the terms apart, before you fit. Nothing is estimated.
 
 # Result
-- `full_rank`, and the `rank` out of `nterms` terms on `nrows` rows. A large `condition` means that single coefficients are uncertain.
+- `full_rank`, and the `rank` out of `nterms` terms on `nrows` rows. A large `condition` means that single coefficients can be uncertain.
 - `columns`: a row for each term with its `index`, `term`, `minimum`, `maximum`, whether it is `constant` or `zero`, and the most similar other term, `nearest`, with its `cosine`.
 - `warnings`: `:rank_deficient`, `:rank_ambiguous`, `:ill_conditioned` or `:variation_ignored`, see [Warnings and what to do](@ref).
 - For experts: `singular_values` of the columns scaled to equal length, the `cutoff` and `rtol` of the rank decision, `rank_range`, the ranks that rounding of the data could produce, `scaling`,

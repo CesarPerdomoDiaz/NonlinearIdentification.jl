@@ -115,26 +115,34 @@ end
     @test d.timestamps == stamps
 end
 
-@testset "Every tenth reading" begin
-    u = repeat([0.4, -1.0, 2.0, 0.3, -0.7, 1.1], inner = 20)
-    y = zeros(120)
-    for k in 2:120
+@testset "The mean of every ten readings" begin
+    # An input that never holds still. The means of a first-order response nearly follow from those of the input.
+    n = 2003
+    u = cumsum([sin(1.7k) + cos(0.3k^2) for k in 1:n]) ./ 10
+    y = zeros(n)
+    for k in 2:n
         y[k] = 0.98y[k - 1] + 0.1u[k - 1]
     end
-    d = Experiment(y, u, 0.1; id = "run", ynames = "speed", yunits = "m/s", unames = "valve")
-    t = Experiment(d, 1:10:120)
-    @test (t.Ts, length(t), t.id) == (1.0, 12, "run[1-111]") && t.timestamps == d.timestamps[1:10:120]
-    @test (t.y, t.u, t.ynames, t.yunits, t.unames) == (d.y[:, 1:10:120], d.u[:, 1:10:120], d.ynames, d.yunits, d.unames)
-    # The input holds its value in between, so the slower equation follows from the fast one.
-    @test coef(fit(NARX([Y(1), U(1)]), t)) ≈ [0.98^10, 0.1sum(0.98^i for i in 0:9)]
-    @test Experiment(d, 11:10:120).origin.start == 11
-    same = Experiment(d, 5:1:50)
-    @test same.Ts == 0.1 && same.id == "run[5-50]" && same.y == Experiment(d, 5:50).y
-    # A clock that wanders stays within the tolerance that it needs.
-    wandering = Experiment(y, u, 0.1; timestamps = [0.1(k - 1) + 0.01sin(k) for k in 1:120], atol = 0.02)
-    thin = Experiment(wandering, 1:10:120)
-    @test thin.timestamps == wandering.timestamps[1:10:120] && 0.02 <= thin.atol < 0.5
-    @test_throws "count upwards" Experiment(d, 120:-10:1)
-    @test_throws "within 1 to 120" Experiment(d, 1:10:200)
-    @test_throws "or thin it out" Experiment(d, [1, 5, 9])
+    channels = (ynames = "speed", yunits = "m/s", unames = "valve", uunits = "%", availability = :scheduled)
+    d = Experiment(y, u, 0.1; id = "run", channels...)
+    m = downsample(d, 10)
+    @test (m.Ts, length(m), m.id) == (1.0, 200, "run") && m.timestamps == d.timestamps[10:10:2000]
+    @test m.y[1, 7] ≈ sum(y[61:70]) / 10 && m.u[1, 200] ≈ sum(u[1991:2000]) / 10
+    @test all(f -> getfield(m, f) == getfield(d, f), (:ynames, :yunits, :unames, :uunits, :availability))
+    model = fit(NARX([Y(1), U(0), U(1)]; contemporaneous = 1), m)
+    @test coef(model)[1] ≈ 0.98^10 rtol = 0.01
+    @test sum(coef(model)[2:3]) / (1 - coef(model)[1]) ≈ 0.1 / 0.02 rtol = 1.0e-3
+    @test only(metrics(simulate(model, m), m)).fit > 99
+    @test downsample(d, 1).y == d.y && downsample(d, 1).Ts == 0.1
+
+    # The period must fit to that of another recording, and a clock that wanders keeps its times.
+    @test downsample(d, 3).Ts == 0.3 && downsample(Experiment(y, u, 1 / 30), 7).Ts ≈ 7 / 30
+    wandering = Experiment(y, u, 0.1; timestamps = [0.1(k - 1) + 0.01sin(k) for k in 1:n], atol = 0.02)
+    @test downsample(wandering, 10).timestamps == wandering.timestamps[10:10:2000]
+    @test downsample(Experiment(Float32.(y), Float32.(u), 0.1), 10) isa Experiment{Float32}
+    @test_throws "duplicate record identifier" fit(NARX([Y(1)]), [d, m])
+    @test_throws "different sample periods" predict(model, m; plan = InputPlan(u, 0.1; id = "run", issued_at = -Inf))
+    for wrong in (0, n + 1, true)
+        @test_throws "number of readings for one mean" downsample(d, wrong)
+    end
 end

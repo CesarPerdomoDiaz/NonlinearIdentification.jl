@@ -16,7 +16,7 @@ using TOML
 # The names that Julia's statistics packages share, so that `using StatsBase` or `using Distributions` beside this package brings no conflict.
 import StatsAPI: fit, predict, coef, coefnames, stderror, vcov
 
-export Experiment, History, prefix, split_gaps, from_table, align_input
+export Experiment, History, prefix, split_gaps, from_table, align_input, downsample
 export Y, U, E, constant, basis, PolynomialBasis, NARX, dictionary_size
 export Model, fit, coef, coefnames, stderror, vcov, equation, selectionpath, LeastSquares, FROLS, designmatrix
 export Prediction, predict, simulate, ensemble, innovations, innovation_check, ELS

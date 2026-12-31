@@ -72,7 +72,7 @@ Printing a result shows its warnings. In a program, read them here:
 | `:invalid_signal` | A value is missing or not a number. The row is dropped. |
 | `:invalid_time` | The time of a row is missing. The row is dropped. |
 | `:irregular_step` | The time jumps ahead. |
-| `:clock_reset` | The clock goes back. |
+| `:clock_reset` | The clock goes back or stands still. |
 | `:clock_drift` | Every step is fine, but together the times have moved away from the regular grid. |
 | `:run_change` | Another run begins. |
 | `:short_segment` | The piece is shorter than `min_samples`. Its rows are dropped. |

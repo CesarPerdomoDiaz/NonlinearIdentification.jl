@@ -6,7 +6,7 @@ Until version 1.0, names and defaults can change with the second number of the v
 
 First version.
 
-- **Recordings:** `Experiment`, `from_table`, `split_gaps` and `align_input` read runs with gaps, late packets and several machines.
+- **Recordings:** `Experiment`, `from_table`, `split_gaps`, `align_input` and `downsample` read runs with gaps, late packets and several machines.
 - **Equations:** `NARX` writes a library of lags, products, powers and functions of your own. `fit` estimates the coefficients, `FROLS` selects terms, and
   `design_report` tells whether the data can separate them.
 - **Predictions:** `predict`, `simulate`, `forecast` and `scorecard` test a model one step ahead, several steps ahead and alone, and record which later inputs a score needed.

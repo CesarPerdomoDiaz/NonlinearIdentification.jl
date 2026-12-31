@@ -415,17 +415,13 @@ const _ROW_RANGE = r"^(.+)\[([0-9]+)-([0-9]+)\]$"s
 
 A piece of a recording, for example `Experiment(d, 1:500)`, with its times, names and units. Its `id` gets the range, as in `"run 3[1-500]"`, so that the functions that compare recordings notice pieces of the same run.
 Pieces of one run are not independent. Give them the same group label.
-
-A range with a step thins the recording out: `Experiment(d, 1:10:length(d))` keeps every tenth reading, and `Ts` grows with it. Use it if the signals hardly move from one reading to the next. Only the inputs at the kept readings stay.
 """
 function Experiment(
-        d::Experiment, samples::OrdinalRange{<:Integer, <:Integer};
+        d::Experiment, samples::AbstractUnitRange{<:Integer};
         id = string(strip(d.id), "[", first(samples), "-", last(samples), "]")
     )
     !isempty(samples) && checkindex(Bool, 1:length(d), samples) ||
         throw(ArgumentError("choose samples within 1 to $(length(d))"))
-    step(samples) > 0 || throw(ArgumentError("a record runs forward in time, so count upwards, as in 1:10:$(length(d))"))
-    Ts = step(samples) * d.Ts
     _check_record_id(id)
     _starts_later(d, first(samples), strip(string(id))) && throw(
         ArgumentError(
@@ -433,6 +429,15 @@ function Experiment(
                 "another ID: an input plan is found by the ID and counts from the first sample"
         )
     )
+    t, atol = _times_of(d, samples, d.Ts)
+    return Experiment(
+        d.y[:, samples], d.u[:, samples], d.Ts, string(id), copy(d.ynames), copy(d.unames), copy(d.yunits),
+        copy(d.uunits), copy(d.availability), t, atol, _starting(d.origin, d.origin.start + first(samples) - 1)
+    )
+end
+
+# The times of some samples that are `Ts` apart, with the tolerance that they need.
+function _times_of(d, samples, Ts)
     t = d.timestamps[samples]
     # Each time may be `atol` off the grid of the first sample. A piece has another first sample, so
     # its times can be twice as far from a grid of its own. Keep them as measured, since input plans are
@@ -447,14 +452,35 @@ function Experiment(
             )
         )
     end
-    return Experiment(
-        d.y[:, samples], d.u[:, samples], Ts, string(id), copy(d.ynames), copy(d.unames), copy(d.yunits),
-        copy(d.uunits), copy(d.availability), t, atol, _starting(d.origin, d.origin.start + first(samples) - 1)
-    )
+    return t, atol
 end
 
 Experiment(::Experiment, ::AbstractVector{<:Integer}; kwargs...) =
-    throw(ArgumentError("a record holds consecutive samples, so cut it with a range such as 1:500, or thin it out with one such as 1:10:500"))
+    throw(ArgumentError("a record holds consecutive samples, so cut it with a range such as 1:500. For fewer readings use downsample(d, 10)"))
+
+"""
+    downsample(d::Experiment, n; id=d.id)
+
+Turn every `n` readings into one, their mean, for the outputs and the inputs alike. Use it if the signals hardly move from one reading to the next, see [Too many readings](@ref).
+
+`Ts` grows to `n*Ts`, and the time of a mean is that of its last reading. Readings at the end that do not fill a mean are left out. An input of the same instant is now the mean over the time in which the output moved, so allow it in the
+equation: `NARX(ylags=1:2, ulags=0:2, contemporaneous=1)`.
+"""
+function downsample(d::Experiment{T}, n::Integer; id = d.id) where {T}
+    !(n isa Bool) && 1 <= n <= length(d) || throw(ArgumentError("downsample takes the number of readings for one mean, 1 to $(length(d)) here"))
+    _check_record_id(id)
+    blocks = [((j - 1) * n + 1):(j * n) for j in 1:(length(d) ÷ n)]
+    means(x) = T[sum(Float64, view(x, i, block)) / n for i in axes(x, 1), block in blocks]
+    # Three periods of 0.1 s are 0.3 s and not 0.30000000000000004 s, which would not fit to another recording.
+    exact, short = n * d.Ts, round(n * d.Ts; sigdigits = 12)
+    Ts = abs(exact - short) <= 4eps(exact) ? short : exact
+    t, atol = _times_of(d, n:n:last(last(blocks)), Ts)
+    # A mean is not rounded more than the readings were, so what is known about their rounding stays true.
+    return Experiment(
+        means(d.y), means(d.u), Ts, string(id), copy(d.ynames), copy(d.unames), copy(d.yunits), copy(d.uunits),
+        copy(d.availability), t, atol, d.origin
+    )
+end
 
 # Does the piece of `d` from this sample on start later than the run or the piece of it with this ID?
 function _starts_later(d, sample, id)
