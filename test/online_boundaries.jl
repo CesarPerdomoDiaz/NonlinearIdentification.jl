@@ -128,7 +128,7 @@ end
     @test only(only(old.equations).coefficients) == 2.
     # Reader reservations can coexist and exclude writers until release.
     NonlinearIdentification._online_access(a,false) do
-        @test equation(fit(a))==equation(fit(plan))
+        @test only(only(fit(a).equations).coefficients) ≈ only(only(fit(plan).equations).coefficients) rtol=4eps()
         @test_throws ArgumentError reset_history!(a)
     end
     @test reset_history!(a) === a

@@ -499,6 +499,13 @@ function _ridge_score32!(g,X,y,b,r,lo)
     nothing
 end
 
+# A solution gets one correction from the residual of the original rows. It changes a coefficient far below the others by more
+# than its own size if the first solution had none of its digits, and how many it had depends on the processor.
+# So go on while a coefficient still moves by more than 1.5e-5 of itself. What is left then is far smaller, and data with ordinary noise
+# seldom need a second pass.
+const _LS_PASSES = 10
+_ls_settled(step,b) = all(j -> abs(step[j]) <= ldexp(abs(b[j]),-16), eachindex(b))
+
 # Strong, unshifted dense Float32 ridge QR. A,z are private augmented
 # copies. Refine in physical units against X,y. A second correction
 # matters when a large offset amplifies the first step's factor error.
@@ -514,7 +521,7 @@ function _ridge_qr32!(A,z,X,y,penalty,lambda)
     m = min(512,length(z)÷4)
     r = reinterpret(Float64,view(z,1:2m))
     lo = reinterpret(Float64,view(z,2m+1:4m))
-    for _ in 1:2
+    for pass in 1:_LS_PASSES
         _ridge_score32!(g,X,y,b,r,lo)
         # A[:,perm] = Q*R. Subtract the penalty in physical coordinates
         # and solve R'R in the pivoted order without forming a Gramian.
@@ -527,6 +534,7 @@ function _ridge_qr32!(A,z,X,y,penalty,lambda)
         for j in eachindex(step)
             b[perm[j]] += step[j]
         end
+        pass > 1 && all(j -> abs(step[j]) <= eps(Float32)/8*abs(b[perm[j]]), eachindex(step)) && break
     end
     Float32.(b)
 end
@@ -1085,23 +1093,27 @@ function _solve(X,y,ts,opt::LeastSquares; online_factor=false, replay=nothing, m
         # One correction also helps single precision on well-conditioned
         # tall designs. For compressed fits, only the response in [X*V y]
         # changes on replay, so the same left factors still apply.
-        if !compressed
-            r = _ls_residual!(similar(z),A,z,b)
-        else
-            kx,ky = _weight_exponents(replay.weighting)
-            _replay_ls!(X,replay,rotation,ex .+ kx,ey+ky,b)
-            r = y
+        for _ in 1:_LS_PASSES
+            if !compressed
+                r = _ls_residual!(similar(z),A,z,b)
+            else
+                kx,ky = _weight_exponents(replay.weighting)
+                _replay_ls!(X,replay,rotation,ex .+ kx,ey+ky,b)
+                r = y
+            end
+            left = norm(r)
+            correction = if usesvd
+                # A direction that the data cannot separate stays out.
+                F.V[:,1:rank] * ((F.U' * r) ./ F.S)[1:rank]
+            elseif !isnothing(refined)
+                refined.V * (G.R \ (G.Q' * r)[1:p])
+            else
+                G \ r
+            end
+            isnothing(rotation) || (correction = rotation' * correction)
+            b .+= correction
+            _ls_settled(correction,b) && break
         end
-        left = norm(r)
-        correction = if usesvd
-            # A direction that the data cannot separate stays out.
-            F.V[:,1:rank] * ((F.U' * r) ./ F.S)[1:rank]
-        elseif !isnothing(refined)
-            refined.V * (G.R \ (G.Q' * r)[1:p])
-        else
-            G \ r
-        end
-        b .+= isnothing(rotation) ? correction : rotation' * correction
     end
     # The rows of an idle input can be so light that its share of the response is only
     # rounding. A copy in a tiny unit gets its small share in the next step.

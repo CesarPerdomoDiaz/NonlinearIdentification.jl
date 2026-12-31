@@ -150,6 +150,11 @@ end
     F = decide([1.0 0 2; 1 0 2; 1 0 2; 0 0 0])
     @test F.values ≈ [sqrt(15),0,0] atol=1e-14
     @test norm(F.left'F.left-I) <= 1e-12 && norm(F.basis'F.basis-I) <= 1e-12
+    # What is left of a vanished column can be a residue instead of zero, depending on the processor.
+    for residue in (1e-160,1e-200,5e-324)
+        G = NonlinearIdentification._refinement(svd([1.0 1 0; 0 residue 0; 0 0 1]),qr([1.0 1 0; 0 residue 0; 0 0 1]);left=true)
+        @test norm(G.left'G.left-I) <= 1e-12 && norm(G.basis'G.basis-I) <= 1e-12
+    end
 end
 
 @testset "Gains of nearly equal terms in small blocks" begin

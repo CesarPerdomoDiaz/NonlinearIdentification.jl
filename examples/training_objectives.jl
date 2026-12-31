@@ -2,7 +2,7 @@
 # From the project root: julia --project=. examples/training_objectives.jl
 # The linear loop is estimated twice: by the library on simulated records and,
 # without records, by minimizing the expected loss from the loop's spectra.
-using NonlinearIdentification, Printf, Random, Statistics
+using NonlinearIdentification, Printf, Random
 
 const POLE, GAIN, NOISE = 0.7, 1.0, 0.5
 const OBJECTIVES = (one=(;objective=:prediction), five=(;objective=:horizon,horizon=5),
@@ -34,8 +34,9 @@ function monte_carlo(law, terms, kind, feedback; runs=40, n=4000, case=1)
             refine(m, d; options...)
         end
         p = stack([s.parameters for s in solutions])
-        (; mean=vec(mean(p;dims=2)), error=vec(std(p;dims=2))/sqrt(runs),
-           converged=count(s -> s.converged, solutions))
+        average = vec(sum(p; dims=2))/runs
+        spread = sqrt.(vec(sum(abs2, p .- average; dims=2))/(runs-1))
+        (; mean=average, error=spread/sqrt(runs), converged=count(s -> s.converged, solutions))
     end
 end
 
@@ -44,13 +45,14 @@ end
 # measured output filters this error by 1 - aʰz⁻ʰ, and a free run by one.
 function expected_loss(a, b, kind, F, h)
     abs(a) < 1 || return Inf
-    mean(range(0, 2pi; length=2049)[1:2048]) do w
+    total = sum(range(0, 2pi; length=2049)[1:2048]) do w
         q = cis(-w)
         G, M = GAIN*q/(1-POLE*q), b*q/(1-a*q)
         D = NOISE * (kind === :equation ? 1/(1-POLE*q) : kind === :drift ? 0.6/(1-0.8q) : 1)
         abs2(1 - (isinf(h) ? 0 : (a*q)^Int(h))) *
             (abs2(G-M) + abs2((1+M*F)*D)) / abs2(1+G*F)
     end
+    total/2048
 end
 
 # Compass search. The surface is smooth with two parameters.

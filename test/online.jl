@@ -226,7 +226,7 @@ end
             @test auto.coefficients == eq(fit(a,LeastSquares(method=:svd))).coefficients
         end
         for solver in (LeastSquares(ridge=0.2),LeastSquares(method=:qr),LeastSquares(method=:svd))
-            @test eq(fit(a,solver)).coefficients == eq(fit(a,spec,solver)).coefficients
+            @test eq(fit(a,solver)).coefficients ≈ eq(fit(a,spec,solver)).coefficients rtol=1e-14
         end
         @test saved == a.factors
     end

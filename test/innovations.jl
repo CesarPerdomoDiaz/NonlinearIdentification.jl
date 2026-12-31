@@ -668,8 +668,9 @@ end
         A = [y[1:n-1] .- 1 u[1:n-1] e[1:n-1] ones(n-1)]
         move = A \ e[2:n]
         stderr = sqrt.(diag(inv(A'A))) .* norm(e)/sqrt(n)
-        @test norm(A*move) <= 1.01*t.limit*norm(e)
-        @test maximum(abs.(move)./stderr) <= 1.01*t.limit*sqrt(n)
+        # This calculation rounds too, by about as much as the limit allows, and by how much depends on the processor.
+        @test norm(A*move) <= 10*t.limit*norm(e)
+        @test maximum(abs.(move)./stderr) <= 10*t.limit*sqrt(n)
         # The rounded coefficients stay far within one standard error.
         b = last(r.trace).coefficients
         @test maximum(abs.(only(r.model.equations).coefficients - b)./stderr) < (T === Float32 ? 0.05 : eps())

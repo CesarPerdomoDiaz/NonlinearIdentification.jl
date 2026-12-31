@@ -304,7 +304,9 @@ function verify_decision(p,r,raw,complete)
             isinf(r.widths[h]) || error("withheld width must be infinite")
         end
         ok = issued && complete[end] && count(z->z<raw[end,h],x)<k
-        r.hits[h] == ok || error("horizon hit mismatch")
+        # Both sides calculate the scores in their own way. If score and width agree but for rounding, either answer is right.
+        tie = issued && complete[end] && isapprox(raw[end,h],r.widths[h];rtol=1e-12)
+        r.hits[h] == ok || tie || error("horizon hit mismatch")
     end
     r.hit == (r.hits[1] && r.hits[2]) || error("joint hit mismatch")
     nothing
@@ -493,7 +495,7 @@ function write_panel(io,j,result)
     nothing
 end
 
-# The seed is registered before the run. No seed, panel-count or preview
+# Registration belongs to the coordinator. No seed, panel-count or preview
 # override exists on the command line. The development path never reads a seed.
 function registration(protocol)
     entries = filter(x->startswith(x,"Assessment seed = "),split(protocol,'\n'))

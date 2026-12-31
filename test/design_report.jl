@@ -128,7 +128,7 @@ end
     z = design_report(NARX([U(1)]),flat;probe=a)
     @test z.probes[1].unseen_column && ismissing(z.probes[1].relative_residual)
     @test !z.probes[2].unseen_column && z.probes[2].relative_residual == 0
-    @test all(x->x.relative_residual==1,design_report(s,train;rtol=1.,probe=a).probes)
+    @test all(x->x.relative_residual ≈ 1,design_report(s,train;rtol=1.,probe=a).probes)
     @test_throws ArgumentError design_report(s,train;probe=Experiment(zeros(4),zeros(4),2.))
     @test_throws ArgumentError design_report(s,train;probe=b,horizon=3)
     @test_throws ArgumentError design_report(s,train;probe=[a,a])

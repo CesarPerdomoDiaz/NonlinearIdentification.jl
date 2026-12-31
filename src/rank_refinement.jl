@@ -80,7 +80,9 @@ end
 # Above, its small singular directions are accurate only to roundings of the *largest* value, which is
 # the size of the rank cutoff, and one in seven open ranks near the cutoff passed as clear. So keep the
 # QR iteration there. Smaller designs give the same bits either way.
-_accurate_svd(A;full=false) = minimum(size(A)) > 25 ? svd(A;full,alg=LinearAlgebra.QRIteration()) : svd(A;full)
+_accurate_svd(A;full=false) = _plain(minimum(size(A)) > 25 ? svd(A;full,alg=LinearAlgebra.QRIteration()) : svd(A;full))
+# A transposed matrix gives transposed factors. The way around a failure of LAPACK does not.
+_plain(F::LinearAlgebra.SVD{T}) where T = LinearAlgebra.SVD(convert(Matrix{T},F.U),F.S,convert(Matrix{T},F.Vt))
 _accurate_svd!(A) = minimum(size(A)) > 25 ? svd!(A;full=false,alg=LinearAlgebra.QRIteration()) : svd!(A;full=false)
 
 # LAPACK can stop without convergence on a harmless design with light and heavy rows, seen once in
@@ -139,7 +141,8 @@ function _refinement(G::LinearAlgebra.SVD{T}, H; left=false) where T
     S = [norm(b) for b in eachcol(B)]
     order = sortperm(S;rev=true)
     S,B,V = S[order],B[:,order],V[:,order]
-    r = count(>(0),S)
+    # A column that vanishes can leave a residue of rounding, too short for the rotations above to turn it.
+    r = count(>(ldexp(first(S),-480)),S)
     B[:,1:r] ./= transpose(view(S,1:r))
     # Any directions beside the others do for values of zero.
     left && r < p && (B[:,r+1:p] = (qr(B[:,1:r]).Q*Matrix{Float64}(I,p,p))[:,r+1:p])

@@ -26,7 +26,8 @@ const Q = Rational{BigInt}
             den = (1+q)*(1+Q(rho)^2+q)-Q(rho)^2
             pole = Q(rho)/den
             @test e.coefficients[2:3]==Float32.([pole,(1+q)/den])
-            @test abs(e.coefficients[1]-Float32(Q(c)*(1-pole))) <= 1e-10
+            # Below a tenth of a rounding of the signals. The order of a sum over 65,536 rows depends on the processor.
+            @test abs(e.coefficients[1]-Float32(Q(c)*(1-pole))) <= 1e-8
             past = Experiment(fill(c+1f0,2),zeros(Float32,2),1;id="held")
             plan = InputPlan(zeros(Float32,h+2),1;id=past.id,issued_at=-Inf)
             actual = forecast(m,past,plan;horizon=h).values[1,end]

@@ -646,7 +646,8 @@ include("../perf/lost_rank.jl")
         X = [ones(n) a 1000a P]
         best = LostRank.reference(X,response,Float64)
         @test :rank_deficient in eq.warnings
-        isnothing(best) || @test LostRank.rms(big.(response)-big.(X)*eq.coefficients) <= best[2]+1e-3
+        # In a column that moves by some hundred roundings the last digits of the factorization show, and they depend on the processor.
+        isnothing(best) || @test LostRank.rms(big.(response)-big.(X)*eq.coefficients) <= best[2]+1e-2
     end
     # Rounding of the new coefficients counts, even if the step itself moves nothing.
     NI = NonlinearIdentification

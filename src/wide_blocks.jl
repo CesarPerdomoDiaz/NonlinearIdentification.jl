@@ -163,18 +163,22 @@ function _score_solve(source,wide)
     # A large first correction can swamp a much smaller second slope.
     L = LowerTriangular(view(wide.L,1:p,1:p))
     b = qr(transpose(parent(L)),ColumnNorm()) \ view(wide.L,p+1,1:p)
-    # The incoming Givens row is dead after compression. Its first p
-    # entries hold the low parts throughout the second pass.
-    score = _ResidualScore(b,zeros(p),fill!(wide.row,0.0))
     row = Matrix{Float32}(undef,1,p+1)
-    _buildmatrix!(row,ts,ds,w,output,weighting,errors,nothing,score)
-    # Solve R'R delta = X'r with the original wide triangular factor.
-    # Never form the Gram matrix. Rank and method were decided on Float32.
-    g = score.hi
-    for j in eachindex(g)
-        g[j] += score.lo[j]
+    for _ in 1:_LS_PASSES
+        # The incoming Givens row is dead after compression. Its first p
+        # entries hold the low parts throughout the second pass.
+        score = _ResidualScore(b,zeros(p),fill!(wide.row,0.0))
+        _buildmatrix!(row,ts,ds,w,output,weighting,errors,nothing,score)
+        # Solve R'R delta = X'r with the original wide triangular factor.
+        # Never form the Gram matrix. Rank and method were decided on Float32.
+        g = score.hi
+        for j in eachindex(g)
+            g[j] += score.lo[j]
+        end
+        ldiv!(L,g)
+        ldiv!(transpose(L),g)
+        b .+= g
+        _ls_settled(g,b) && break
     end
-    ldiv!(L,g)
-    ldiv!(transpose(L),g)
-    Float32.(b .+ g)
+    Float32.(b)
 end

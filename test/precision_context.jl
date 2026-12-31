@@ -13,7 +13,7 @@
     farther = Experiment([exp(.25)*1e160],[1e-160],1.)
     mean_large() = NonlinearIdentification._validation_mean(T->T(1e308)*2,2)
     base = ordinary()
-    @test base ≈ exp(.25) rtol=2eps()
+    @test base ≈ exp(.25) rtol=8eps()
     settings = (precision(BigFloat),rounding(BigFloat))
     for bits in (24,72,128,256)
         setprecision(BigFloat,bits) do

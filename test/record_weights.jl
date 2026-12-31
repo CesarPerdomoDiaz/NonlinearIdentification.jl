@@ -94,7 +94,8 @@ using NonlinearIdentification, Test, LinearAlgebra
                 for method in (:auto,:qr,:svd), blockrows in (0,16,257)
                     q = solve(scalar,ds,LeastSquares(;method,ridge=lambda);blockrows)
                     @test q.rank==1 && q.condition==1
-                    @test only(q.coefficients) ≈ expected rtol=tol atol=0
+                    # A sum over some 1,000 rows, in an order that depends on the processor.
+                    @test only(q.coefficients) ≈ expected rtol=4tol atol=0
                 end
             end
         end

@@ -472,8 +472,8 @@ can lose a small coefficient when opposing contributions nearly cancel.
 
 Dense, tall Float32 ridge QR can also accumulate rounding error.
 For ordinary unshifted fits with at least four augmented rows, the
-solver reuses the pivoted factor for two corrections. Each uses
-the Float64 score from the original observations, subtracts the ridge
+solver reuses the pivoted factor for two corrections, and for up to ten while they still move a
+coefficient. Each uses the Float64 score from the original observations, subtracts the ridge
 gradient on penalized terms and solves in pivot order. The augmented
 response buffer supplies scratch space. On the 65,536-row synthetic
 pole test with unit ridge, the absolute error after 1,024 steps fell
@@ -490,8 +490,9 @@ If the compressed design has a very small singular direction, a second
 factorization of its final triangle alone cannot recover lost digits.
 Fixed least squares, the design report and IV can reread the original
 records in a rotated basis. Unpenalized fixed least squares can
-reread them once more for the residual correction, for a total of up
-to three passes. Keep data immutable and use deterministic basis
+reread them for the residual correction, which makes three passes as a rule. The correction goes on, up to ten times, while a
+coefficient still moves by more than 1.5e-5 of itself. That happens if it lies far below the others, or if a term is
+not needed and the data have no noise. Keep data immutable and use deterministic basis
 callbacks. For IV the two dictionaries have separate rotations
 but share the same left transformations as the response. For ridge
 the penalty rotates with the coefficients, including the unpenalized
