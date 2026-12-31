@@ -40,6 +40,7 @@ const PAGES = [
         "guide/noise.md",
         "guide/feedback.md",
         "guide/physical_laws.md",
+        "guide/response.md",
         "guide/streaming.md",
         "guide/uncertainty.md",
         "guide/connect.md",

@@ -58,6 +58,8 @@ The typical error, `rmse`, is 0.05 and as large as the noise of the simulated se
 | ![Estimates of a pole from 40 noisy records. Least squares misses the true value, the fit with a noise model finds it.](assets/card-noise.svg)![Estimates of a pole from 40 noisy records. Least squares misses the true value, the fit with a noise model finds it.](assets/card-noise-dark.svg) | ![Response of a saturating actuator, with the fitted curve through the points.](assets/card-law.svg)![Response of a saturating actuator, with the fitted curve through the points.](assets/card-law-dark.svg) | ![The gain of a plant drops and the running fit follows it.](assets/card-live.svg)![The gain of a plant drops and the running fit follows it.](assets/card-live-dark.svg) |
 | **[Correct for a noisy sensor](@ref)**, which pulls a plain fit away from the truth. | **[Fit your own law](@ref)** with physical parameters inside a function that you write. | **[Follow a running process](@ref)** without storing its history. |
 
+Without any equation it can [describe a system by its response](@ref "Describe a system by its response"), as a Volterra series with kernels that you can draw.
+
 It also handles recordings made [under a controller](@ref "Use recordings from a control loop"), puts
 [bands around forecasts](@ref "Say how sure you are") and [saves a model](@ref "Save, plot and connect") as a text file.
 
@@ -66,6 +68,7 @@ It also handles recordings made [under a controller](@ref "Use recordings from a
 | You want | Take |
 |:--|:--|
 | a short nonlinear equation from input-output recordings, in discrete time | this package |
+| the response of a nonlinear system without an equation, as a Volterra series | this package, [`Volterra`](@ref) |
 | a linear model, a state-space model, frequency responses or a controller | [ControlSystemIdentification.jl](https://github.com/baggepinnen/ControlSystemIdentification.jl) and [ControlSystems.jl](https://github.com/JuliaControl/ControlSystems.jl) |
 | a differential equation, or states that no sensor measures | [DataDrivenDiffEq.jl](https://docs.sciml.ai/DataDrivenDiffEq/stable/) or [ModelingToolkit.jl](https://docs.sciml.ai/ModelingToolkit/stable/) |
 | any formula between columns of a table, without time | [SymbolicRegression.jl](https://github.com/MilesCranmer/SymbolicRegression.jl) |

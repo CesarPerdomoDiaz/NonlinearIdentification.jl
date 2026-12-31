@@ -9,6 +9,7 @@ Printing a result shows its warnings. In a program, read them here:
 |:--|:--|
 | `fit(spec, d)` | `model.equations[1].warnings` and `.stop` |
 | `fitdirect` | `direct.model.equations[1].warnings` and `.stop` |
+| `fit(Volterra(...), d)` | `model.series[1].warnings` |
 | `fit(spec, d, ELS())` | `result.converged`, `result.reason`, `result.warnings` |
 | `fitmap`, `refine` | `result.converged`, `result.reason`, `result.warnings` |
 | `fitiv` | `result.warnings` |
@@ -41,6 +42,18 @@ Printing a result shows its warnings. In a program, read them here:
 | `:short_probe` | The record or the check is too short to look for `:possible_noninvertibility`. | Call [`innovation_check`](@ref) on a longer record, or with `steps` of at least twice the largest lag. |
 | `:undefined_probe`, `:underresolved_probe` | That check could not follow the error, for example through a function of an `E` term. | Call [`innovation_check`](@ref) with `steps=10`. |
 
+## Warnings of a Volterra series
+
+| Warning | Meaning | What to do |
+|:--|:--|:--|
+| `:short_memory` | Inputs older than the last lag still act, or the output never forgets. | More lags in `ulags`. For an output that never forgets, a [`NARX`](@ref). |
+| `:dependent_errors` | What the model misses follows a pattern. | More lags or a higher degree. If both do not help, the system is no such series. |
+| `:weak_excitation` | The input moves in too few ways to show the kernels. | Move it more often and more irregularly. Do not read the kernels. |
+| `:few_levels` | The input has too few levels for this degree. | More levels, or a lower degree. |
+| `:rough_kernel` | The kernels jump from lag to lag, more than the smooth functions can follow. | Fewer lags, or more functions in [`SmoothDecay`](@ref). For a few single lags a [`NARX`](@ref) with [`FROLS`](@ref). |
+
+See [Describe a system by its response](@ref).
+
 ## Warnings of a law of your own
 
 | Warning | Meaning | What to do |
@@ -63,6 +76,7 @@ Printing a result shows its warnings. In a program, read them here:
 | `:measured_inputs`, `:unknown_inputs` | The model read inputs from after the start of the forecast. It is a replay, not a forecast. |
 | `:late_inputs` | A planned input came late, within the tolerance that you allowed. |
 | `:supplied_innovations` | You passed your own noise to the simulation. |
+| `:outside_range` | An input of a Volterra series left the range of the fit by more than a tenth of it. Do not trust the prediction. |
 | `:nonfinite`, `:limit_exceeded`, `:domain_error`, `:nonfinite_innovation` | Why the path broke off: a number became infinite, passed your `limit`, or left the domain of a function. `first_invalid` gives the sample. |
 
 ## Why `split_gaps` cut the log
@@ -101,7 +115,7 @@ An [`EstimationError`](@ref) means that the request was valid, but the data cann
 |:--|:--|
 | `:forced_term` | A term that you forced is zero or a copy of another one. |
 | `:undefined_term` | A term is not a number for some sample, such as the logarithm of a negative reading. |
-| `:unidentified`, `:weak_instruments` | The instruments of [`fitiv`](@ref) do not move the regressors enough. |
+| `:unidentified`, `:weak_instruments` | The instruments of [`fitiv`](@ref) do not move the regressors enough. For a [`Volterra`](@ref) series: the input never changes. |
 | `:overflow`, `:underflow` | Numbers too large or too small for their type. Change the units. |
 | `:unsupported` | A standard error cannot be computed reliably for terms that are this similar. |
 

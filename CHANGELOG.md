@@ -2,6 +2,12 @@
 
 Until version 1.0, names and defaults can change with the second number of the version.
 
+## Unreleased
+
+- **Volterra series:** `fit(Volterra(ulags=1:200, degree=2), runs)` describes a system by its response instead of an equation. `kernel` returns the kernels as arrays, `plot(model)` draws them, and the fit finds from the data how fast
+  they die out, how much is noise and how far the kernels may be off. `predict`, `simulate`, `forecast`, `tune`, `scorecard`, `save_model` and `load_model` work as with an equation.
+- `tune` takes a specification without an estimator, `NARX(...)` or `Volterra(...)`, and uses the default one.
+
 ## 0.1.0
 
 First version.
