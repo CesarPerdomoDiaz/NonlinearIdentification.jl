@@ -105,7 +105,8 @@ Julia then compiles the package once, which takes one to two minutes.
 The motor is an easy case. We also tried the package on recordings of batteries, motors, water tanks, a steering mirror and a kite, and on many
 simulated systems. Some of these tests succeeded. The voltage of 140 new battery cells, for example, was forecast with an error of 2.5 mV,
 against 11 mV for a fitted resistance and 39 mV for repeating the last reading. Others did not. On five public benchmarks with short lags, published linear models beat our
-equations in all nine tests.
+equations in all nine tests. On a sixth, the vibration of an F-16, a longer cubic equation had smaller errors than the published linear and polynomial models in all six tests,
+but our check that both were calculated alike missed its limit.
 **[Read all of them carefully](https://cesarperdomodiaz.github.io/NonlinearIdentification.jl/dev/results/)** before you rely on the package for something similar.
 
 ## Status and validation
