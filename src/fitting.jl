@@ -1522,9 +1522,10 @@ function _try_term!(S, P, j, index, forced, near_exact)
         S.barred[j] = _apart!(S, P, j, decision)
         return :refused
     end
-    mul!(S.residual, fitted.A, fitted.b)
-    @. S.residual = P.y - S.residual
-    rss = sum(abs2, Float64.(S.residual))
+    # A refused step must leave the old residual for the next choice.
+    residual = mul!(similar(S.residual), fitted.A, fitted.b)
+    @. residual = P.y - residual
+    rss = sum(abs2, Float64.(residual))
     rising = rss > S.rss + 16eps(eltype(P.X)) * P.energy
     if !isfinite(rss) || rising || (!forced && near_exact && rss >= S.rss)
         forced && throw(
@@ -1541,7 +1542,7 @@ function _try_term!(S, P, j, index, forced, near_exact)
         S.turned[j] = true
         return :refused
     end
-    _keep_term!(S, P, j, index, forced, fitted, rss)
+    _keep_term!(S, P, j, index, forced, fitted, residual, rss)
     return :kept
 end
 function _fit_selected(P, selected)
@@ -1562,7 +1563,7 @@ function _fit_selected(P, selected)
     # can be far off there, while their sum fits as well. So `b` gives the residual and `precise` the result.
     return (; A, b, precise, rank, condition, decision, hidden, warnings = _rank_warnings(decision, step, limit, low))
 end
-function _keep_term!(S, P, j, index, forced, fitted, rss)
+function _keep_term!(S, P, j, index, forced, fitted, residual, rss)
     (; decision, rank, condition) = fitted
     step = length(S.selected)
     S.rank_rejected = false
@@ -1584,7 +1585,7 @@ function _keep_term!(S, P, j, index, forced, fitted, rss)
     S.volume = decision.volume
     S.condition = step == 1 ? 1.0 : isnan(decision.volume) ? sqrt(step) * condition : inv(decision.plain)
     reduction = max(0.0, S.rss - rss)
-    S.rss = rss
+    S.residual, S.rss = residual, rss
     push!(
         S.path, (;
             index, err = iszero(P.energy) ? 0.0 : reduction / P.energy, rss, coefficients = copy(fitted.precise), forced, rank, condition,
