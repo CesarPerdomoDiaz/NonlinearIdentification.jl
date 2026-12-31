@@ -54,6 +54,9 @@ julia --project=@runic -e 'using Runic; exit(Runic.main(ARGS))' -- --inplace src
 | `fitting` | Least squares and the selection `FROLS`. A fit goes through `fit`, `_fit`, `_matrix`, `_estimate` and `_solve`. |
 | `record_precision`, `rank_refinement`, `blocked_refinement`, `wide_blocks`, `record_weights` | Decide which terms the data can separate, in spite of rounding |
 | `innovations` | Noise terms and `ELS`. It fits by least squares first, then with Newton steps, then by likelihood. |
+| `volterra`, `smooth_kernels` | Volterra series: what the user calls, and the numbers behind it |
+| `blocks`, `curve_memory` | A curve and a memory: what the user calls, and the numbers behind it |
+| `input_models`, `input_model_output` | What the models share that read only the inputs: predictions, printing and files |
 | `optimization`, `instruments`, `online` | `fitmap` and `refine`, `fitiv`, and the live fit |
 | `prediction`, `forecasting`, `direct` | One step ahead, free run, input plans, and direct forecasts |
 | `validation`, `scorecard`, `cadence`, `direct_workflow`, `uncertainty` | Scores, `tune` and tests on held-out runs |

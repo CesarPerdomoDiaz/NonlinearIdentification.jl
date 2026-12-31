@@ -9,7 +9,7 @@ const _ScoreRow = @NamedTuple{
 }
 
 _as_model(x) = x isa Report ? _predicting_model(x) : x
-_named_models(m::Union{Model, DirectModel, Report}) = Any["model" => _as_model(m)]
+_named_models(m::Union{_AnyModel, Report}) = Any["model" => _as_model(m)]
 _named_models(p::Pair) = Any[first(p) => _as_model(last(p))]
 _named_models(models::NamedTuple) = Any[String(k) => _as_model(v) for (k, v) in pairs(models)]
 _named_models(models) = Any[x isa Pair ? first(x) => _as_model(last(x)) : "model-$i" => _as_model(x) for (i, x) in enumerate(models)]
@@ -41,7 +41,7 @@ function scorecard(
     )
     align in (:targets, :origins) || throw(ArgumentError("align must be :targets or :origins"))
     named = _named_models(models)
-    !isempty(named) && all(p -> last(p) isa Union{Model, DirectModel}, named) ||
+    !isempty(named) && all(p -> last(p) isa _AnyModel, named) ||
         throw(
         ArgumentError(
             "expected one or more fitted models" *

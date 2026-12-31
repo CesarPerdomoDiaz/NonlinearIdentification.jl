@@ -11,6 +11,19 @@ fitdirect
 fitiv
 ```
 
+## A response instead of an equation
+
+```@docs
+Volterra
+SmoothDecay
+VolterraModel
+kernel
+Blocks
+BlockModel
+curve
+NonlinearIdentification.InputModel
+```
+
 ## Laws of your own
 
 ```@docs

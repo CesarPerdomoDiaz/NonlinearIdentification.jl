@@ -1,5 +1,5 @@
 # Run the usual calls once while Julia installs the package. PrecompileTools stores the methods that they
-# compile, which saves every new session half a minute at the price of one to two minutes at the installation.
+# compile, which saves every new session half a minute at the price of two to three minutes at the installation.
 # Cover Float64 records only. The signals are synthetic, and nothing here may
 # print, write a file, draw a random number or change a setting.
 using PrecompileTools: @compile_workload
@@ -50,7 +50,16 @@ function _tutorial_path()
     push!(state, 0.1, 0.2)
     fit(state)
     errors = ols_uncertainty(terms, train)
-    for x in (train, terms, lags, m, p, plan, noise, chosen, refined, state, errors)
+    memory = Volterra(ulags = 1:6)
+    series = fit(memory, train)
+    metrics(simulate(series, test), test)
+    kernel(series, 1)
+    kernel(series, 2)
+    # A curve needs a longer recording.
+    v = [sin(k^2) for k in 1:160]
+    bent = fit(Blocks(ulags = 1:6, curve = :before), Experiment([0.0; tanh.(v[1:159])] .+ [0.01cos(3k^2) for k in 1:160], v, 0.1))
+    simulate(bent, v')
+    for x in (train, terms, lags, m, p, plan, noise, chosen, refined, state, errors, memory, series, bent, curve(bent))
         sprint(show, MIME"text/plain"(), x; context = :limit => true)
     end
     return nothing

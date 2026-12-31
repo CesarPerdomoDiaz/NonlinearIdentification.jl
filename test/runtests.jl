@@ -13,7 +13,7 @@ const GROUPS = Dict(
         "core", "equation_evaluation", "prediction", "forecasting", "forecast_boundaries", "forecast_contracts",
         "validation", "uncertainty", "paired_interval", "grouped_contrast", "refined_diagnostics", "design_report",
         "direct", "direct_workflow", "workflow_safety", "provenance_roundtrip", "fragment_groups", "withhold_predictions",
-        "cadence", "run_calibration", "calibration_safety", "unequal_windows",
+        "cadence", "run_calibration", "calibration_safety", "unequal_windows", "volterra", "blocks",
         "online", "online_boundaries", "online_idle", "stream_windows", "stream_safety", "strict_contracts",
     ],
     "estimators" => [

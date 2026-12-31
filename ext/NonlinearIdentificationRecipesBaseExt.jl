@@ -111,4 +111,65 @@ end
     end
 end
 
+# The curve of a block model with a band of two likely errors, and its memory over time.
+@recipe function f(m::NI.BlockModel)
+    output = pop!(plotattributes, :output, 1)
+    NI._check_output(m, output)
+    s = m.series[output]
+    layout := (1, 2)
+    legend --> false
+    @series begin
+        seriestype := :path
+        subplot := 1
+        xguide --> _guide("Constant " * only(m.unames), only(m.uunits))
+        yguide --> _guide("Steady " * m.ynames[output], m.yunits[output])
+        ribbon --> 2 .* s.error
+        fillalpha --> 0.25
+        copy(s.input), copy(s.output)
+    end
+    @series begin
+        seriestype := :path
+        subplot := 2
+        xguide --> "Time after a push (s)"
+        yguide --> "Memory"
+        shown = first(m.ulags):clamp(ceil(Int, 1.5s.memory), first(m.ulags), last(m.ulags))
+        shown .* m.Ts, NI.kernel(m; output, lags = shown)
+    end
+end
+
+# The kernels of a Volterra series over time: the response to one push of each input, and that to two pushes as a map. The words
+# `output`, `inputs` and `lags` mean the same as for `kernel`. Without `lags` the picture ends where the kernels have died out.
+@recipe function f(m::NI.VolterraModel)
+    output, inputs, lags = pop!(plotattributes, :output, 1), pop!(plotattributes, :inputs, (1, 1)), pop!(plotattributes, :lags, nothing)
+    NI._check_output(m, output)
+    # A little more than the memory, so that the end can be seen.
+    shown = isnothing(lags) ? (first(m.ulags):clamp(ceil(Int, 1.5m.series[output].memory), first(m.ulags), last(m.ulags))) : lags
+    layout := (1, min(m.degree, 2))
+    time = shown .* m.Ts
+    for i in eachindex(m.unames)
+        @series begin
+            seriestype := :path
+            subplot := 1
+            xguide --> "Time after a push (s)"
+            yguide --> "Kernel 1 of " * m.ynames[output]
+            label --> m.unames[i]
+            time, NI.kernel(m, 1; inputs = (i,), output, lags = shown)
+        end
+    end
+    if m.degree > 1
+        values = NI.kernel(m, 2; inputs, output, lags = shown)
+        top = maximum(abs, values)
+        @series begin
+            seriestype := :heatmap
+            subplot := 2
+            xguide --> "Time after a push of $(m.unames[inputs[2]]) (s)"
+            yguide --> "Time after a push of $(m.unames[inputs[1]]) (s)"
+            # White is zero.
+            seriescolor --> :balance
+            clims --> (top > 0 ? (-top, top) : (-1.0, 1.0))
+            time, time, values
+        end
+    end
+end
+
 end

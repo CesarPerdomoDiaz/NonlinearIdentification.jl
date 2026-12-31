@@ -649,23 +649,23 @@ function _validation_fold(
     else
         Inf
     end
+    reason = iterative ? result.reason : :direct
+    # A nonconverged external estimator may have no diagnostic model, and a model of kernels has no equations.
+    equations = m isa Model ? m.equations : ()
     selected = if !converged
         Vector{Int}[]
     elseif iterative
         [copy(result.support)]
     else
-        [copy(eq.selected) for eq in m.equations]
+        Vector{Int}[copy(eq.selected) for eq in equations]
     end
-    coefficients = converged ? [copy(eq.coefficients) for eq in m.equations] : Vector{Float64}[]
-    reason = iterative ? result.reason : :direct
-    # A nonconverged external estimator may have no diagnostic model.
-    equations = m isa Model ? m.equations : ()
+    coefficients = converged ? Vector{Float64}[copy(eq.coefficients) for eq in equations] : Vector{Float64}[]
     stops = _equation_stops(equations)
     ranks = Int[eq.rank for eq in equations]
     conditions = Float64[eq.condition for eq in equations]
     initial_stops = estimator isa ELS ? _equation_stops(result.initial_model.equations) : Symbol[]
     warnings = _stop_warnings(stops, initial_stops, iterative ? result.warnings : Symbol[])
-    warnings = union(warnings, _rank_warnings(equations))
+    warnings = union(warnings, _rank_warnings(m isa InputModel ? _equations(m) : equations))
     return (;
         train_ids = [d.id for d in train], validation_ids = [d.id for d in val],
         converged, reason, message = "", warnings,
@@ -688,6 +688,7 @@ end
          weighting=:rows, limit=Inf, plans=nothing, refit=false)
 
 Compare candidates on recordings that their fit has not seen. A candidate is a pair such as `(spec, LeastSquares())` or `(spec, FROLS(max_terms=4))`.
+[`Volterra`](@ref) and [`Blocks`](@ref) are candidates too, also without an estimator, as in `Volterra(ulags=1:100)`.
 Give them names for a readable table, as in `["delay \$d" => (spec(d), ELS()) for d in 1:8]`.
 Each recording is left out once, the candidates are fitted to the others, and the smallest mean error wins.
 
@@ -745,6 +746,7 @@ function _refit_chosen(cv, records)
         EstimationError(result.reason, "the refit on all records did not converge"), result.warnings
     m = iterative ? result.model : result
     initial = estimator isa ELS ? _equation_stops(result.initial_model.equations) : Symbol[]
+    m isa InputModel && return m, nothing, _rank_warnings(_equations(m))
     warnings = _stop_warnings(_equation_stops(m.equations), initial, iterative ? result.warnings : Symbol[])
     return m, nothing, union(warnings, _rank_warnings(m.equations))
 end
@@ -768,8 +770,10 @@ function _tune(
     isempty(records) && throw(ArgumentError("provide development data"))
     names, options = _named_candidates(candidates)
     isempty(options) && throw(ArgumentError("at least one candidate required"))
+    # These have a single estimator, so they can stand alone.
+    options = Any[c isa Union{Volterra, Blocks} ? (c, SmoothDecay()) : c for c in options]
     all(
-        c -> c isa Tuple && length(c) == 2 && first(c) isa NARX &&
+        c -> c isa Tuple && length(c) == 2 && first(c) isa Union{NARX, Volterra, Blocks} &&
             applicable(fit, first(c), records, last(c)), options
     ) ||
         throw(ArgumentError("give (specification, estimator) tuples, for example (spec, LeastSquares())"))
