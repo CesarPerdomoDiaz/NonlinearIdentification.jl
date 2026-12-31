@@ -18,6 +18,8 @@ using Pkg
 Pkg.add(url="https://github.com/CesarPerdomoDiaz/NonlinearIdentification.jl")
 ```
 
+Julia then compiles the package once, which takes one to two minutes.
+
 ## A first look
 
 Two simulated runs of a motor. The first one is for the fit, the second one for the test.

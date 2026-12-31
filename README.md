@@ -90,6 +90,8 @@ using Pkg
 Pkg.add(url="https://github.com/CesarPerdomoDiaz/NonlinearIdentification.jl")
 ```
 
+Julia then compiles the package once, which takes one to two minutes.
+
 ## Documentation
 
 **[Read the manual](https://cesarperdomodiaz.github.io/NonlinearIdentification.jl/dev/)**, for example
