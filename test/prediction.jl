@@ -129,3 +129,9 @@ end
     @test_throws ArgumentError ensemble(m, d.u; history = h, seed = 42, sigma = -1.0)
     @test_throws ArgumentError ensemble(m, d.u; history = h, seed = 42, draws = 0)
 end
+
+@testset "An innovation beyond the numbers" begin
+    m = Model(NARX([Y(1), E(1)]), Experiment([1.0, 2.0], 1.0), [-1.0, 0.1])
+    p = predict(m, Experiment(fill(1.5e308, 4), 1.0))
+    @test p.status === :diverged && p.warnings == [:nonfinite_innovation]
+end

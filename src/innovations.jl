@@ -1,8 +1,8 @@
 """
     ELS(; selector=LeastSquares(), maxiter=80, tol=1e-8, max_innovation=Inf)
 
-Estimate an equation with noise terms such as `E(1)` (extended least squares, then maximum likelihood). Use it if the sensor is noisy or the
-disturbance has a memory, see [Correct for a noisy sensor](@ref). What it returns is under [`fit`](@ref).
+Estimate an equation with noise terms such as `E(1)` (extended least squares, then maximum likelihood). Use it if the sensor is noisy, see
+[Correct for a noisy sensor](@ref). A disturbance inside the process that changes slowly needs more lags of `Y` and `U` instead. What it returns is under [`fit`](@ref).
 
 # Keywords
 - `selector=FROLS(max_terms=3)` selects among the terms without noise, once at the start. The noise terms all stay. By default all terms stay.
@@ -334,7 +334,7 @@ Returns the fields `status`, `peak_gain`, `tail_gain`, `level_gain`, `horizon` a
 
 - `:decayed`: the error died out.
 - `:persistent` or `:diverged`: it did not. Do not predict with these noise terms.
-- `:short`: no answer, the recording is too short. `:underresolved` or `:invalid_domain`: no answer, try `steps=10`.
+- `:short`: no answer. Take a longer recording, or set `steps` to at least twice the largest lag. `:underresolved` or `:invalid_domain`: no answer, try `steps=10`.
 
 `peak_gain` and `tail_gain` are the largest size of the error during and at the end of the check, relative to its start. `level_gain` is its growth in one sample if the inputs stay as they are, the largest over the
 recording. The check looks at one recording and proves nothing about others.

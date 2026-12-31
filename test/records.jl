@@ -114,3 +114,27 @@ end
     @test fold.timestamps ≈ collect(6.0:11.0)
     @test d.timestamps == stamps
 end
+
+@testset "Every tenth reading" begin
+    u = repeat([0.4, -1.0, 2.0, 0.3, -0.7, 1.1], inner = 20)
+    y = zeros(120)
+    for k in 2:120
+        y[k] = 0.98y[k - 1] + 0.1u[k - 1]
+    end
+    d = Experiment(y, u, 0.1; id = "run", ynames = "speed", yunits = "m/s", unames = "valve")
+    t = Experiment(d, 1:10:120)
+    @test (t.Ts, length(t), t.id) == (1.0, 12, "run[1-111]") && t.timestamps == d.timestamps[1:10:120]
+    @test (t.y, t.u, t.ynames, t.yunits, t.unames) == (d.y[:, 1:10:120], d.u[:, 1:10:120], d.ynames, d.yunits, d.unames)
+    # The input holds its value in between, so the slower equation follows from the fast one.
+    @test coef(fit(NARX([Y(1), U(1)]), t)) ≈ [0.98^10, 0.1sum(0.98^i for i in 0:9)]
+    @test Experiment(d, 11:10:120).origin.start == 11
+    same = Experiment(d, 5:1:50)
+    @test same.Ts == 0.1 && same.id == "run[5-50]" && same.y == Experiment(d, 5:50).y
+    # A clock that wanders stays within the tolerance that it needs.
+    wandering = Experiment(y, u, 0.1; timestamps = [0.1(k - 1) + 0.01sin(k) for k in 1:120], atol = 0.02)
+    thin = Experiment(wandering, 1:10:120)
+    @test thin.timestamps == wandering.timestamps[1:10:120] && 0.02 <= thin.atol < 0.5
+    @test_throws "count upwards" Experiment(d, 120:-10:1)
+    @test_throws "within 1 to 120" Experiment(d, 1:10:200)
+    @test_throws "or thin it out" Experiment(d, [1, 5, 9])
+end

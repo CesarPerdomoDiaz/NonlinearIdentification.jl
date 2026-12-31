@@ -13,7 +13,7 @@ _fitted_model(m::Union{Model, DirectModel}) = m
 # One-step errors enter the next prediction through the noise terms. A free run sets them to zero and is safe.
 function _predicting_model(r::Report)
     m = _fitted_model(r)
-    :possible_noninvertibility in get(r, :warnings, ()) &&
+    any(list -> :possible_noninvertibility in get(r, list, ()), (:warnings, :refit_warnings)) &&
         @warn "The noise terms of this model may let errors grow without limit (:possible_noninvertibility). Predict with the other terms alone, or check the result on several recordings."
     return m
 end
@@ -291,7 +291,7 @@ function _summary(io::IO, r::Report{:design_report})
             r.condition > 30 ? "no exact copies, but some are similar" : "the data can tell them apart"
     )
     # Belsley, Kuh and Welsch (1980) take 30 as the start of strong dependence, for columns of equal length.
-    print(io, "\n  condition number ", _cell(r.condition), r.condition > 30 ? ", above 30: single coefficients are uncertain" : "")
+    print(io, "\n  condition number ", _cell(r.condition), r.condition > 30 ? ", above 30: single coefficients can be uncertain" : "")
     c = r.columns
     _print_table(
         io, "" => [x.index for x in c], "term" => [x.term for x in c], "minimum" => [x.minimum for x in c],

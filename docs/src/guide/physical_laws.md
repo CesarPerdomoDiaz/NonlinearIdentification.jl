@@ -55,7 +55,8 @@ unclear.identifiability.unidentified
 ```
 
 Parameters 2 and 3 cannot be told apart. The numbers above depend on the first guess and mean nothing one by one. Fix one of them with equal bounds
-(`lower=[-1, 1, -9]`, `upper=[1, 1, 9]`), or estimate the product as a single parameter. The same warning appears if the data never reach a threshold.
+(`lower=[-1, 1, -9]`, `upper=[1, 1, 9]`), or estimate the product as a single parameter. The same warning appears if the data never reach a threshold and the search ends beyond them. It can also settle just inside the data, without a
+warning. So distrust a threshold at the edge of what you recorded.
 
 ### How sure are the numbers?
 
@@ -77,7 +78,8 @@ end
 (good=looseness(found, train), small=looseness(small, train))
 ```
 
-With good data the three numbers are known to about 0.01, with small inputs the second one not at all. The calculation assumes a fit one step ahead whose errors have no memory.
+With good data the three numbers are known to about 0.01, with small inputs the second and the third not at all. These are lower limits, since only the worst combination counts, and they assume a fit one step ahead whose
+errors have no memory.
 
 ## If it does not settle
 

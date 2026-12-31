@@ -48,7 +48,7 @@ fitiv(NARX([Y(1), U(1)]), d; instruments=[U(1, 2), U(2, 2), U(3, 2)])
 
 You need at least as many instruments as coefficients. For a term like `U(1)^2` add the square of the set point too. `strength` tells how closely the
 instruments follow the regressors, 1 being perfect, and `first_stage_F` also counts the samples. Below 10 the fit warns with `:weak_instruments`: the set point hardly moved the plant, and the coefficients can be far off. In simulations with a statistic below 2, the first coefficient was off by
-more than 0.1 in over 160 of 200 fits. There are no standard errors, so fit several recordings and compare.
+more than 0.1 in over 160 of 200 fits. Above 10 they are right on average and can still scatter: with a statistic of 10 to 20, 42 % were off by more than 0.1. There are no standard errors, so fit several recordings and compare.
 
 **No number can prove that an instrument is valid.** The set point must not react to the output in any way, also not through an operator who watches the
 display.

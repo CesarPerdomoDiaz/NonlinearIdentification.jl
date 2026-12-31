@@ -765,7 +765,7 @@ Estimate the parameters of a law that you wrote as a function, by nonlinear leas
 - `maxiter`, `atol` and `rtol`: when to stop. `max_bytes`: memory limit. `weighting`, `limit` and `start` as in [`model_loss`](@ref).
 
 # Result
-- `parameters`, `loss`, `converged`, `reason` and `model`.
+- `parameters`, `loss` (the mean square of the errors), `converged`, `reason` and `model`.
 - `warnings`: with `:unidentified` the data do not determine the parameters listed in `identifiability.unidentified`. See [Warnings and what to do](@ref).
 - `identifiability`: also the `rank`, `condition`, `singular_values`, `cutoff`, `column_norms` and the `weakest` combination of the parameters.
 - `searches`: one from every start, and `best`, the position of the winner. `trace`: its steps with `trial_loss`, `accepted` and `damping`.
@@ -788,7 +788,7 @@ All keywords and the fields of the result are those of [`fitmap`](@ref): `horizo
 fields `initial`, `parameters`, `loss`, `converged`, `reason`, `trace`, `model`, `identifiability`, `warnings`, `searches`, `best`, `seed`, `objective`, `horizon`, `limit`, `weighting` and `start`. The parameters are the
 coefficients in the order of the equation.
 
-This is right if the noise is only in the sensor. With noise inside the process and a controller it moves a correct fit to a wrong one and still converges. Take `objective=:prediction` then, see
+This is right if the noise is only in the sensor. With noise inside the process it moves a correct fit to a wrong one if a controller ran or the equation is not linear, and still converges. Take `objective=:prediction` then, see
 [Use recordings from a control loop](@ref). (Synthetic evidence: one simulated loop, 40 recordings.)
 """
 function refine(m::Model, records; objective = :simulation, kwargs...)

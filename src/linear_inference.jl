@@ -542,7 +542,7 @@ end
     hac_uncertainty(spec::NARX, records; lags, output=1, horizon=nothing, rtol=nothing, max_bytes=512*1024^2)
 
 Least-squares coefficients with standard errors for errors that have a memory or change their size (Newey and West, Bartlett weights). **Only for equations without past outputs, or for direct forecasts.** With `Y` terms and
-one step ahead, errors with a memory make the coefficients themselves wrong, and no standard error shows it. Add lags or noise terms (`E`) then. `lags` is the length of the memory in samples. With `horizon=h` the
+one step ahead, errors with a memory make the coefficients themselves wrong, and no standard error shows it. Add lags of `Y` and `U` until the errors have no memory, and use [`ols_uncertainty`](@ref). `lags` is the length of the memory in samples. With `horizon=h` the
 equation is that of [`fitdirect`](@ref), whose errors overlap over `h` samples, so take `lags` of at least that. With `lags=0` only the size may change.
 
 Returns the fields `coefficients`, `stderr`, `covariance`, `terms`, `names`, `lags`, `nrows`, `dof`, `warmup`, `output` and `horizon`.

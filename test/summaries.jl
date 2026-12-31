@@ -29,7 +29,7 @@ using NonlinearIdentification, Test, Random
         compare_direct((; hold = NARX([Y(1)]), s), ds; horizon = 2) => ["2 candidates, 2 steps ahead", "acceptable", "chosen: s"],
         assess_direct((; s), ds; horizon = 1, holdout = "run 4") => ["Assessment on run 4: scored", "chosen: s, fitted on standardized channels", "RMSE"],
         design_report(s, ds) => ["2 terms on 796 rows of speed: the data can tell them apart\n", "cosine", "valve[k-1]"],
-        design_report(NARX(ylags = 1:3, ulags = 1:2, basis = PolynomialBasis(3)), ds) => ["no exact copies, but some are similar", "above 30: single coefficients are uncertain"],
+        design_report(NARX(ylags = 1:3, ulags = 1:2, basis = PolynomialBasis(3)), ds) => ["no exact copies, but some are similar", "above 30: single coefficients can be uncertain"],
         design_report(NARX([U(1), U(1)^2]), Experiment(zeros(9), repeat([0, 1, 1], 3), 1.0)) => ["the data can only tell 1 apart", "rank_deficient"],
         fitiv(s, ds; instruments = [U(1), U(2)]) => ["Fit with 2 instruments on 792 rows", "strength", "first-stage F"],
         fitmap(ParametricMap(:law, (p, y, u) -> p[1] * y + p[2] * u, [Y(1), U(1)]), ds, [0.5, 0.5]) => ["Converged", "parameters: 0."],
@@ -93,4 +93,16 @@ end
     @test filter(r -> r.model == "b", rows) isa T && length(filter(r -> r.model == "b", rows)) == 3
     @test sort(rows; by = r -> r.rmse) isa T && issorted([r.rmse for r in sort(rows; by = r -> r.rmse)])
     @test isequal(rows, collect(rows)) && isequal(copy(rows), rows)
+end
+
+@testset "Predicting with noise terms that can grow" begin
+    d = Experiment([1.0, 2.0, 1.5, 1.8], 1.0)
+    model = Model(NARX([Y(1), E(1)]), d, [0.5, 2.0])
+    report(; more...) = NonlinearIdentification.Report(:tune, (; model, more...))
+    # A fit and a search store the warning under different names.
+    for r in (report(warnings = [:possible_noninvertibility]), report(refit_warnings = [:possible_noninvertibility]))
+        @test_logs (:warn, r"without limit") predict(r, d)
+        @test_logs simulate(r, d)
+    end
+    @test_logs predict(report(warnings = Symbol[]), d)
 end

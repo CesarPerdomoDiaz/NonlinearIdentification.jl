@@ -102,7 +102,13 @@ error_of(result) = only(metrics(simulate(result, test), test)).rmse
 ```
 
 The noise itself is 0.005, so the first equation is nearly perfect. The second one is no good. Nothing warned of it, and one step ahead it looks fine, with a fifth of the error of the last value. In eight repeats of this example its error was
-10 to 39 times that of the first one. **So with a noisy sensor always try `elags`.** The price is time: such a search takes seconds to minutes.
+10 to 39 times that of the first one. **So with a noisy sensor try `elags`.** The price is time: such a search takes seconds to minutes.
+
+**It can fail too, and no warning tells you.** We found two cases:
+
+- **Far more readings than the signal needs.** If the signal hardly moves between two readings, the noise hides what the equation has to see. With ten times as many readings for each swing of this spring the error was 41 to 90 % of the
+  spread of the position in all five repeats. With every tenth reading of the same runs it was 1 to 7 %. So also try every fifth or tenth reading, `[Experiment(d, 1:10:length(d)) for d in runs]`, and keep what predicts best alone.
+- **A controller.** If the input answers the output, the free run is the wrong judge. In 3 of 12 simulated loops the search lost a term that the equation needs. With `tune(...; objective=:prediction)` all 12 did well. See [Use recordings from a control loop](@ref).
 
 ## Which noise terms?
 
@@ -113,6 +119,8 @@ Replace every `Y` in the equation by `Y` minus the noise and multiply out. The r
 | `Y(1)` and `Y(2)` | `E(1)` and `E(2)`, or `elags=1:2` in a library |
 | `U(1)*Y(1)` | also `U(1)*E(1)` |
 | `Y(1)^2` | also `Y(1)*E(1)` and `E(1)^2` |
+
+This is for noise of the *sensor*. A disturbance inside the process that changes slowly needs more lags of `Y` and `U` instead, see [Say how sure you are](@ref).
 
 If one is missing, a part of the error stays, without a warning. The products matter if the noise is large. `elags` adds the plain terms only, so write the products by hand.
 

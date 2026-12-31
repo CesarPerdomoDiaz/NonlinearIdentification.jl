@@ -132,5 +132,16 @@ heater rows.
   first, or let [`fit_scaling`](@ref) and [`apply_scaling`](@ref) do it with numbers from the training runs only.
 - Seconds since 1970 are too coarse for fast signals. Count from the start of the run.
 
+## Too many readings
+
+A slow process and a fast logger give a hundred readings in which hardly anything happens. The noise is then larger than the movement from one reading to the next, and a fit sees little else. Keep every tenth reading:
+
+```@example records
+fast = furnace(1)
+Experiment(fast, 1:10:length(fast))
+```
+
+The time between two samples grows with it. Only the inputs at the kept readings stay, which is right if the input holds its value in between. If it does not, take its mean since the last kept reading and build a new `Experiment`.
+
 !!! details "How well is this tested? (implemented)"
     The examples run whenever this page is built, and tests cover import, splitting, alignment and rejected input.

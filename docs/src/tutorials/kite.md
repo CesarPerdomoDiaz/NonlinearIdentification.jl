@@ -111,7 +111,7 @@ rms_zero = mean(sqrt(mean(abs2, d.y)) for d in test)
 
 - **It is a replay, not a forecast.** Both models read the measured steering and airspeed of the whole flight. To predict the turn
   rate one second ahead you would need the steering of the next second. [Forecast](@ref) shows how to keep the two apart.
-- **It is one flight on one day.** The test flights came 76 minutes after the others, with the same kite and in much the same wind.
+- **It is one flight on one day.** In the [full recording](https://github.com/CesarPerdomoDiaz/NonlinearIdentification.jl/blob/research/examples/kite/README.md) the test flights come 76 minutes after the others, with the same kite.
   Whether the number −0.2 holds for another kite needs another recording.
 - **A computer steered.** Steering and turning influence each other in a loop. See [Use recordings from a control loop](@ref).
 

@@ -415,13 +415,17 @@ const _ROW_RANGE = r"^(.+)\[([0-9]+)-([0-9]+)\]$"s
 
 A piece of a recording, for example `Experiment(d, 1:500)`, with its times, names and units. Its `id` gets the range, as in `"run 3[1-500]"`, so that the functions that compare recordings notice pieces of the same run.
 Pieces of one run are not independent. Give them the same group label.
+
+A range with a step thins the recording out: `Experiment(d, 1:10:length(d))` keeps every tenth reading, and `Ts` grows with it. Use it if the signals hardly move from one reading to the next. Only the inputs at the kept readings stay.
 """
 function Experiment(
-        d::Experiment, samples::AbstractUnitRange{<:Integer};
+        d::Experiment, samples::OrdinalRange{<:Integer, <:Integer};
         id = string(strip(d.id), "[", first(samples), "-", last(samples), "]")
     )
     !isempty(samples) && checkindex(Bool, 1:length(d), samples) ||
         throw(ArgumentError("choose samples within 1 to $(length(d))"))
+    step(samples) > 0 || throw(ArgumentError("a record runs forward in time, so count upwards, as in 1:10:$(length(d))"))
+    Ts = step(samples) * d.Ts
     _check_record_id(id)
     _starts_later(d, first(samples), strip(string(id))) && throw(
         ArgumentError(
@@ -434,9 +438,9 @@ function Experiment(
     # its times can be twice as far from a grid of its own. Keep them as measured, since input plans are
     # judged by them, and widen the tolerance of the piece by what it needs.
     atol = d.atol
-    if any(k -> !isnothing(_grid_break(t, 1, k, d.Ts, atol)), 2:length(t))
-        atol = maximum(k -> max(abs(t[k] - (t[1] + (k - 1) * d.Ts)), abs(t[k] - t[k - 1] - d.Ts)), 2:length(t))
-        atol < d.Ts / 2 || throw(
+    if any(k -> !isnothing(_grid_break(t, 1, k, Ts, atol)), 2:length(t))
+        atol = maximum(k -> max(abs(t[k] - (t[1] + (k - 1) * Ts)), abs(t[k] - t[k - 1] - Ts)), 2:length(t))
+        atol < Ts / 2 || throw(
             ArgumentError(
                 "the clock of $(d.id) wanders by $atol s between sample $(first(samples)) and " *
                     "$(last(samples)), half a sampling period or more. Cut from another sample"
@@ -444,13 +448,13 @@ function Experiment(
         )
     end
     return Experiment(
-        d.y[:, samples], d.u[:, samples], d.Ts, string(id), copy(d.ynames), copy(d.unames), copy(d.yunits),
+        d.y[:, samples], d.u[:, samples], Ts, string(id), copy(d.ynames), copy(d.unames), copy(d.yunits),
         copy(d.uunits), copy(d.availability), t, atol, _starting(d.origin, d.origin.start + first(samples) - 1)
     )
 end
 
 Experiment(::Experiment, ::AbstractVector{<:Integer}; kwargs...) =
-    throw(ArgumentError("a record holds consecutive samples, so cut it with a range such as 1:500"))
+    throw(ArgumentError("a record holds consecutive samples, so cut it with a range such as 1:500, or thin it out with one such as 1:10:500"))
 
 # Does the piece of `d` from this sample on start later than the run or the piece of it with this ID?
 function _starts_later(d, sample, id)

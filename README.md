@@ -102,7 +102,7 @@ Pkg.add(url="https://github.com/CesarPerdomoDiaz/NonlinearIdentification.jl")
 
 The motor is an easy case. We also tried the package on recordings of batteries, motors, water tanks, a steering mirror and a kite, and on many
 simulated systems. Some of these tests succeeded. The voltage of 140 new battery cells, for example, was forecast with an error of 2.5 mV,
-against 39 mV for repeating the last reading. Others did not. On five public benchmarks with short lags, published linear models beat our
+against 11 mV for a fitted resistance and 39 mV for repeating the last reading. Others did not. On five public benchmarks with short lags, published linear models beat our
 equations in all nine tests.
 **[Read all of them carefully](https://cesarperdomodiaz.github.io/NonlinearIdentification.jl/dev/results/)** before you rely on the package for something similar.
 

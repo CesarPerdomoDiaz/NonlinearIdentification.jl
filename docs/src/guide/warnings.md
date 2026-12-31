@@ -38,7 +38,7 @@ Printing a result shows its warnings. In a program, read them here:
 | `:not_converged` | The fit gave up, see `reason`. | Fewer noise lags, longer records. A result that did not converge cannot be used by accident. |
 | `:unstable_initialization`, `:unstable_innovations` | The errors of the model grew without limit during the fit. | Fewer noise lags. Check the units and the largest values. |
 | `:failed_function` | A function of yours threw an error or returned `NaN` for ordinary numbers. | Let it return a number for every value that can occur. |
-| `:short_probe` | The record is too short to check for `:possible_noninvertibility`. | Call [`innovation_check`](@ref) on a longer record. |
+| `:short_probe` | The record or the check is too short to look for `:possible_noninvertibility`. | Call [`innovation_check`](@ref) on a longer record, or with `steps` of at least twice the largest lag. |
 | `:undefined_probe`, `:underresolved_probe` | That check could not follow the error, for example through a function of an `E` term. | Call [`innovation_check`](@ref) with `steps=10`. |
 
 ## Warnings of a law of your own
@@ -53,7 +53,7 @@ Printing a result shows its warnings. In a program, read them here:
 
 | Warning | Meaning | What to do |
 |:--|:--|:--|
-| `:weak_instruments` | The instruments hardly move the input (`first_stage_F` below 10). The coefficients can be far off. | Move the set point more, record longer, or use other instruments. |
+| `:weak_instruments` | The instruments hardly move the input (`first_stage_F` below 10). The coefficients can be far off. No warning does not mean that they are precise. | Move the set point more, record longer, or use other instruments. |
 | `:rank_ambiguous`, `:ill_conditioned` | As above, for the terms or the instruments. | As above. |
 
 ## Warnings of a prediction
@@ -71,7 +71,8 @@ Printing a result shows its warnings. In a program, read them here:
 |:--|:--|
 | `:invalid_signal` | A value is missing or not a number. The row is dropped. |
 | `:invalid_time` | The time of a row is missing. The row is dropped. |
-| `:irregular_step` | The time jumps, or it goes back. |
+| `:irregular_step` | The time jumps ahead. |
+| `:clock_reset` | The clock goes back. |
 | `:clock_drift` | Every step is fine, but together the times have moved away from the regular grid. |
 | `:run_change` | Another run begins. |
 | `:short_segment` | The piece is shorter than `min_samples`. Its rows are dropped. |
@@ -111,6 +112,8 @@ An [`EstimationError`](@ref) means that the request was valid, but the data cann
 The package cannot see everything. No warning comes for
 
 - a sensor that is stuck, or a run in another unit,
+- a logger so fast that the signal hardly moves between two readings, see [Too many readings](@ref),
+- a noisy sensor without noise terms, see [Find the terms at the same time](@ref),
 - a delay that contains the lag of a valve or a sensor,
 - a controller that holds its set point while a live fit keeps learning,
 - an instrument that is not independent of the noise,
