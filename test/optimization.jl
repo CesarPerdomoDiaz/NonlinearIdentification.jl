@@ -65,14 +65,14 @@ using Test, NonlinearIdentification
     sol = fitmap(spec, data, p; controls...)
     @test sol.converged
     @test sol.parameters ≈ θ atol = 1.0e-6
-    @test length(sol.runs) == 3
-    @test sol.runs[1].initial == p
-    @test sol.loss == minimum(x -> x.loss, sol.runs)
-    @test all(x -> issorted([t.loss for t in x.trace]; rev = true), sol.runs)
+    @test length(sol.searches) == 3
+    @test sol.searches[1].initial == p
+    @test sol.loss == minimum(x -> x.loss, sol.searches)
+    @test all(x -> issorted([t.loss for t in x.trace]; rev = true), sol.searches)
     @test model_loss(sol.model, data) ≈ sol.loss
     @test model_loss(sol.model, data; objective = :simulation) < 1.0e-12
     again = fitmap(spec, data, p; controls..., maxiter = 0)
-    @test [x.initial for x in again.runs] == [x.initial for x in sol.runs]
+    @test [x.initial for x in again.searches] == [x.initial for x in sol.searches]
     @test !again.converged && again.reason === :maxiter
     @test_throws ArgumentError fitmap(spec, data, p; starts = 2)
     @test_throws ArgumentError fitmap(spec, data, p; lower = ones(3))

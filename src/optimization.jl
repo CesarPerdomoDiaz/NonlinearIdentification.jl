@@ -723,29 +723,29 @@ function _optimize_model(
     end
     rng = MersenneTwister(seed)
     radii = [fill(Inf, length(p)) for _ in 1:Int(starts)]
-    runs = map(1:Int(starts)) do i
+    searches = map(1:Int(starts)) do i
         q = i == 1 ? p : lo .+ (hi .- lo) .* rand(rng, length(p))
         _local_lsq(
             residual, q, lo, hi, Int(maxiter), atol, rtol, max_bytes;
             level, spread, sizes, reach, radii = radii[i]
         )
     end
-    best = argmin([r.loss for r in runs])
+    best = argmin([r.loss for r in searches])
     if starts > 1 && length(level) > 1
-        ends = [residual(r.parameters) for r in runs]
+        ends = [residual(r.parameters) for r in searches]
         best = foldl(
             (i, j) -> all(isfinite, ends[j]) && !(_loss_gain(ends[j], ends[i], level) <= 0) ? j : i,
-            eachindex(runs)
+            eachindex(searches)
         )
     end
-    winner = runs[best]
+    winner = searches[best]
     identifiability, warnings = _local_rank(
         residual, winner.parameters, lo, hi, radii[best];
         level, sizes, reach, floors = atol .* spread
     )
     return merge(
         winner, (;
-            model = build_model(winner.parameters), identifiability, warnings, runs, best,
+            model = build_model(winner.parameters), identifiability, warnings, searches, best,
             seed, objective, horizon, limit, weighting, start,
         )
     )
@@ -768,7 +768,7 @@ Estimate the parameters of a law that you wrote as a function, by nonlinear leas
 - `parameters`, `loss`, `converged`, `reason` and `model`.
 - `warnings`: with `:unidentified` the data do not determine the parameters listed in `identifiability.unidentified`. See [Warnings and what to do](@ref).
 - `identifiability`: also the `rank`, `condition`, `singular_values`, `cutoff`, `column_norms` and the `weakest` combination of the parameters.
-- `runs`: the search from every start, and `best`, the position of the winner. `trace`: its steps with `trial_loss`, `accepted` and `damping`.
+- `searches`: one from every start, and `best`, the position of the winner. `trace`: its steps with `trial_loss`, `accepted` and `damping`.
 - The settings: `initial`, `seed`, `objective`, `horizon`, `limit`, `weighting` and `start`.
 
 The search is local. A small loss does not prove that the parameters are right, and other first guesses may lead elsewhere. Derivatives are computed with finite differences, so choose units in which the
@@ -785,7 +785,7 @@ end
 Keep the terms of a fitted model and adjust its coefficients until its free run fits best. Models with noise terms are not possible.
 
 All keywords and the fields of the result are those of [`fitmap`](@ref): `horizon`, `limit`, `weighting`, `start`, `lower`, `upper`, `typical`, `starts`, `seed`, `maxiter`, `atol`, `rtol` and `max_bytes`, and the
-fields `initial`, `parameters`, `loss`, `converged`, `reason`, `trace`, `model`, `identifiability`, `warnings`, `runs`, `best`, `seed`, `objective`, `horizon`, `limit`, `weighting` and `start`. The parameters are the
+fields `initial`, `parameters`, `loss`, `converged`, `reason`, `trace`, `model`, `identifiability`, `warnings`, `searches`, `best`, `seed`, `objective`, `horizon`, `limit`, `weighting` and `start`. The parameters are the
 coefficients in the order of the equation.
 
 This is right if the noise is only in the sensor. With noise inside the process and a controller it moves a correct fit to a wrong one and still converges. Take `objective=:prediction` then, see

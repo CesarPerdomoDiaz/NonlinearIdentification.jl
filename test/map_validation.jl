@@ -95,7 +95,7 @@ end
     @test zero_steps.reason === :maxiter && zero_steps.loss ≈ 48 / 63
     @test_throws ArgumentError fitmap(m, d, [0.0]; max_bytes = 2047)
     multiple = fitmap(m, d, [0.0]; starts = UInt8(2), seed = Int16(10), maxiter = 0, lower = [0.0], upper = [1.0])
-    @test length(multiple.runs) == 2 && first(multiple.runs).initial == [0.0]
-    @test all(r -> 0 <= only(r.initial) <= 1, multiple.runs)
+    @test length(multiple.searches) == 2 && first(multiple.searches).initial == [0.0]
+    @test all(r -> 0 <= only(r.initial) <= 1, multiple.searches)
 end
 end

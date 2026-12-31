@@ -10,11 +10,14 @@ Every detail is a field, as in `r.best`, and `propertynames(r)` lists them.
 A report that holds a fitted model can stand in for it, as in `predict(r, d)`,
 `simulate(r, d)`, `equation(r)` or `save_model("model.toml", r)`. If the fit did not
 converge this is an error. `r.model` still returns the last model.
+
+Your own methods can ask for one kind of result, as in `f(r::NonlinearIdentification.Report{:tune})`.
 """
-struct Report{K, F <: NamedTuple}
-    fields::F
+struct Report{K}
+    # Not a type parameter, or the name of the type would list every field and its type.
+    fields::NamedTuple
 end
-Report(kind::Symbol, fields::NamedTuple) = Report{kind, typeof(fields)}(fields)
+Report(kind::Symbol, fields::NamedTuple) = Report{kind}(fields)
 
 _fields(r::Report) = getfield(r, :fields)
 Base.getproperty(r::Report, name::Symbol) = getproperty(_fields(r), name)
