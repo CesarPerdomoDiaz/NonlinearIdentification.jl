@@ -30,7 +30,7 @@ export hac_uncertainty, selection_stability
 export metrics, diagnostics, tune, paired_interval, ols_uncertainty
 export assess_direct, cadence_report, calibrate_runs, assess_run, assess_unit, run_interval
 export save_model, load_model
-export Volterra, SmoothDecay, VolterraModel, kernel
+export Volterra, SmoothDecay, VolterraModel, kernel, Blocks, BlockModel, curve
 
 # Part of the interface, but not exported, because other packages export the name.
 VERSION >= v"1.11" && eval(Expr(:public, :Term))
@@ -54,6 +54,8 @@ include("direct.jl")
 include("input_models.jl")
 include("smooth_kernels.jl")
 include("volterra.jl")
+include("curve_memory.jl")
+include("blocks.jl")
 include("online.jl")
 include("linear_inference.jl")
 include("uncertainty.jl")
@@ -65,7 +67,7 @@ include("run_calibration.jl")
 include("persistence.jl")
 include("display.jl")
 include("summaries.jl")
-include("volterra_output.jl")
+include("input_model_output.jl")
 include("hints.jl")
 include("precompile.jl")
 

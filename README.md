@@ -78,7 +78,8 @@ Is your sensor noisier? Then add [noise terms](https://cesarperdomodiaz.github.i
   </tr>
 </table>
 
-Without any equation, a [Volterra series](https://cesarperdomodiaz.github.io/NonlinearIdentification.jl/dev/guide/response/) describes a system by its response to one push of the input, and to two that meet.
+Two kinds of models need no equation. One finds [a curve and a memory](https://cesarperdomodiaz.github.io/NonlinearIdentification.jl/dev/guide/blocks/), such as the characteristic of a valve and the slow process behind it.
+The other, a [Volterra series](https://cesarperdomodiaz.github.io/NonlinearIdentification.jl/dev/guide/response/), describes a system by its response to one push of the input, and to two that meet.
 
 It works with [DataFrames.jl](https://github.com/JuliaData/DataFrames.jl) and other tables, [Plots.jl](https://github.com/JuliaPlots/Plots.jl) and
 [ControlSystemIdentification.jl](https://github.com/baggepinnen/ControlSystemIdentification.jl), and it loads in under a second.

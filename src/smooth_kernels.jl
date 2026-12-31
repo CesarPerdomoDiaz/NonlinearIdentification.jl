@@ -101,12 +101,15 @@ _whitened(x::AbstractVector, correlation) = x[2:end] .- correlation .* view(x, 1
 function _kernel_moments(b, lags, blocks, correlation)
     p = sum(_group_sizes(b))
     p <= 5000 || throw(ArgumentError("this series has $p weights, too many. Take a lower degree or fewer functions, as in SmoothDecay(functions=(100, 15, 5))"))
+    return _moments_of(d -> reduce(hcat, _kernel_columns(b, d.v, _with_neighbour(d), lags)), p, blocks, correlation)
+end
+# `columns` returns the regressors of a block, and `target` what they shall explain, for the samples of the block and the one before.
+_with_neighbour(d) = (first(d.samples) - 1):last(d.samples)
+function _moments_of(columns, p, blocks, correlation; target = d -> view(d.y, _with_neighbour(d)))
     G, sums, c = zeros(p, p), zeros(p), zeros(p)
     yy = ysum = mass = 0.0
     for d in blocks
-        samples = (first(d.samples) - 1):last(d.samples)
-        X = _whitened(reduce(hcat, _kernel_columns(b, d.v, samples, lags)), correlation)
-        t = _whitened(view(d.y, samples), correlation)
+        X, t = _whitened(columns(d), correlation), _whitened(target(d), correlation)
         mul!(G, X', X, d.weight, 1.0)
         mul!(c, X', t, d.weight, 1.0)
         sums .+= d.weight .* vec(sum(X; dims = 1))
@@ -125,12 +128,12 @@ function _kernel_moments(b, lags, blocks, correlation)
 end
 
 # Weights of each group are drawn from a normal distribution of one size. Find these sizes and that of the noise by the
-# fixed point of MacKay. Return the weights, a root of their covariance and the logarithm of the evidence.
-function _shrink(M, groups; steps = 200, tolerance = 0.001)
-    M.yy > 0 || return (; w = zero(M.b), root = zero(M.G), noise = 0.0, score = Inf)
+# fixed point of MacKay. Return the weights, a root of their covariance, these sizes and the logarithm of the evidence.
+function _shrink(M, groups; sizes = nothing, noise = 0.1M.yy / (M.n - 1), steps = 200, tolerance = 0.001)
+    M.yy > 0 || return (; w = zero(M.b), root = zero(M.G), sizes = zeros(length(groups)), noise = 0.0, score = Inf)
     n = M.n - 1
-    sizes = [(t = sum(i -> M.G[i, i], g); t > 0 ? M.yy / (2length(groups) * t) : 0.0) for g in groups]
-    noise, score = 0.1M.yy / n, -Inf
+    isnothing(sizes) && (sizes = [(t = sum(i -> M.G[i, i], g); t > 0 ? M.yy / (2length(groups) * t) : 0.0) for g in groups])
+    score = -Inf
     spread = zeros(length(M.b))
     while true
         foreach((g, s) -> spread[g] .= sqrt(s), groups, sizes)
@@ -142,7 +145,7 @@ function _shrink(M, groups; steps = 200, tolerance = 0.001)
         next = -((n - length(w)) * log(noise) + logdet(F) + (M.yy - explained) / noise) / 2
         root = inv(F.U)
         steps -= 1
-        (steps == 0 || abs(next - score) < tolerance) && return (; w, root = sqrt(noise) .* spread .* root, noise, score = next)
+        (steps == 0 || abs(next - score) < tolerance) && return (; w, root = sqrt(noise) .* spread .* root, sizes, noise, score = next)
         score = next
         known = [sum(i -> 1 - noise * sum(abs2, view(root, i, i:length(w))), g; init = 0.0) for g in groups]
         sizes = [k > 1.0e-9 ? sum(abs2, view(w, g)) / k : 0.0 for (g, k) in zip(groups, known)]

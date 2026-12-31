@@ -111,6 +111,32 @@ end
     end
 end
 
+# The curve of a block model with a band of two likely errors, and its memory over time.
+@recipe function f(m::NI.BlockModel)
+    output = pop!(plotattributes, :output, 1)
+    NI._check_output(m, output)
+    s = m.series[output]
+    layout := (1, 2)
+    legend --> false
+    @series begin
+        seriestype := :path
+        subplot := 1
+        xguide --> _guide("Constant " * only(m.unames), only(m.uunits))
+        yguide --> _guide("Steady " * m.ynames[output], m.yunits[output])
+        ribbon --> 2 .* s.error
+        fillalpha --> 0.25
+        copy(s.input), copy(s.output)
+    end
+    @series begin
+        seriestype := :path
+        subplot := 2
+        xguide --> "Time after a push (s)"
+        yguide --> "Memory"
+        shown = first(m.ulags):clamp(ceil(Int, 1.5s.memory), first(m.ulags), last(m.ulags))
+        shown .* m.Ts, NI.kernel(m; output, lags = shown)
+    end
+end
+
 # The kernels of a Volterra series over time: the response to one push of each input, and that to two pushes as a map. The words
 # `output`, `inputs` and `lags` mean the same as for `kernel`. Without `lags` the picture ends where the kernels have died out.
 @recipe function f(m::NI.VolterraModel)

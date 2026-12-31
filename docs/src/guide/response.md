@@ -136,7 +136,7 @@ They are printed with the model and stand in `model.series[1].warnings`:
 - **If a controller computes the input from the output** and nothing else moves it. The fit then finds the controller instead of the system, with the wrong sign. If a set point moves the input a lot, kernel 1 can be right:
   it was off by more than 30 % in one of 135 simulated loops with slow noise of the simplest kind, and more often with other noise. The warning `:feedback` came in every loop that was wrong. Never begin `ulags` at 0 there: the kernels were always wrong, and often without `:feedback`.
 - **If the past decides which way it goes:** play in a gear, magnetic hysteresis, a relay, two positions of rest. In simulated tests with play and with a relay the series missed 25 to 40 % and more than 80 % of the output.
-- **If the curve has a sharp corner**, such as a dead zone or a hard stop. With `degree=3` it missed a quarter of the output behind a dead zone.
+- **If the curve has a sharp corner**, such as a dead zone or a hard stop. With `degree=3` it missed a quarter of the output behind a dead zone. If there is only one such curve, [find a curve and a memory](@ref "Find a curve and a memory").
 - **Outside the range of the fit.** Powers grow fast. One model of a saturation had a `fit` of 98 within its range, and of 18, 6 and −4 at twice the input in three repeats. The prediction then carries `:outside_range`.
 - **If it rings.** Kernel 1 can follow a resonance. Kernel 2 is then too fine for the smooth functions if the curve lies behind the memory: it was off by a third for a system that swings 2.4 times until a third is left, and not found at all
   for one that swings 8 times. Both came with `:rough_kernel`.

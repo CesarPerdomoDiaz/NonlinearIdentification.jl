@@ -22,13 +22,16 @@ struct Volterra
 end
 function Volterra(; ulags, degree = 2, contemporaneous = Int[], warmup = 0)
     channels = _checkoptions(contemporaneous, warmup)
+    degree isa Integer && !(degree isa Bool) && 1 <= degree <= 3 || throw(ArgumentError("the degree of a Volterra series is 1, 2 or 3"))
+    return Volterra(_smooth_lags(ulags, "a Volterra series"), degree, channels, warmup)
+end
+function _smooth_lags(ulags, what)
     ulags isa Integer && throw(ArgumentError("a single number is no lag list, write ulags=1:$ulags for all lags up to $ulags"))
     ulags isa AbstractUnitRange{<:Integer} && !isempty(ulags) && first(ulags) >= 0 || throw(
-        ArgumentError("a Volterra series takes one range of lags for all inputs, as in ulags=1:200, because its kernels run smoothly from lag to lag. For single lags use NARX")
+        ArgumentError("$what takes one range of lags, as in ulags=1:200, because it runs smoothly from lag to lag. For single lags use NARX")
     )
     length(ulags) <= 2000 || throw(ArgumentError("$(length(ulags)) lags are too many, 2000 are possible. Take means of the readings first, as in downsample(d, 10)"))
-    degree isa Integer && !(degree isa Bool) && 1 <= degree <= 3 || throw(ArgumentError("the degree of a Volterra series is 1, 2 or 3"))
-    return Volterra(ulags, degree, channels, warmup)
+    return UnitRange{Int}(ulags)
 end
 
 """
@@ -149,24 +152,33 @@ function fit(spec::Volterra, records, method::SmoothDecay = SmoothDecay(); kwarg
     return _fit_volterra(spec, records, method; kwargs...)
 end
 function _fit_volterra(spec, records, method; weighting = :rows)
+    ds, w, scaling, ignored = _prepare_smooth(spec, records, weighting)
+    d = first(ds)
+    series = [_fit_series(spec, ds, method, weighting, scaling, w, j) for j in eachindex(d.ynames)]
+    isempty(ignored) || foreach(s -> push!(s.warnings, :variation_ignored), series)
+    return VolterraModel(
+        series, spec.ulags, spec.degree, w, d.Ts, copy(d.ynames), copy(d.unames), copy(d.yunits), copy(d.uunits),
+        copy(d.availability), copy(spec.contemporaneous), scaling.ucenter, scaling.uscale, _input_ranges(ds)
+    )
+end
+
+_least_samples(::Volterra) = 30
+
+# Check the records and standardize them.
+function _prepare_smooth(spec, records, weighting)
     weighting in (:rows, :records) || throw(ArgumentError("weighting must be :rows or :records"))
     ds = _records(records)
     _, w = _resolve(spec, first(ds))
     all(d -> length(d) > w + 1, ds) || throw(ArgumentError("a record is too short for this memory" * _short_hint(ds, w + 2)))
     usable = sum(d -> length(d) - w - 1, ds)
-    usable >= 30 || throw(EstimationError(:unidentified, "only $usable samples are left after the first $(w + 1) of each recording, 30 are the least. Record longer, or take fewer lags"))
+    least = _least_samples(spec)
+    usable >= least || throw(EstimationError(:unidentified, "only $usable samples are left after the first $(w + 1) of each recording, $least are the least. Record longer, or take fewer lags"))
     scaling, ignored = _channel_scaling(ds)
     all(i -> scaling.uscale[i] == 1 && all(d -> allequal(view(d.u, i, :)), ds), eachindex(scaling.unames)) &&
         throw(EstimationError(:unidentified, "the input never changes, so its effect cannot be seen"))
-    d = first(ds)
-    series = [_fit_series(spec, ds, method, weighting, scaling, w, j) for j in eachindex(d.ynames)]
-    isempty(ignored) || foreach(s -> push!(s.warnings, :variation_ignored), series)
-    urange = [Float64.((minimum(x -> minimum(view(x.u, i, :)), ds), maximum(x -> maximum(view(x.u, i, :)), ds))) for i in eachindex(d.unames)]
-    return VolterraModel(
-        series, spec.ulags, spec.degree, w, d.Ts, copy(d.ynames), copy(d.unames), copy(d.yunits), copy(d.uunits),
-        copy(d.availability), copy(spec.contemporaneous), scaling.ucenter, scaling.uscale, urange
-    )
+    return ds, w, scaling, ignored
 end
+_input_ranges(ds) = [Float64.((minimum(x -> minimum(view(x.u, i, :)), ds), maximum(x -> maximum(view(x.u, i, :)), ds))) for i in axes(first(ds).u, 1)]
 
 _standardized(u, center, scale) = (Float64.(u) .- center) ./ scale
 
@@ -195,10 +207,9 @@ function _fit_series(spec, ds, method, weighting, scaling, w, j)
     fitted = _choose_fit(method, lags, nu, counts, blocks)
     b, weights = fitted.basis, fitted.found.w
     energy = _energy_by_lag(b, weights)
-    memory = first(lags) - 1 + something(findfirst(>=(0.99sum(energy)), cumsum(energy)), length(lags))
     center, scale = scaling.ycenter[j], scaling.yscale[j]
     s = VolterraSeries(
-        b, center + scale * fitted.offset, scale .* weights, memory, fitted.smoothness, _similarity(fitted.errors), scale * _unexplained(fitted),
+        b, center + scale * fitted.offset, scale .* weights, _memory_end(lags, energy), fitted.smoothness, _similarity(fitted.errors), scale * _unexplained(fitted),
         _spread_of_columns(fitted.parts), hypot.(_kernel_uncertainty(b, fitted.found), fitted.unsettled), Symbol[]
     )
     append!(s.warnings, _volterra_warnings(s, lags, blocks, _whitened_errors(fitted), energy, _unexplained(fitted)))
@@ -224,10 +235,15 @@ function _choose_fit(method, lags, nu, counts, blocks)
     slow = (; slow..., unsettled = _unsettled(trials, shape, rough), feedback = _answers(blocks, _whitened_errors(slow), lags))
     correlation > 0.2 && !slow.feedback || return slow
     plain = _fine_shape(x -> _score(trials, x, 0.0), n, start)
-    halves = _halves(blocks)
-    missed(shape, correlation) = _root_mean_square(reduce(vcat, [_free_run(estimate(shape, correlation, a), lags, b).errors for (a, b) in (halves, reverse(halves))]))
-    missed(shape, correlation) > 1.1missed(plain, 0.0) || return slow
+    held_back(shape, correlation) = (a, b) -> _free_run(estimate(shape, correlation, a), lags, b).errors
+    _misses_more(held_back(shape, correlation), held_back(plain, 0.0), blocks) || return slow
     return (; estimate(plain, 0.0, blocks)..., unsettled = _unsettled(trials, plain, 0.0), feedback = false)
+end
+# `one` and `other` fit the first data and return their errors in a free run over the second.
+function _misses_more(one, other, blocks)
+    a, b = _halves(blocks)
+    missed(f) = _root_mean_square([f(a, b); f(b, a)])
+    return missed(one) > 1.1missed(other)
 end
 function _halves(blocks)
     cut(d) = fld(first(d.samples) + last(d.samples), 2)
@@ -306,9 +322,8 @@ function _fit_kernels((decay, smoothness), correlation, lags, nu, counts, blocks
 end
 # What each degree adds, and the errors of the sum, for each block with the sample before the first.
 function _free_run(fitted, lags, blocks)
-    around(d) = (first(d.samples) - 1):last(d.samples)
-    parts = [_degree_response(fitted.basis, fitted.found.w, d.v, around(d), lags) for d in blocks]
-    errors = [d.y[around(d)] .- fitted.offset .- vec(sum(p; dims = 2)) for (d, p) in zip(blocks, parts)]
+    parts = [_degree_response(fitted.basis, fitted.found.w, d.v, _with_neighbour(d), lags) for d in blocks]
+    errors = [d.y[_with_neighbour(d)] .- fitted.offset .- vec(sum(p; dims = 2)) for (d, p) in zip(blocks, parts)]
     return (; fitted..., parts, errors)
 end
 # The errors without what they have in common with their neighbours.
@@ -403,21 +418,27 @@ coefnames(m::VolterraModel) = coef(m)
 
 # --- Doubts about a fit ---
 
-# `white` has the errors without what they have in common with their neighbours, and `rest` is the size of the errors relative
-# to the output. Below one percent they do not matter.
 function _volterra_warnings(s, lags, blocks, white, energy, rest)
     found, b, degree = Symbol[], s.basis, length(s.share)
     # A degree that hardly moves the output may well be uncertain.
     uncertain = any(s.uncertainty[s.share .> 0.1maximum(s.share)] .> 0.4)
     (uncertain || _directions(b, lags, blocks) < min(5, b.counts[1])) && push!(found, :weak_excitation)
     degree > 1 && any(i -> _few_levels(blocks, i, degree), 1:b.inputs) && push!(found, :few_levels)
+    _rough(b, s.smoothness) && push!(found, :rough_kernel)
+    return append!(found, _error_warnings(s.correlation, lags, blocks, white, energy, rest))
+end
+
+# What the errors of a model tell that reads only the inputs. `white` has them without what they have in common with their
+# neighbours, `energy` the squares of the kernels for each lag, and `rest` is the size of the errors relative to the output. Below
+# one percent they do not matter.
+function _error_warnings(correlation, lags, blocks, white, energy, rest)
+    found = Symbol[]
     # Errors that hardly change from sample to sample look as if the output never forgot an input.
-    endless = s.correlation > 0.99 && rest > 0.01
+    endless = correlation > 0.99 && rest > 0.01
     tail = sum(energy[(end - fld(length(energy), 10) + 1):end]) > 0.005sum(energy)
     (endless || tail || _others_act(blocks, white, last(lags) .+ (1:10))) && push!(found, :short_memory)
     _skipped_act(blocks, white, lags) && push!(found, :late_start)
-    _rough(b, s.smoothness) && push!(found, :rough_kernel)
-    s.correlation > 0.3 && rest > 0.01 && push!(found, :dependent_errors)
+    correlation > 0.3 && rest > 0.01 && push!(found, :dependent_errors)
     _answers(blocks, white, lags) && push!(found, :feedback)
     return found
 end
@@ -486,6 +507,9 @@ function _answers(blocks, errors, lags)
     end
     return _others_act(news, errors, -10:0; surprise = 10)
 end
+
+# The lag after which less than one percent of the squares is left.
+_memory_end(lags, energy) = first(lags) - 1 + something(findfirst(>=(0.99sum(energy)), cumsum(energy)), length(lags))
 
 # The squares of the kernels, summed for each lag.
 function _energy_by_lag(b, w)

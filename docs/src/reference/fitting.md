@@ -18,6 +18,9 @@ Volterra
 SmoothDecay
 VolterraModel
 kernel
+Blocks
+BlockModel
+curve
 NonlinearIdentification.InputModel
 ```
 

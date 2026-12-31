@@ -124,20 +124,21 @@ function _hint(f, args)
     if f === fit && length(args) > 1
         args[1] isa NARX && args[2] isa AbstractArray{<:Real} &&
             return "Collect the signals of one recording first: d = Experiment(y, u, Ts), then fit(spec, d)"
-        args[1] isa Union{Experiment, AbstractVector{<:Experiment}} && args[2] isa Union{NARX, Volterra} &&
+        args[1] isa Union{Experiment, AbstractVector{<:Experiment}} && args[2] isa Union{NARX, Volterra, Blocks} &&
             return "The specification comes first: fit(spec, records)"
     end
     f === Volterra && return "The lags have a name, as in Volterra(ulags=1:200, degree=2)"
-    any(x -> x isa Union{Volterra, SmoothDecay}, args) && return _volterra_hint(f, args)
+    f === Blocks && return "The lags have a name, as in Blocks(ulags=1:200, curve=:before)"
+    any(x -> x isa Union{Volterra, Blocks, SmoothDecay}, args) && return _volterra_hint(f, args)
     return _model_hint(f, args)
 end
 
 function _volterra_hint(f, args)
-    f === fit && return "A Volterra series is fitted by SmoothDecay(), as in fit(Volterra(ulags=1:200), records), and an equation by LeastSquares(), FROLS() or ELS()"
+    f === fit && return "Volterra and Blocks are fitted by SmoothDecay(), as in fit(Volterra(ulags=1:200), records), and an equation by LeastSquares(), FROLS() or ELS()"
     any(g -> f === g, (fitdirect, compare_direct, assess_direct)) &&
-        return "A Volterra series whose lags begin at the horizon needs no later input. For 5 steps ahead use fit(Volterra(ulags=5:200), records)"
+        return "A model whose lags begin at the horizon needs no later input. For 5 steps ahead use ulags=5:200, as in fit(Volterra(ulags=5:200), records)"
     any(g -> f === g, (design_report, designmatrix, ols_uncertainty, hac_uncertainty)) &&
-        return "It works on the terms of a NARX. What the data say about a Volterra series is in model.series[1].uncertainty and .warnings after the fit"
+        return "It works on the terms of a NARX. What the data say about this model is in model.series[1].uncertainty and .warnings after the fit"
     return nothing
 end
 

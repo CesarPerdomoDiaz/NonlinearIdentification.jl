@@ -104,7 +104,7 @@ function _print_table(io::IO, header, columns; indent = "  ")
     shown < n && print(io, "\n", indent, "and ", n - shown, " more")
     return nothing
 end
-_print_table(io::IO, columns::Pair...) = _print_table(io, first.(columns), last.(columns))
+_print_table(io::IO, columns::Pair...; kwargs...) = _print_table(io, first.(columns), last.(columns); kwargs...)
 
 # Break a long equation before a sign.
 function _print_equation(io::IO, text::AbstractString; indent = "  ")

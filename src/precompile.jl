@@ -55,7 +55,11 @@ function _tutorial_path()
     metrics(simulate(series, test), test)
     kernel(series, 1)
     kernel(series, 2)
-    for x in (train, terms, lags, m, p, plan, noise, chosen, refined, state, errors, memory, series)
+    # A curve needs a longer recording.
+    v = [sin(k^2) for k in 1:160]
+    bent = fit(Blocks(ulags = 1:6, curve = :before), Experiment([0.0; tanh.(v[1:159])] .+ [0.01cos(3k^2) for k in 1:160], v, 0.1))
+    simulate(bent, v')
+    for x in (train, terms, lags, m, p, plan, noise, chosen, refined, state, errors, memory, series, bent, curve(bent))
         sprint(show, MIME"text/plain"(), x; context = :limit => true)
     end
     return nothing

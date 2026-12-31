@@ -688,7 +688,7 @@ end
          weighting=:rows, limit=Inf, plans=nothing, refit=false)
 
 Compare candidates on recordings that their fit has not seen. A candidate is a pair such as `(spec, LeastSquares())` or `(spec, FROLS(max_terms=4))`.
-A [`Volterra`](@ref) series is a candidate too, also without an estimator, as in `Volterra(ulags=1:100)`.
+[`Volterra`](@ref) and [`Blocks`](@ref) are candidates too, also without an estimator, as in `Volterra(ulags=1:100)`.
 Give them names for a readable table, as in `["delay \$d" => (spec(d), ELS()) for d in 1:8]`.
 Each recording is left out once, the candidates are fitted to the others, and the smallest mean error wins.
 
@@ -770,10 +770,10 @@ function _tune(
     isempty(records) && throw(ArgumentError("provide development data"))
     names, options = _named_candidates(candidates)
     isempty(options) && throw(ArgumentError("at least one candidate required"))
-    # A Volterra series has a single estimator, so it can stand alone.
-    options = Any[c isa Volterra ? (c, SmoothDecay()) : c for c in options]
+    # These have a single estimator, so they can stand alone.
+    options = Any[c isa Union{Volterra, Blocks} ? (c, SmoothDecay()) : c for c in options]
     all(
-        c -> c isa Tuple && length(c) == 2 && first(c) isa Union{NARX, Volterra} &&
+        c -> c isa Tuple && length(c) == 2 && first(c) isa Union{NARX, Volterra, Blocks} &&
             applicable(fit, first(c), records, last(c)), options
     ) ||
         throw(ArgumentError("give (specification, estimator) tuples, for example (spec, LeastSquares())"))

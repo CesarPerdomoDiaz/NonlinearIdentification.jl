@@ -205,6 +205,7 @@ function _decode_model(d, registry)
         return DirectModel(m, _model_int(d["horizon"]), s)
     end
     get(d, "format", nothing) == _VOLTERRA_FORMAT && return _unpack_volterra(d)
+    get(d, "format", nothing) == _BLOCKS_FORMAT && return _unpack_blocks(d)
     return _unpack_model(d, registry)
 end
 

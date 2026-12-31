@@ -41,6 +41,7 @@ const PAGES = [
         "guide/feedback.md",
         "guide/physical_laws.md",
         "guide/response.md",
+        "guide/blocks.md",
         "guide/streaming.md",
         "guide/uncertainty.md",
         "guide/connect.md",

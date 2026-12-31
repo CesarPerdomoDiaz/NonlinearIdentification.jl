@@ -366,7 +366,7 @@ end
             err
         end
     )
-    @test occursin("fitted by SmoothDecay()", text(() -> fit(Volterra(ulags = 1:5), d, LeastSquares())))
+    @test occursin("are fitted by SmoothDecay()", text(() -> fit(Volterra(ulags = 1:5), d, LeastSquares())))
     @test occursin("ulags=5:200", text(() -> fitdirect(Volterra(ulags = 1:5), d; horizon = 5)))
     @test occursin("uncertainty", text(() -> design_report(Volterra(ulags = 1:5), d)))
     @test occursin("have a name", text(() -> Volterra(200)))
