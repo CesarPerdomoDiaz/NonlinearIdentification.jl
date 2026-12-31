@@ -10,7 +10,7 @@ end
     @test occursin("\nversion: $version\n", replace(read(joinpath(root, "CITATION.cff"), String), "\r\n" => "\n"))
 end
 @testset "Exports" begin
-    @test isempty(Test.detect_ambiguities(NonlinearIdentification; recursive=true))
+    @test isempty(Test.detect_ambiguities(NonlinearIdentification; recursive = true))
     @test all(name -> isdefined(NonlinearIdentification, name), names(NonlinearIdentification))
     documented = Docs.meta(NonlinearIdentification)
     undocumented = [name for name in names(NonlinearIdentification) if !haskey(documented, Docs.Binding(NonlinearIdentification, name))]

@@ -8,11 +8,13 @@ ENV["GKSwstype"] = "100"    # draw without a window
 
 using Documenter, NonlinearIdentification, Plots
 
-default(size=(760, 300), linewidth=1.6, legend=:outertop, legend_columns=-1, foreground_color_legend=nothing,
-        palette=["#257de0", "#f47230", "#1a7f37", "#8250df"], grid=true, gridalpha=0.15, framestyle=:axes,
-        left_margin=4Plots.mm, bottom_margin=4Plots.mm, guidefontsize=10, tickfontsize=9, legendfontsize=9)
+default(
+    size = (760, 300), linewidth = 1.6, legend = :outertop, legend_columns = -1, foreground_color_legend = nothing,
+    palette = ["#257de0", "#f47230", "#1a7f37", "#8250df"], grid = true, gridalpha = 0.15, framestyle = :axes,
+    left_margin = 4Plots.mm, bottom_margin = 4Plots.mm, guidefontsize = 10, tickfontsize = 9, legendfontsize = 9
+)
 
-DocMeta.setdocmeta!(NonlinearIdentification, :DocTestSetup, :(using NonlinearIdentification); recursive=true)
+DocMeta.setdocmeta!(NonlinearIdentification, :DocTestSetup, :(using NonlinearIdentification); recursive = true)
 
 # Every page says what stands behind it. The levels are explained in results.md.
 const LEVELS = ("implemented", "numerically verified", "synthetic evidence", "independent experimental validation", "unresolved")
@@ -60,26 +62,26 @@ const PAGES = [
 
 const online = get(ENV, "CI", "false") == "true"
 makedocs(;
-    sitename="NonlinearIdentification.jl",
-    authors="César Perdomo Díaz",
-    modules=[NonlinearIdentification],
-    pages=PAGES,
-    checkdocs=:exports,
-    format=Documenter.HTML(;
+    sitename = "NonlinearIdentification.jl",
+    authors = "César Perdomo Díaz",
+    modules = [NonlinearIdentification],
+    pages = PAGES,
+    checkdocs = :exports,
+    format = Documenter.HTML(;
         # Plain file names let you read a local build without a web server.
-        prettyurls=online,
-        canonical="https://cesarperdomodiaz.github.io/NonlinearIdentification.jl/dev",    # /stable after the first release
-        edit_link="main",
-        assets=["assets/custom.css"],
-        description="Find short, readable equations (NARX models) in input-output recordings with Julia, and test how far they predict on their own.",
-        footer="NonlinearIdentification.jl by César Perdomo Díaz, [MIT license](https://github.com/CesarPerdomoDiaz/NonlinearIdentification.jl/blob/main/LICENSE). Built with [Documenter.jl](https://github.com/JuliaDocs/Documenter.jl).",
-        size_threshold_warn=300 * 2^10,
-        size_threshold=1000 * 2^10,
+        prettyurls = online,
+        canonical = "https://cesarperdomodiaz.github.io/NonlinearIdentification.jl/dev",    # /stable after the first release
+        edit_link = "main",
+        assets = ["assets/custom.css"],
+        description = "Find short, readable equations (NARX models) in input-output recordings with Julia, and test how far they predict on their own.",
+        footer = "NonlinearIdentification.jl by César Perdomo Díaz, [MIT license](https://github.com/CesarPerdomoDiaz/NonlinearIdentification.jl/blob/main/LICENSE). Built with [Documenter.jl](https://github.com/JuliaDocs/Documenter.jl).",
+        size_threshold_warn = 300 * 2^10,
+        size_threshold = 1000 * 2^10,
     ),
 )
 
 online && deploydocs(;
-    repo="github.com/CesarPerdomoDiaz/NonlinearIdentification.jl",
-    devbranch="main",
-    push_preview=true,
+    repo = "github.com/CesarPerdomoDiaz/NonlinearIdentification.jl",
+    devbranch = "main",
+    push_preview = true,
 )

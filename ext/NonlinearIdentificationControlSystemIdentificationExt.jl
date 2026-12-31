@@ -17,7 +17,7 @@ end
 Copy a time-domain JuliaControl record. Supply optional names, units and availability
 explicitly. A known sample period is required. Time is the second matrix axis.
 """
-function NI.Experiment(d::CSI.InputOutputData; id="record", kwargs...)
+function NI.Experiment(d::CSI.InputOutputData; id = "record", kwargs...)
     d.Ts === nothing && throw(ArgumentError("JuliaControl data requires a known sample period"))
     haskey(kwargs, :orientation) && throw(ArgumentError("JuliaControl data is already channels × samples"))
     return NI.Experiment(channels(d.y), channels(d.u), d.Ts; id, kwargs...)

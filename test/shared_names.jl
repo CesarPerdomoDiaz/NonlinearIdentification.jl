@@ -13,18 +13,18 @@ import StatsAPI, StatsBase
     @test coef(m) ≈ [0.5, 1.0] && coefnames(m) == ["y1[k-1]", "u1[k-1]"]
     @test Core.eval(both, :(predict(m, $d))) isa Prediction
     # The other package keeps its methods.
-    h = Core.eval(both, :(fit(Histogram, [1.0, 2.0, 2.5]; nbins=2)))
+    h = Core.eval(both, :(fit(Histogram, [1.0, 2.0, 2.5]; nbins = 2)))
     @test h isa StatsBase.Histogram
     exported(m) = filter(n -> Base.isexported(m, n), names(m))
     @test isempty(filter(n -> getfield(StatsBase, n) !== getfield(NonlinearIdentification, n), intersect(exported(StatsBase), exported(NonlinearIdentification))))
 end
 
 @testset "Coefficients by name" begin
-    d = Experiment([sin.(1:30)'; cos.(1:30)'], cos.(0.7 .* (1:30)), 0.1; ynames=["speed", "load"], unames="valve")
-    two = fit(NARX([[Y(1), U(1)], [Y(1,2)]]), d)
+    d = Experiment([sin.(1:30)'; cos.(1:30)'], cos.(0.7 .* (1:30)), 0.1; ynames = ["speed", "load"], unames = "valve")
+    two = fit(NARX([[Y(1), U(1)], [Y(1, 2)]]), d)
     @test_throws "2 outputs" coef(two)
-    one = Experiment(sin.(1:30), cos.(0.7 .* (1:30)), 0.1; ynames="speed", unames="valve")
-    direct = fitdirect(NARX([Y(1), U(1)]), one; horizon=3)
+    one = Experiment(sin.(1:30), cos.(0.7 .* (1:30)), 0.1; ynames = "speed", unames = "valve")
+    direct = fitdirect(NARX([Y(1), U(1)]), one; horizon = 3)
     @test coefnames(direct) == ["speed[k-3]", "valve[k-3]"] && length(coef(direct)) == 2
     u = ols_uncertainty(NARX([Y(1), U(1)]), one)
     @test coefnames(u) == ["speed[k-1]", "valve[k-1]"] && coef(u) == u.coefficients && stderror(u) == u.stderr && vcov(u) == u.covariance

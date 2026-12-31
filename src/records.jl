@@ -17,38 +17,39 @@ struct _Origin
     usmall::Vector{Float64}
     start::Int
 end
-_Origin(y,u,ylevel,ulevel,yfloor,ufloor,ysmall,usmall) = _Origin(y,u,ylevel,ulevel,yfloor,ufloor,ysmall,usmall,1)
-_starting(o::_Origin,start) = _Origin(o.y,o.u,o.ylevel,o.ulevel,o.yfloor,o.ufloor,o.ysmall,o.usmall,start)
-_Origin(y,u) = _Origin(_spacings(y),_spacings(u),Float64[],Float64[],_floors(y),_floors(u),_smalls(y),_smalls(u))
+_Origin(y, u, ylevel, ulevel, yfloor, ufloor, ysmall, usmall) = _Origin(y, u, ylevel, ulevel, yfloor, ufloor, ysmall, usmall, 1)
+_starting(o::_Origin, start) = _Origin(o.y, o.u, o.ylevel, o.ulevel, o.yfloor, o.ufloor, o.ysmall, o.usmall, start)
+_Origin(y, u) = _Origin(_spacings(y), _spacings(u), Float64[], Float64[], _floors(y), _floors(u), _smalls(y), _smalls(u))
 _floor(v) = 0.0
-_floor(v::Union{Float16,Float32,Float64}) = iszero(v) || issubnormal(v) ? Float64(floatmin(v)) : 0.0
+_floor(v::Union{Float16, Float32, Float64}) = iszero(v) || issubnormal(v) ? Float64(floatmin(v)) : 0.0
 # Other types become Float64 here, with that rounding.
 _floor(v::AbstractFloat) = !iszero(v) && issubnormal(Float64(v)) ? floatmin(Float64) : 0.0
 # Rows that hold no number are still among them when `split_gaps` asks.
 _least(v) = Inf
 _least(v::Real) = isnan(v) || iszero(Float64(v)) ? Inf : abs(Float64(v))
-_smalls(x) = any(v -> _least(v) < floatmin(Float16),x) ? Float64[minimum(_least,row) for row in eachrow(x)] : Float64[]
-_floors(x) = any(v -> _floor(v) > 0,x) ? Float64[maximum(_floor,row) for row in eachrow(x)] : Float64[]
+_smalls(x) = any(v -> _least(v) < floatmin(Float16), x) ? Float64[minimum(_least, row) for row in eachrow(x)] : Float64[]
+_floors(x) = any(v -> _floor(v) > 0, x) ? Float64[maximum(_floor, row) for row in eachrow(x)] : Float64[]
 # Whole numbers, and types wider than Float64, count as Float64.
-_spacing(::Type{T}) where T = Base.nonmissingtype(T) <: Union{Float16,Float32} && Base.nonmissingtype(T) !== Union{} ?
+_spacing(::Type{T}) where {T} = Base.nonmissingtype(T) <: Union{Float16, Float32} && Base.nonmissingtype(T) !== Union{} ?
     Float64(eps(Base.nonmissingtype(T))) : eps()
-_spacings(x::AbstractMatrix{T}) where T = isconcretetype(Base.nonmissingtype(T)) ? fill(_spacing(T),size(x,1)) :
-    [maximum(v -> _spacing(typeof(v)),row;init=eps()) for row in eachrow(x)]
+_spacings(x::AbstractMatrix{T}) where {T} = isconcretetype(Base.nonmissingtype(T)) ? fill(_spacing(T), size(x, 1)) :
+    [maximum(v -> _spacing(typeof(v)), row; init = eps()) for row in eachrow(x)]
 
 # One matrix for the columns of a table, in which every number keeps its type. Promotion would round counts and
 # ratios beside `Float32`, and hide in what precision the other channels came.
 function _join_channels(columns)
-    all(c -> c isa AbstractVector,columns) || throw(ArgumentError("a column of a table must hold one number in each row"))
+    all(c -> c isa AbstractVector, columns) || throw(ArgumentError("a column of a table must hold one number in each row"))
     n = length(first(columns))
-    all(c -> length(c) == n,columns) || throw(DimensionMismatch("the columns of a table need the same number of rows"))
-    x = Matrix{Union{map(eltype,columns)...}}(undef,length(columns),n)
-    foreach((i,c) -> _set_channel!(x,i,c),eachindex(columns),columns)
+    all(c -> length(c) == n, columns) || throw(DimensionMismatch("the columns of a table need the same number of rows"))
+    x = Matrix{Union{map(eltype, columns)...}}(undef, length(columns), n)
+    foreach((i, c) -> _set_channel!(x, i, c), eachindex(columns), columns)
     return x
 end
-function _set_channel!(x,i,column)
-    for (j,v) in enumerate(column)
-        x[i,j] = v
+function _set_channel!(x, i, column)
+    for (j, v) in enumerate(column)
+        x[i, j] = v
     end
+    return
 end
 
 """
@@ -66,7 +67,7 @@ pass `nothing`. The numbers are copied.
   recording, since seconds since 1970 are too coarse for fast signals.
 - `availability`: `:measured` (the default), `:scheduled` or `:forecast` for each input, a note about its origin.
 """
-struct Experiment{T<:Union{Float32,Float64}}
+struct Experiment{T <: Union{Float32, Float64}}
     y::Matrix{T}
     u::Matrix{T}
     Ts::Float64
@@ -80,8 +81,8 @@ struct Experiment{T<:Union{Float32,Float64}}
     atol::Float64
     origin::_Origin
 end
-Experiment(y::Matrix,u::Matrix,Ts,id,ynames,unames,yunits,uunits,availability,timestamps,atol) =
-    Experiment(y,u,Ts,id,ynames,unames,yunits,uunits,availability,timestamps,atol,_Origin(y,u))
+Experiment(y::Matrix, u::Matrix, Ts, id, ynames, unames, yunits, uunits, availability, timestamps, atol) =
+    Experiment(y, u, Ts, id, ynames, unames, yunits, uunits, availability, timestamps, atol, _Origin(y, u))
 
 """
     History
@@ -89,7 +90,7 @@ Experiment(y::Matrix,u::Matrix,Ts,id,ynames,unames,yunits,uunits,availability,ti
 Initial measured outputs and channel metadata, detached from the source
 record. Create one with [`prefix`](@ref) and pass it to [`simulate`](@ref).
 """
-struct History{T<:Union{Float32,Float64}}
+struct History{T <: Union{Float32, Float64}}
     y::Matrix{T}
     Ts::Float64
     id::String
@@ -102,9 +103,9 @@ struct History{T<:Union{Float32,Float64}}
     t0::Float64
 end
 
-Base.length(d::Union{Experiment,History}) = size(d.y, 2)
+Base.length(d::Union{Experiment, History}) = size(d.y, 2)
 
-function _record_matrix(x, orientation=:channels)
+function _record_matrix(x, orientation = :channels)
     orientation in (:channels, :samples) ||
         throw(ArgumentError("choose orientation=:channels or :samples"))
     x isa AbstractVector && return reshape(x isa Vector ? x : collect(x), 1, :)
@@ -117,30 +118,36 @@ end
 # default orientation reads as one sample of n channels. That is a valid
 # record, so never transpose it silently. Name the keyword in later errors.
 const _ORIENTATION_HINT = ". Check the shape of the matrices: one channel per row is the default, " *
-                          "one sample per row needs orientation=:samples"
-_tall(x, orientation) = orientation === :channels && x isa AbstractMatrix && size(x,1) > size(x,2)
-_orientation_hint(y, u, orientation) = _tall(y,orientation) || _tall(u,orientation) ? _ORIENTATION_HINT : ""
+    "one sample per row needs orientation=:samples"
+_tall(x, orientation) = orientation === :channels && x isa AbstractMatrix && size(x, 1) > size(x, 2)
+_orientation_hint(y, u, orientation) = _tall(y, orientation) || _tall(u, orientation) ? _ORIENTATION_HINT : ""
 # A forecast needs only the last few samples, so a record with 3 outputs and 2
 # samples is normal. A transposed recording has far more channels than that.
 function _warn_transposed(ny, n)
     ny > max(n, 20) &&
-        @warn "This recording has $ny outputs and only $n sample$(n == 1 ? "" : "s")" * _ORIENTATION_HINT maxlog=3
-    nothing
+        @warn "This recording has $ny outputs and only $n sample$(n == 1 ? "" : "s")" * _ORIENTATION_HINT maxlog = 3
+    return nothing
 end
-_orientation_hint(ds) = any(d -> max(size(d.y,1),size(d.u,1)) > length(d), ds) ? _ORIENTATION_HINT : ""
+_orientation_hint(ds) = any(d -> max(size(d.y, 1), size(d.u, 1)) > length(d), ds) ? _ORIENTATION_HINT : ""
 
 # These columns can never become a signal. Report them before the general check
 # for finite values, whose advice would drop every row.
 function _check_elements(x, name)
-    (isempty(x) || eltype(x) <: Union{Real,Missing}) && return nothing
-    any(v -> v isa Union{AbstractArray,Tuple}, x) && throw(ArgumentError(
-        "$name must be a vector of numbers or one matrix. Use stack(signals; dims=1) to join a list of channels " *
-        "and stack(samples) to join a list of samples"))
-    any(v -> v isa AbstractString, x) && !any(v -> v isa Real, x) && throw(ArgumentError(
-        "$name are text. Convert them to numbers first, as in parse.(Float64, x), or something.(tryparse.(Float64, x), NaN) if cells such as n/a are among them"))
-    k = any(v -> v isa Real, x) ? nothing : findfirst(v -> !(v isa Union{Missing,Nothing}), x)
+    (isempty(x) || eltype(x) <: Union{Real, Missing}) && return nothing
+    any(v -> v isa Union{AbstractArray, Tuple}, x) && throw(
+        ArgumentError(
+            "$name must be a vector of numbers or one matrix. Use stack(signals; dims=1) to join a list of channels " *
+                "and stack(samples) to join a list of samples"
+        )
+    )
+    any(v -> v isa AbstractString, x) && !any(v -> v isa Real, x) && throw(
+        ArgumentError(
+            "$name are text. Convert them to numbers first, as in parse.(Float64, x), or something.(tryparse.(Float64, x), NaN) if cells such as n/a are among them"
+        )
+    )
+    k = any(v -> v isa Real, x) ? nothing : findfirst(v -> !(v isa Union{Missing, Nothing}), x)
     isnothing(k) || throw(ArgumentError("$name are of type $(typeof(x[k])). A signal needs real numbers"))
-    nothing
+    return nothing
 end
 
 _record_finite(x) = x isa Real && isfinite(x) && isfinite(Float64(x))
@@ -148,15 +155,15 @@ _record_finite(x) = x isa Real && isfinite(x) && isfinite(Float64(x))
 # A finite nonzero sample must not silently become a known zero on import.
 # Keep clocks and tolerances on their own validation path.
 _record_signal(x) = false
-_record_signal(x::Union{Float32,Float64}) = isfinite(x)
+_record_signal(x::Union{Float32, Float64}) = isfinite(x)
 function _record_signal(x::Real)
     v = Float64(x)
-    isfinite(x) && isfinite(v) && (iszero(x) || !iszero(v))
+    return isfinite(x) && isfinite(v) && (iszero(x) || !iszero(v))
 end
 
 function _check_period(Ts)
     Ts isa Real || throw(ArgumentError("give the sampling period as a number of seconds, for example 0.5, not as $(typeof(Ts))"))
-    !(Ts isa Bool) && _record_finite(Ts) && Float64(Ts) > 0 ||
+    return !(Ts isa Bool) && _record_finite(Ts) && Float64(Ts) > 0 ||
         throw(ArgumentError("sampling period must be positive and finite"))
 end
 
@@ -164,8 +171,9 @@ end
 # an internal one.
 function _check_keywords(f, allowed, given, hint)
     for name in keys(given)
-        name in allowed || throw(ArgumentError("$f has no keyword `$name`. It takes $(join(allowed,", ")). $hint"))
+        name in allowed || throw(ArgumentError("$f has no keyword `$name`. It takes $(join(allowed, ", ")). $hint"))
     end
+    return
 end
 
 function _record_arrays(y, u, Ts, timestamps, orientation, atol)
@@ -179,24 +187,39 @@ function _record_arrays(y, u, Ts, timestamps, orientation, atol)
     isempty(Ydata) && throw(ArgumentError("a record requires outputs and samples"))
     Udata = isnothing(u) ? similar(Ydata, 0, n) : _record_matrix(u, orientation)
     _check_elements(Udata, "inputs")
-    size(Udata, 2) == n || throw(DimensionMismatch("input and output sample counts differ, " *
-        "$(size(Udata,2)) and $n" * _orientation_hint(y,u,orientation)))
+    size(Udata, 2) == n || throw(
+        DimensionMismatch(
+            "input and output sample counts differ, " *
+                "$(size(Udata, 2)) and $n" * _orientation_hint(y, u, orientation)
+        )
+    )
     t = if isnothing(timestamps)
-        collect(range(0.0; step=dt, length=n))
+        collect(range(0.0; step = dt, length = n))
     else
         timestamps isa AbstractVector || throw(ArgumentError("timestamps must be a vector"))
-        length(timestamps) == n || throw(DimensionMismatch("expected one timestamp per sample" *
-                                                           _orientation_hint(y,u,orientation)))
-        any(t -> t isa Union{Real,Missing}, timestamps) || throw(ArgumentError(
-            "timestamps must be numbers in seconds. For times of day and dates load Dates and use " *
-            "(t .- first(t)) ./ Dates.Second(1)"))
+        length(timestamps) == n || throw(
+            DimensionMismatch(
+                "expected one timestamp per sample" *
+                    _orientation_hint(y, u, orientation)
+            )
+        )
+        any(t -> t isa Union{Real, Missing}, timestamps) || throw(
+            ArgumentError(
+                "timestamps must be numbers in seconds. For times of day and dates load Dates and use " *
+                    "(t .- first(t)) ./ Dates.Second(1)"
+            )
+        )
         # A rounded-up decision time can admit a later issue, even on a
         # perfectly regular grid. Leave invalid rows for split_gaps to audit.
-        for (i,t) in enumerate(timestamps)
+        for (i, t) in enumerate(timestamps)
             t isa Bool && throw(ArgumentError("timestamp at sample $i must be numeric time"))
             if t isa Real && isfinite(t) && t != Float64(t)
-                throw(ArgumentError("timestamp at sample $i is not exact in Float64 seconds. " *
-                                    "Rebase clocks before conversion or explicitly quantize decision times"))
+                throw(
+                    ArgumentError(
+                        "timestamp at sample $i is not exact in Float64 seconds. " *
+                            "Rebase clocks before conversion or explicitly quantize decision times"
+                    )
+                )
             end
         end
         collect(timestamps)
@@ -210,7 +233,7 @@ end
 # any use, 1e-8 of a period always counts as such rounding. It comes on top of `atol`: the same deviation computed on
 # another way, as in a forecast from the last measured time, differs in the last digits.
 _within_grid(error, dt, atol, resolution) =
-    error < dt / 2 && error <= atol + max(resolution, 1e-8dt)
+    error < dt / 2 && error <= atol + max(resolution, 1.0e-8dt)
 
 function _grid_step(a, b, dt, atol)
     delta = Float64(b) - Float64(a)
@@ -220,20 +243,20 @@ end
 
 # Keep the tolerance identical for import and evaluation of a simulated grid.
 _grid_aligned(t, nominal, dt, atol) =
-    _within_grid(abs(t - nominal), dt, atol, 8eps(max(abs(t),dt)))
+    _within_grid(abs(t - nominal), dt, atol, 8eps(max(abs(t), dt)))
 
-_grid_times(d, rows) = [first(d.timestamps) + (k-1)*d.Ts for k in rows]
+_grid_times(d, rows) = [first(d.timestamps) + (k - 1) * d.Ts for k in rows]
 
 function _grid_break(t, start, k, dt, atol)
-    nominal = Float64(t[start]) + (k-start)*dt
-    _grid_discontinuity(Float64(t[k-1]), Float64(t[k]), nominal, dt, atol)
+    nominal = Float64(t[start]) + (k - start) * dt
+    return _grid_discontinuity(Float64(t[k - 1]), Float64(t[k]), nominal, dt, atol)
 end
 
 function _grid_discontinuity(previous, current, nominal, dt, atol)
     if !_grid_step(previous, current, dt, atol)
         return current <= previous ? :clock_reset : :irregular_step
     end
-    _grid_aligned(current, nominal, dt, atol) ? nothing : :clock_drift
+    return _grid_aligned(current, nominal, dt, atol) ? nothing : :clock_drift
 end
 
 # What to do about a clock that no step of which is off by half a period: its steps are all a little longer or shorter than
@@ -242,68 +265,72 @@ function _clock_hint(t, dt)
     low = high = spread = total = off = 0.0
     steps = 0
     for k in 2:length(t)
-        error = _record_finite(t[k]) && _record_finite(t[k-1]) ? Float64(t[k]) - Float64(t[k-1]) - dt : NaN
-        if !(abs(error) < dt/2)
+        error = _record_finite(t[k]) && _record_finite(t[k - 1]) ? Float64(t[k]) - Float64(t[k - 1]) - dt : NaN
+        if !(abs(error) < dt / 2)
             low = high = off
             continue
         end
         steps += 1
         total += abs(error)
         off += error
-        low, high = min(low,off), max(high,off)
-        spread = max(spread, high-low, abs(error))
+        low, high = min(low, off), max(high, off)
+        spread = max(spread, high - low, abs(error))
     end
     # Rounding that is allowed anyway is not the reason.
-    spread <= 1e-8dt && return ""
+    spread <= 1.0e-8dt && return ""
     # A clock that a program adds up, t += dt, drifts too, by the sum of its roundings.
-    abs(off) > total/2 && steps > 2 && abs(off) > 1e-6*steps*dt &&
-        return ". The steps are $(round(dt+off/steps; sigdigits=6)) s on average. If that is the sampling period, give it as Ts"
-    atol = round(spread, RoundUp; sigdigits=2)
-    atol < dt/2 || return ""
-    atol < 1e-5dt ? ". A clock that a program adds up as t += dt gathers rounding. Calculate t0 + k*dt, or allow it with atol=$atol, in seconds" :
+    abs(off) > total / 2 && steps > 2 && abs(off) > 1.0e-6 * steps * dt &&
+        return ". The steps are $(round(dt + off / steps; sigdigits = 6)) s on average. If that is the sampling period, give it as Ts"
+    atol = round(spread, RoundUp; sigdigits = 2)
+    atol < dt / 2 || return ""
+    return atol < 1.0e-5dt ? ". A clock that a program adds up as t += dt gathers rounding. Calculate t0 + k*dt, or allow it with atol=$atol, in seconds" :
         ". If the clock only jitters or is rounded, allow that with atol=$atol, in seconds"
 end
 
 # If the time jumps at almost every row, by about the same amount, it has another unit than seconds or the period is wrong.
-const _TIME_UNITS = (1e3 => "milliseconds", 1e6 => "microseconds", 1e9 => "nanoseconds", 1/60 => "minutes", 1/3600 => "hours", 1/86400 => "days")
+const _TIME_UNITS = (1.0e3 => "milliseconds", 1.0e6 => "microseconds", 1.0e9 => "nanoseconds", 1 / 60 => "minutes", 1 / 3600 => "hours", 1 / 86400 => "days")
 function _warn_time_unit(t, dt, breaks)
-    jumps = [Float64(t[b.index]) - Float64(t[b.index-1]) for b in breaks if b.reason === :irregular_step]
-    length(jumps) > max(2, length(t)/2) || return
-    step = sort!(jumps)[(length(jumps)+1) ÷ 2]
-    ratio = step/dt
+    jumps = [Float64(t[b.index]) - Float64(t[b.index - 1]) for b in breaks if b.reason === :irregular_step]
+    length(jumps) > max(2, length(t) / 2) || return
+    step = sort!(jumps)[(length(jumps) + 1) ÷ 2]
+    ratio = step / dt
     # Steps of about one period are cut for jitter, which has a warning of its own.
     0.5 < ratio < 1.5 && return
-    unit = findfirst(u -> isapprox(ratio, first(u); rtol=0.01), _TIME_UNITS)
-    @warn "The record was cut at almost every row, because the time advances by about $(round(step; sigdigits=4)) from row to row and not by $dt s" *
-        (isnothing(unit) ? ". Give times in seconds and the period between two samples as Ts" :
-         ". The times seem to be in $(last(_TIME_UNITS[unit])). Convert them to seconds")
+    unit = findfirst(u -> isapprox(ratio, first(u); rtol = 0.01), _TIME_UNITS)
+    return @warn "The record was cut at almost every row, because the time advances by about $(round(step; sigdigits = 4)) from row to row and not by $dt s" *
+        (
+        isnothing(unit) ? ". Give times in seconds and the period between two samples as Ts" :
+            ". The times seem to be in $(last(_TIME_UNITS[unit])). Convert them to seconds"
+    )
 end
 
-function _record_labels(values, default::Vector{String}, label, hint="")
+function _record_labels(values, default::Vector{String}, label, hint = "")
     isnothing(values) && return default
-    items = values isa Union{Symbol,AbstractString} ? (values,) : values
-    items isa Union{AbstractVector,Tuple} || throw(ArgumentError("invalid $label"))
+    items = values isa Union{Symbol, AbstractString} ? (values,) : values
+    items isa Union{AbstractVector, Tuple} || throw(ArgumentError("invalid $label"))
     length(items) == length(default) ||
         throw(DimensionMismatch("$(length(items)) $label given for $(length(default)) channels" * hint))
-    all(x -> x isa Union{Symbol,AbstractString}, items) ||
+    all(x -> x isa Union{Symbol, AbstractString}, items) ||
         throw(ArgumentError("$label must contain strings or symbols"))
     return String[String(x) for x in items]
 end
 
 function _check_record_id(id)
-    id isa Union{AbstractString,Symbol,Integer} && !isempty(strip(string(id))) ||
+    id isa Union{AbstractString, Symbol, Integer} && !isempty(strip(string(id))) ||
         throw(ArgumentError("expected a nonempty record identifier"))
-    nothing
+    return nothing
 end
 
-function Experiment(y, u, Ts; id="record", orientation=:channels, timestamps=nothing,
-                    ynames=nothing, unames=nothing, yunits=nothing, uunits=nothing,
-                    availability=nothing, atol=0)
+function Experiment(
+        y, u, Ts; id = "record", orientation = :channels, timestamps = nothing,
+        ynames = nothing, unames = nothing, yunits = nothing, uunits = nothing,
+        availability = nothing, atol = 0
+    )
     d = _experiment(y, u, Ts; id, orientation, timestamps, ynames, unames, yunits, uunits, availability, atol)
     # Such a record is valid. Fitted, it gives one equation per sample of the
     # signal, each with hardly any data and often with no error at all.
     _warn_transposed(size(d.y)...)
-    d
+    return d
 end
 
 # Name the first value that is no usable number, with its channel and sample.
@@ -313,21 +340,23 @@ function _not_finite(out, inputs, t, ynames, unames)
         bad = findfirst(!_record_signal, signals)
         isnothing(bad) && continue
         channel, k = Tuple(bad)
-        given = names isa Union{AbstractString,Symbol} ? [names] : names
-        name = given isa Union{AbstractVector,Tuple} && channel <= length(given) ? "\"$(given[channel])\"" : "$channel"
+        given = names isa Union{AbstractString, Symbol} ? [names] : names
+        name = given isa Union{AbstractVector, Tuple} && channel <= length(given) ? "\"$(given[channel])\"" : "$channel"
         value = signals[bad]
         return "$kind $name is $value at sample $k" *
-               (value isa Real && isfinite(value) ? ", which leaves the range of Float64" : "") * remedy
+            (value isa Real && isfinite(value) ? ", which leaves the range of Float64" : "") * remedy
     end
     k = findfirst(!_record_finite, t)
-    "the time of sample $k is $(t[k])" * remedy
+    return "the time of sample $k is $(t[k])" * remedy
 end
 
 # The package cuts and copies records itself, and a table names its columns.
 # Only matrices from the user can be transposed.
-function _experiment(y, u, Ts; id="record", orientation=:channels, timestamps=nothing,
-                    ynames=nothing, unames=nothing, yunits=nothing, uunits=nothing,
-                    availability=nothing, atol=0, origin=nothing)
+function _experiment(
+        y, u, Ts; id = "record", orientation = :channels, timestamps = nothing,
+        ynames = nothing, unames = nothing, yunits = nothing, uunits = nothing,
+        availability = nothing, atol = 0, origin = nothing
+    )
     out, inputs, dt, t = _record_arrays(y, u, Ts, timestamps, orientation, atol)
     all(_record_signal, out) && all(_record_signal, inputs) && all(_record_finite, t) ||
         throw(ArgumentError(_not_finite(out, inputs, t, ynames, unames)))
@@ -336,13 +365,17 @@ function _experiment(y, u, Ts; id="record", orientation=:channels, timestamps=no
         isnothing(reason) && continue
         # split_gaps cuts wherever the clock steps back and never sorts.
         remedy = issorted(t) ? "" : ". The clock also steps back. If the rows are only out of order, sort " *
-                                    "every column with p = sortperm(timestamps) first"
-        step = Float64(t[k]) - Float64(t[k-1])
-        throw(ArgumentError("irregular timestamp at sample $k ($reason): $step s after the one before, with a sampling " *
-                            "period of $dt s. See split_gaps" * (isempty(remedy) ? _clock_hint(t, dt) : remedy)))
+            "every column with p = sortperm(timestamps) first"
+        step = Float64(t[k]) - Float64(t[k - 1])
+        throw(
+            ArgumentError(
+                "irregular timestamp at sample $k ($reason): $step s after the one before, with a sampling " *
+                    "period of $dt s. See split_gaps" * (isempty(remedy) ? _clock_hint(t, dt) : remedy)
+            )
+        )
     end
     ny, nu = size(out, 1), size(inputs, 1)
-    hint = _orientation_hint(y,u,orientation)
+    hint = _orientation_hint(y, u, orientation)
     yn = _record_labels(ynames, ["y$i" for i in 1:ny], "output names", hint)
     un = _record_labels(unames, ["u$i" for i in 1:nu], "input names", hint)
     yu = _record_labels(yunits, fill("", ny), "output units", hint)
@@ -355,7 +388,7 @@ function _experiment(y, u, Ts; id="record", orientation=:channels, timestamps=no
         fill(:measured, nu)
     elseif availability isa Symbol
         fill(availability, nu)
-    elseif availability isa Union{AbstractVector,Tuple}
+    elseif availability isa Union{AbstractVector, Tuple}
         collect(availability)
     else
         throw(ArgumentError("input availability must be a symbol or a collection of symbols"))
@@ -365,9 +398,11 @@ function _experiment(y, u, Ts; id="record", orientation=:channels, timestamps=no
         throw(ArgumentError("input availability must be :scheduled, :measured or :forecast"))
     T = Base.nonmissingtype(eltype(out)) === Float32 &&
         (nu == 0 || Base.nonmissingtype(eltype(inputs)) === Float32) ? Float32 : Float64
-    return Experiment(Matrix{T}(out), Matrix{T}(inputs), dt, string(id),
-                      yn, un, yu, uu, Symbol[available...], Vector{Float64}(t), Float64(atol),
-                      isnothing(origin) ? _Origin(out, inputs) : origin)
+    return Experiment(
+        Matrix{T}(out), Matrix{T}(inputs), dt, string(id),
+        yn, un, yu, uu, Symbol[available...], Vector{Float64}(t), Float64(atol),
+        isnothing(origin) ? _Origin(out, inputs) : origin
+    )
 end
 
 Experiment(y, Ts::Real; kwargs...) = Experiment(y, nothing, Ts; kwargs...)
@@ -381,25 +416,37 @@ const _ROW_RANGE = r"^(.+)\[([0-9]+)-([0-9]+)\]$"s
 A piece of a recording, for example `Experiment(d, 1:500)`, with its times, names and units. Its `id` gets the range, as in `"run 3[1-500]"`, so that the functions that compare recordings notice pieces of the same run.
 Pieces of one run are not independent. Give them the same group label.
 """
-function Experiment(d::Experiment, samples::AbstractUnitRange{<:Integer};
-                    id=string(strip(d.id),"[",first(samples),"-",last(samples),"]"))
+function Experiment(
+        d::Experiment, samples::AbstractUnitRange{<:Integer};
+        id = string(strip(d.id), "[", first(samples), "-", last(samples), "]")
+    )
     !isempty(samples) && checkindex(Bool, 1:length(d), samples) ||
         throw(ArgumentError("choose samples within 1 to $(length(d))"))
     _check_record_id(id)
-    _starts_later(d, first(samples), strip(string(id))) && throw(ArgumentError("this piece starts later than $id and needs " *
-        "another ID: an input plan is found by the ID and counts from the first sample"))
+    _starts_later(d, first(samples), strip(string(id))) && throw(
+        ArgumentError(
+            "this piece starts later than $id and needs " *
+                "another ID: an input plan is found by the ID and counts from the first sample"
+        )
+    )
     t = d.timestamps[samples]
     # Each time may be `atol` off the grid of the first sample. A piece has another first sample, so
     # its times can be twice as far from a grid of its own. Keep them as measured, since input plans are
     # judged by them, and widen the tolerance of the piece by what it needs.
     atol = d.atol
     if any(k -> !isnothing(_grid_break(t, 1, k, d.Ts, atol)), 2:length(t))
-        atol = maximum(k -> max(abs(t[k]-(t[1]+(k-1)*d.Ts)), abs(t[k]-t[k-1]-d.Ts)), 2:length(t))
-        atol < d.Ts/2 || throw(ArgumentError("the clock of $(d.id) wanders by $atol s between sample $(first(samples)) and " *
-            "$(last(samples)), half a sampling period or more. Cut from another sample"))
+        atol = maximum(k -> max(abs(t[k] - (t[1] + (k - 1) * d.Ts)), abs(t[k] - t[k - 1] - d.Ts)), 2:length(t))
+        atol < d.Ts / 2 || throw(
+            ArgumentError(
+                "the clock of $(d.id) wanders by $atol s between sample $(first(samples)) and " *
+                    "$(last(samples)), half a sampling period or more. Cut from another sample"
+            )
+        )
     end
-    Experiment(d.y[:, samples], d.u[:, samples], d.Ts, string(id), copy(d.ynames), copy(d.unames), copy(d.yunits),
-               copy(d.uunits), copy(d.availability), t, atol, _starting(d.origin, d.origin.start+first(samples)-1))
+    return Experiment(
+        d.y[:, samples], d.u[:, samples], d.Ts, string(id), copy(d.ynames), copy(d.unames), copy(d.yunits),
+        copy(d.uunits), copy(d.availability), t, atol, _starting(d.origin, d.origin.start + first(samples) - 1)
+    )
 end
 
 Experiment(::Experiment, ::AbstractVector{<:Integer}; kwargs...) =
@@ -414,7 +461,7 @@ function _starts_later(d, sample, id)
         later |= m[2] != "1"
         name = m[1]
     end
-    later
+    return later
 end
 
 """
@@ -426,15 +473,17 @@ and channel metadata. A zero-length prefix is valid for memoryless models.
 function prefix(d::Experiment, n::Integer)
     n isa Bool && throw(ArgumentError("prefix length must be a sample count"))
     0 <= n <= length(d) || throw(ArgumentError("prefix outside record"))
-    return History(d.y[:, 1:n], d.Ts, d.id, copy(d.ynames), copy(d.unames),
-                   copy(d.yunits), copy(d.uunits), copy(d.availability),
-                   d.timestamps[1:n], first(d.timestamps))
+    return History(
+        d.y[:, 1:n], d.Ts, d.id, copy(d.ynames), copy(d.unames),
+        copy(d.yunits), copy(d.uunits), copy(d.availability),
+        d.timestamps[1:n], first(d.timestamps)
+    )
 end
 
 # Which record is too short, and what to do about it. Gaps often leave pieces of a few samples.
 function _short_hint(ds, needed)
     d = ds[argmin(length.(ds))]
-    ". Trial $(repr(d.id)) has $(length(d)) of the $needed samples that it needs. Drop short pieces of a record " *
+    return ". Trial $(repr(d.id)) has $(length(d)) of the $needed samples that it needs. Drop short pieces of a record " *
         "with split_gaps(...; min_samples=$needed)" * _orientation_hint(ds)
 end
 
@@ -450,16 +499,24 @@ end
 function _records(given)
     given isa AbstractSet &&
         throw(ArgumentError("provide records in a fixed order so their metadata stay aligned"))
-    given isa Union{NamedTuple,Report} && haskey(given,:records) &&
+    given isa Union{NamedTuple, Report} && haskey(given, :records) &&
         throw(ArgumentError("pass the records of this result, as in split_gaps(...).records"))
     records = given isa Experiment ? [given] : collect(given)
     records isa AbstractVector && !isempty(records) && all(d -> d isa Experiment, records) ||
-        throw(ArgumentError("expected one experiment or a nonempty collection of experiments, " *
-                            "each built with Experiment(y, u, Ts). If split_gaps kept no record, see its breaks and dropped"))
+        throw(
+        ArgumentError(
+            "expected one experiment or a nonempty collection of experiments, " *
+                "each built with Experiment(y, u, Ts). If split_gaps kept no record, see its breaks and dropped"
+        )
+    )
     seen = Set{String}()
     for d in records
-        d.id in seen && throw(ArgumentError("duplicate record identifier $(d.id), " *
-                                              "give every Experiment its own id=\"...\""))
+        d.id in seen && throw(
+            ArgumentError(
+                "duplicate record identifier $(d.id), " *
+                    "give every Experiment its own id=\"...\""
+            )
+        )
         push!(seen, d.id)
         _checklayout(first(records), d)
         first(records).availability == d.availability ||
@@ -470,7 +527,7 @@ end
 
 # Julia equates true with 1 and false with 0. They identify distinct
 # runs in the string-based assessment interface.
-_same_run(a,b) = isequal(a,b) && (a isa Bool) == (b isa Bool)
+_same_run(a, b) = isequal(a, b) && (a isa Bool) == (b isa Bool)
 
 
 # What is known of a run so far: the sample that its last row was, its first time, and the last two rows with a time, `(row, time, sample)`.
@@ -478,8 +535,8 @@ mutable struct _RunClock
     rows::Int
     sample::Int
     first::Float64
-    before::Tuple{Int,Float64,Int}
-    last::Tuple{Int,Float64,Int}
+    before::Tuple{Int, Float64, Int}
+    last::Tuple{Int, Float64, Int}
 end
 const _NO_TIME = (0, NaN, 0)
 
@@ -490,17 +547,17 @@ _RunClock() = _RunClock(0, 0, NaN, _NO_TIME, _NO_TIME)
 # runs a new one starts where the clock returns to its first time.
 function _samples_in_runs(t, dt::Float64, runs)
     samples = Vector{Int}(undef, length(t))
-    clocks, clock = Dict{Any,_RunClock}(), _RunClock()
+    clocks, clock = Dict{Any, _RunClock}(), _RunClock()
     for k in eachindex(t)
         time = _record_finite(t[k]) ? Float64(t[k])::Float64 : NaN
         if isnothing(runs)
-            time <= clock.last[2] && abs(time-clock.first) <= dt/2 && (clock = _RunClock())
-        elseif k == 1 || !_same_run(runs[k], runs[k-1])
+            time <= clock.last[2] && abs(time - clock.first) <= dt / 2 && (clock = _RunClock())
+        elseif k == 1 || !_same_run(runs[k], runs[k - 1])
             clock = get!(_RunClock, clocks, (runs[k] isa Bool, runs[k]))
         end
         samples[k] = _next_sample!(clock, time, dt)
     end
-    samples
+    return samples
 end
 function _next_sample!(c::_RunClock, time::Float64, dt::Float64)
     c.rows += 1
@@ -515,11 +572,11 @@ function _next_sample!(c::_RunClock, time::Float64, dt::Float64)
     isnan(c.first) && (c.first = time)
     c.before = time > c.last[2] ? c.last : _NO_TIME
     c.last = (c.rows, time, c.sample)
-    c.sample
+    return c.sample
 end
 function _sample_since(c, (row, earlier, sample), time, dt)
-    steps = (time-earlier)/dt
-    sample+max(c.rows-row, steps < 2.0^52 ? round(Int, steps) : 2^52)
+    steps = (time - earlier) / dt
+    return sample + max(c.rows - row, steps < 2.0^52 ? round(Int, steps) : 2^52)
 end
 
 """
@@ -540,28 +597,36 @@ Cut a raw log into [`Experiment`](@ref)s at missing values, jumps of the clock a
 The fields `records`, `ranges`, `dropped` and `breaks`: the pieces, their rows in the log, the rows left out and the places where the clock or the run jumped, the last two with `index` and `reason`. If you named
 the runs, also `groups`, the run of each piece, and `source_runs`. Use `groups` to keep the pieces of one run together when you compare models.
 """
-function split_gaps(y, u, Ts; timestamps=nothing, min_samples::Integer=1, runs=nothing,
-                    id=nothing, orientation=:channels, atol=0, kwargs...)
+function split_gaps(
+        y, u, Ts; timestamps = nothing, min_samples::Integer = 1, runs = nothing,
+        id = nothing, orientation = :channels, atol = 0, kwargs...
+    )
     audit = _split_gaps(y, u, Ts; timestamps, min_samples, runs, id, orientation, atol, kwargs...)
     if isempty(audit.ranges)
-        hint = _orientation_hint(y,u,orientation)
+        hint = _orientation_hint(y, u, orientation)
         isempty(hint) || @warn "No record was retained" * hint
     else
         # One transposed matrix is worth one warning, not one per fragment.
         _warn_transposed(size(_record_matrix(y, orientation))...)
     end
-    Report(:split_gaps, audit)
+    return Report(:split_gaps, audit)
 end
 
 function _check_runs(runs)
     runs isa AbstractVector || throw(ArgumentError("runs must be a vector of identifiers"))
-    all(r -> r isa Union{AbstractString,Symbol,Integer} && !isempty(strip(string(r))), runs) ||
-        throw(ArgumentError("run identifiers must be nonempty strings, symbols or integers" *
-                            (all(r -> r isa Real && isinteger(r), runs) ? ", as in runs=Int.(runs)" : "")))
+    return all(r -> r isa Union{AbstractString, Symbol, Integer} && !isempty(strip(string(r))), runs) ||
+        throw(
+        ArgumentError(
+            "run identifiers must be nonempty strings, symbols or integers" *
+                (all(r -> r isa Real && isinteger(r), runs) ? ", as in runs=Int.(runs)" : "")
+        )
+    )
 end
 
-function _split_gaps(y, u, Ts; timestamps=nothing, min_samples::Integer=1, runs=nothing,
-                     id=nothing, orientation=:channels, atol=0, kwargs...)
+function _split_gaps(
+        y, u, Ts; timestamps = nothing, min_samples::Integer = 1, runs = nothing,
+        id = nothing, orientation = :channels, atol = 0, kwargs...
+    )
     isnothing(runs) || _check_runs(runs)
     isnothing(id) || _check_record_id(id)
     !(min_samples isa Bool) && min_samples >= 1 || throw(ArgumentError("min_samples must be positive"))
@@ -571,14 +636,14 @@ function _split_gaps(y, u, Ts; timestamps=nothing, min_samples::Integer=1, runs=
         runs = collect(runs)
     end
     ranges = UnitRange{Int}[]
-    dropped = NamedTuple{(:index,:reason),Tuple{Int,Symbol}}[]
-    breaks = NamedTuple{(:index,:reason),Tuple{Int,Symbol}}[]
+    dropped = NamedTuple{(:index, :reason), Tuple{Int, Symbol}}[]
+    breaks = NamedTuple{(:index, :reason), Tuple{Int, Symbol}}[]
     function finish(r)
-        if length(r) >= min_samples
+        return if length(r) >= min_samples
             push!(ranges, r)
         else
             for i in r
-                push!(dropped, (index=i, reason=:short_segment))
+                push!(dropped, (index = i, reason = :short_segment))
             end
         end
     end
@@ -586,43 +651,47 @@ function _split_gaps(y, u, Ts; timestamps=nothing, min_samples::Integer=1, runs=
     for k in eachindex(t)
         time_ok = _record_finite(t[k])
         if !time_ok || !all(_record_signal, @view(out[:, k])) ||
-           !all(_record_signal, @view(inputs[:, k]))
-            finish(start:k-1)
-            push!(dropped, (index=k, reason=time_ok ? :invalid_signal : :invalid_time))
+                !all(_record_signal, @view(inputs[:, k]))
+            finish(start:(k - 1))
+            push!(dropped, (index = k, reason = time_ok ? :invalid_signal : :invalid_time))
             start = k + 1
         elseif k > start
-            changed = !isnothing(runs) && !_same_run(runs[k],runs[k-1])
+            changed = !isnothing(runs) && !_same_run(runs[k], runs[k - 1])
             reason = changed ? :run_change : _grid_break(t, start, k, dt, Float64(atol))
             isnothing(reason) && continue
-            finish(start:k-1)
-            push!(breaks, (index=k, reason=reason))
+            finish(start:(k - 1))
+            push!(breaks, (index = k, reason = reason))
             start = k
         end
     end
     finish(start:length(t))
     # A gap is a long step. Many cuts at steps of about one period come from the clock itself.
-    small_steps = count(b -> b.reason in (:irregular_step,:clock_drift) && abs(Float64(t[b.index])-Float64(t[b.index-1])-dt) < dt/2, breaks)
-    if small_steps > max(2, length(t)/10)
+    small_steps = count(b -> b.reason in (:irregular_step, :clock_drift) && abs(Float64(t[b.index]) - Float64(t[b.index - 1]) - dt) < dt / 2, breaks)
+    if small_steps > max(2, length(t) / 10)
         hint = _clock_hint(t, dt)
         isempty(hint) || @warn "The record was cut $small_steps times at steps of about one sampling period, $dt s" * hint
     end
     _warn_time_unit(t, dt, breaks)
     # A zero in one part can stand for a small number that another part of the recording still shows.
-    small = _smalls(out),_smalls(inputs)
+    small = _smalls(out), _smalls(inputs)
     samples = _samples_in_runs(t, dt, runs)
     # A piece is named after its run, or after the log if the runs have no labels.
     source(r) = strip(string(isnothing(id) ? (isnothing(runs) ? "record" : runs[first(r)]) : id))
     records = map(ranges) do r
-        o = _Origin(out[:, r],inputs[:, r])
-        _experiment(out[:, r], inputs[:, r], dt; id=string(source(r), "[", first(r), "-", last(r), "]"),
-                    timestamps=t[r], atol=atol, origin=_Origin(o.y,o.u,o.ylevel,o.ulevel,o.yfloor,o.ufloor,small...,
-                                                                   samples[first(r)]), kwargs...)
+        o = _Origin(out[:, r], inputs[:, r])
+        _experiment(
+            out[:, r], inputs[:, r], dt; id = string(source(r), "[", first(r), "-", last(r), "]"),
+            timestamps = t[r], atol = atol, origin = _Origin(
+                o.y, o.u, o.ylevel, o.ulevel, o.yfloor, o.ufloor, small...,
+                samples[first(r)]
+            ), kwargs...
+        )
     end
     audit = (; records, ranges, dropped, breaks)
     isnothing(runs) && return audit
     groups = runs[first.(ranges)]
-    source_runs = [(record=d.id, run=string(g)) for (d,g) in zip(records,groups)]
-    (;audit...,groups,source_runs)
+    source_runs = [(record = d.id, run = string(g)) for (d, g) in zip(records, groups)]
+    return (; audit..., groups, source_runs)
 end
 
 """
@@ -641,7 +710,7 @@ function _within_duration(later::Float64, earlier::Float64, elapsed::Float64, li
     elapsed == Float64(limit) || return elapsed < limit
     # A higher-precision age bound can fall inside the same rounding interval.
     elapsed == limit || return Rational{BigInt}(later) - Rational{BigInt}(earlier) <= limit
-    abs(later) >= abs(earlier) ? later - elapsed <= earlier : -earlier - elapsed <= -later
+    return abs(later) >= abs(earlier) ? later - elapsed <= earlier : -earlier - elapsed <= -later
 end
 
 """
@@ -655,44 +724,46 @@ too old, `:invalid` if the newest reading is not a number. Without a usable read
 
 Use the result to judge forecasts. To learn how the plant works, take the readings at the time when they were measured, see [Load your recordings](@ref).
 """
-function align_input(grid::AbstractVector,measured_at::AbstractVector,samples::AbstractVector;
-                     received_at::AbstractVector,max_age::Real)
-    Base.require_one_based_indexing(grid,measured_at,samples,received_at)
-    length(measured_at)==length(samples)==length(received_at) ||
+function align_input(
+        grid::AbstractVector, measured_at::AbstractVector, samples::AbstractVector;
+        received_at::AbstractVector, max_age::Real
+    )
+    Base.require_one_based_indexing(grid, measured_at, samples, received_at)
+    length(measured_at) == length(samples) == length(received_at) ||
         throw(DimensionMismatch("one acquisition and receipt time per input sample"))
     !(max_age isa Bool) && _record_finite(max_age) && max_age >= 0 ||
         throw(ArgumentError("choose a finite nonnegative maximum age"))
-    for times in (grid,measured_at,received_at)
-        all(t -> !(t isa Bool) && _record_finite(t) && t == Float64(t),times) ||
+    for times in (grid, measured_at, received_at)
+        all(t -> !(t isa Bool) && _record_finite(t) && t == Float64(t), times) ||
             throw(ArgumentError("use finite seconds representable in Float64, rebase large clocks"))
     end
-    for times in (grid,measured_at)
-        all(i -> times[i-1]<times[i],2:length(times)) ||
+    for times in (grid, measured_at)
+        all(i -> times[i - 1] < times[i], 2:length(times)) ||
             throw(ArgumentError("decision and acquisition times must each increase strictly"))
     end
-    all(i -> measured_at[i] <= received_at[i],eachindex(samples)) ||
+    all(i -> measured_at[i] <= received_at[i], eachindex(samples)) ||
         throw(ArgumentError("receipt cannot precede acquisition"))
-    all(x -> ismissing(x) || x isa Real,samples) ||
+    all(x -> ismissing(x) || x isa Real, samples) ||
         throw(ArgumentError("expected numeric measurements or missing"))
     # A late old packet cannot replace a newer measurement. Process each
     # packet once after ordering by arrival, preserving original indices.
     order = issorted(received_at) ? (1:length(samples)) : sortperm(received_at)
     T = Base.nonmissingtype(eltype(samples)) === Float32 ? Float32 : Float64
     n = length(grid)
-    values = Vector{Union{Missing,T}}(missing,n)
-    source = Vector{Union{Missing,Int}}(missing,n)
-    age = Vector{Union{Missing,Float64}}(missing,n)
-    status = fill(:unavailable,n)
-    j,latest = 1,0
-    for (i,t) in enumerate(grid)
+    values = Vector{Union{Missing, T}}(missing, n)
+    source = Vector{Union{Missing, Int}}(missing, n)
+    age = Vector{Union{Missing, Float64}}(missing, n)
+    status = fill(:unavailable, n)
+    j, latest = 1, 0
+    for (i, t) in enumerate(grid)
         while j <= length(order) && received_at[order[j]] <= t
-            latest = max(latest,order[j])
+            latest = max(latest, order[j])
             j += 1
         end
         iszero(latest) && continue
         decision, acquired = Float64(t), Float64(measured_at[latest])
         elapsed = decision - acquired
-        source[i],age[i] = latest,elapsed
+        source[i], age[i] = latest, elapsed
         if !_within_duration(decision, acquired, elapsed, max_age)
             status[i] = :stale
         elseif !_record_signal(samples[latest])
@@ -702,5 +773,5 @@ function align_input(grid::AbstractVector,measured_at::AbstractVector,samples::A
             status[i] = :ok
         end
     end
-    Report(:align_input, (;values,source,age,status))
+    return Report(:align_input, (; values, source, age, status))
 end

@@ -9,15 +9,17 @@ function _label(p)
     what = isnothing(p.horizon) ? "forecast" : p.horizon == 1 ? "1 step ahead" : "$(p.horizon) steps ahead"
     any(>(0), p.input_leads) || return what
     source = p.evidence === :plan ? "planned inputs" : p.evidence === :record ? "recorded inputs" : "given inputs"
-    "$what, $source" * (p.lateness > 0 ? " (late within tolerance)" : "")
+    return "$what, $source" * (p.lateness > 0 ? " (late within tolerance)" : "")
 end
 
 _guide(name, unit) = isempty(unit) ? name : "$name ($unit)"
 
 # One panel for each channel of a record, outputs first.
 @recipe function f(d::NI.Experiment)
-    channels = [((d.ynames[i], d.yunits[i], d.y[i, :], :gray60) for i in axes(d.y, 1))...,
-                ((d.unames[i], d.uunits[i], d.u[i, :], 2) for i in axes(d.u, 1))...]
+    channels = [
+        ((d.ynames[i], d.yunits[i], d.y[i, :], :gray60) for i in axes(d.y, 1))...,
+        ((d.unames[i], d.uunits[i], d.u[i, :], 2) for i in axes(d.u, 1))...,
+    ]
     layout := (length(channels), 1)
     legend --> false
     for (i, (name, unit, values, color)) in enumerate(channels)
@@ -35,7 +37,7 @@ end
 # Which targets of a prediction count.
 function _valid(p)
     n, bad = length(p.valid), p.first_invalid
-    [i > p.initialization && (isnothing(bad) || i < bad) && p.valid[i] && all(isfinite, view(p.values, :, i)) for i in 1:n]
+    return [i > p.initialization && (isnothing(bad) || i < bad) && p.valid[i] && all(isfinite, view(p.values, :, i)) for i in 1:n]
 end
 # The rest becomes a gap in the curve.
 _drawn(p, j, valid) = [valid[i] ? p.values[j, i] : oftype(p.values[j, i], NaN) for i in eachindex(valid)]
@@ -65,7 +67,7 @@ end
     bad = p.first_invalid
     isnothing(bad) || p.initialization < bad <= n || throw(ArgumentError("invalid failure index"))
     valid = _valid(p)
-    isolated = any(i -> valid[i] && (i == 1 || !valid[i-1]) && (i == n || !valid[i+1]),1:n)
+    isolated = any(i -> valid[i] && (i == 1 || !valid[i - 1]) && (i == n || !valid[i + 1]), 1:n)
     ny = size(d.y, 1)
     layout := (ny, 1)
     xguide --> "Time (s)"
@@ -103,7 +105,7 @@ end
                 markershape := :xcross
                 markercolor := :red
                 label --> "first failed target $bad, measured value$detail"
-                [d.timestamps[bad]], [d.y[j,bad]]
+                [d.timestamps[bad]], [d.y[j, bad]]
             end
         end
     end

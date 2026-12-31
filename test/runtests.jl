@@ -14,18 +14,21 @@ const GROUPS = Dict(
         "validation", "uncertainty", "paired_interval", "grouped_contrast", "refined_diagnostics", "design_report",
         "direct", "direct_workflow", "workflow_safety", "provenance_roundtrip", "fragment_groups", "withhold_predictions",
         "cadence", "run_calibration", "calibration_safety", "unequal_windows",
-        "online", "online_boundaries", "online_idle", "stream_windows", "stream_safety", "strict_contracts"],
+        "online", "online_boundaries", "online_idle", "stream_windows", "stream_safety", "strict_contracts",
+    ],
     "estimators" => [
         "innovations", "optimization", "map_validation", "bounded_steps", "weak_damping", "active_bound_inputs",
         "jacobian_retries", "solver_stationarity", "parameter_units", "local_identifiability", "false_convergence",
         "instruments", "current_iv", "iv_safety", "iv_precision", "iv_overidentified",
-        "linear_inference", "inference_history", "inference_conversion", "inference_dependence", "statistical_audit", "noise_lags"],
+        "linear_inference", "inference_history", "inference_conversion", "inference_dependence", "statistical_audit", "noise_lags",
+    ],
     "rounding" => [
         "record_precision", "unit_free_rank", "rank_ambiguity", "rank_refinement", "constant_channels", "scaling",
         "blocked_refinement", "blocked_drift", "blocked_frols", "frols_resolution", "selection_stops", "selection_latency",
         "record_weights", "weight_projection", "weighted_report", "score_replay", "score_contrasts", "dense_ridge32",
         "wide_shift", "solver_range", "precision_context", "weak_predictions", "probe_geometry", "numerical_audit",
-        "product_range", "inverse_products", "iterated_lags", "adversarial", "edge_cases", "bool_time"],
+        "product_range", "inverse_products", "iterated_lags", "adversarial", "edge_cases", "bool_time",
+    ],
 )
 const FILES = reduce(vcat, values(GROUPS))
 
@@ -40,8 +43,8 @@ unknown = setdiff(files, FILES)
 isempty(unknown) || error("no such test: " * join(unknown, ", "))
 
 BLAS.set_num_threads(1)
-@testset "NonlinearIdentification" verbose=true begin
-    @testset "$file" verbose=true for file in files
+@testset "NonlinearIdentification" verbose = true begin
+    @testset "$file" verbose = true for file in files
         include(file * ".jl")
     end
 end

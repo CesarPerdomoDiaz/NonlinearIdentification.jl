@@ -27,15 +27,17 @@ struct ELS{S}
     maxiter::Int
     tol::Float64
     max_innovation::Float64
-    function ELS(; selector=LeastSquares(), maxiter::Integer=80,
-                   tol::Real=1e-8, max_innovation::Real=Inf)
-        selector isa Union{LeastSquares,FROLS} ||
+    function ELS(;
+            selector = LeastSquares(), maxiter::Integer = 80,
+            tol::Real = 1.0e-8, max_innovation::Real = Inf
+        )
+        selector isa Union{LeastSquares, FROLS} ||
             throw(ArgumentError("choose LeastSquares or FROLS for deterministic initialization"))
         maxiter > 0 || throw(ArgumentError("maxiter must be positive"))
         isfinite(Float64(tol)) && Float64(tol) > 0 ||
             throw(ArgumentError("tol must be finite and positive"))
         Float64(max_innovation) > 0 || throw(ArgumentError("max_innovation must be positive"))
-        new{typeof(selector)}(selector, Int(maxiter), Float64(tol), Float64(max_innovation))
+        return new{typeof(selector)}(selector, Int(maxiter), Float64(tol), Float64(max_innovation))
     end
 end
 
@@ -44,52 +46,54 @@ end
 # even that residual can underflow (up to 106 bits in an exact product).
 @inline function _probe_mul_rounded(a, b, p)
     (iszero(a) || iszero(b)) && return false
-    abs(p) < ldexp(floatmin(Float64),53) || !iszero(fma(Float64(a),Float64(b),-Float64(p)))
+    return abs(p) < ldexp(floatmin(Float64), 53) || !iszero(fma(Float64(a), Float64(b), -Float64(p)))
 end
 
-@inline _probe_add_rounded(a,b,s) = abs(a) >= abs(b) ? s-a != b : s-b != a
+@inline _probe_add_rounded(a, b, s) = abs(a) >= abs(b) ? s - a != b : s - b != a
 
 # Track the coarsest spacing involved, in units of a Float64 spacing.
 # Zero means exact so far. A callback can have rounded at its argument type.
-@inline _probe_unit(T) = eps(T)/eps(Float64)
-@inline _probe_cancelled(v,scale,unit) = unit > 0 && abs(v) <= 8 * unit * eps(scale)
+@inline _probe_unit(T) = eps(T) / eps(Float64)
+@inline _probe_cancelled(v, scale, unit) = unit > 0 && abs(v) <= 8 * unit * eps(scale)
 
 # Carry the signed finite change divided by the impulse δ, separately from
 # the measured trajectory. In particular, even a small change in E can
 # propagate without ever being added to a large deterministic prediction.
-function _probe_term(t, y::AbstractMatrix{T}, u, e, g, i, δ)::Tuple{T,Float64,Bool,Float64} where T
+function _probe_term(t, y::AbstractMatrix{T}, u, e, g, i, δ)::Tuple{T, Float64, Bool, Float64} where {T}
     if t.kind === :e
-        j = i-t.lag
-        gain, unit = j < g.origin ? (0.0,0.0) : g.history[j-g.origin+1]
-        return e[1,j], gain, false, unit
+        j = i - t.lag
+        gain, unit = j < g.origin ? (0.0, 0.0) : g.history[j - g.origin + 1]
+        return e[1, j], gain, false, unit
     elseif !_noise(t)
-        return _evalterm(t,y,u,e,i), 0.0, false, t.kind === :basis ? _probe_unit(T) : 0.0
+        return _evalterm(t, y, u, e, i), 0.0, false, t.kind === :basis ? _probe_unit(T) : 0.0
     elseif t.kind === :mul
         x, dx, lost = one(T), 0.0, false
         unit = base_unit = 0.0
         for a in t.args
-            z, dz, unresolved, child_unit = _probe_term(a,y,u,e,g,i,δ)
+            z, dz, unresolved, child_unit = _probe_term(a, y, u, e, g, i, δ)
             # (x + δ dx)(z + δ dz) - xz, divided by δ. Keep the
             # finite-impulse cross term even at a zero derivative.
-            l, r = x*dz, z*dx
-            shift = iszero(dz) ? 0.0 : δ*dx
-            cross = shift*dz
-            s = l+r
-            change = s+cross
+            l, r = x * dz, z * dx
+            shift = iszero(dz) ? 0.0 : δ * dx
+            cross = shift * dz
+            s = l + r
+            change = s + cross
             unit = max(unit, child_unit, iszero(dz) ? 0.0 : base_unit)
-            if iszero(unit) && (_probe_mul_rounded(x,dz,l) || _probe_mul_rounded(z,dx,r) ||
-                    (!iszero(dz) && _probe_mul_rounded(δ,dx,shift)) ||
-                    _probe_mul_rounded(shift,dz,cross) || _probe_add_rounded(l,r,s) ||
-                    _probe_add_rounded(s,cross,change))
+            if iszero(unit) && (
+                    _probe_mul_rounded(x, dz, l) || _probe_mul_rounded(z, dx, r) ||
+                        (!iszero(dz) && _probe_mul_rounded(δ, dx, shift)) ||
+                        _probe_mul_rounded(shift, dz, cross) || _probe_add_rounded(l, r, s) ||
+                        _probe_add_rounded(s, cross, change)
+                )
                 unit = 1.0
             end
             active = (!iszero(dz) && (!iszero(x) || !iszero(dx) || base_unit > 0)) ||
-                     (!iszero(z) && !iszero(dx))
+                (!iszero(z) && !iszero(dx))
             scale = max(abs(l), abs(r), abs(cross))
-            lost |= unresolved || (active && _probe_cancelled(change,scale,unit))
-            product = x*z
+            lost |= unresolved || (active && _probe_cancelled(change, scale, unit))
+            product = x * z
             iszero(z) && (base_unit = 0.0)
-            _probe_mul_rounded(x,z,product) && (base_unit = _probe_unit(T))
+            _probe_mul_rounded(x, z, product) && (base_unit = _probe_unit(T))
             x = product
             dx = change
         end
@@ -101,48 +105,48 @@ function _probe_term(t, y::AbstractMatrix{T}, u, e, g, i, δ)::Tuple{T,Float64,B
     before, after = T[], T[]
     moving = lost = false
     for a in t.args
-        z, dz, unresolved, _ = _probe_term(a,y,u,e,g,i,δ)
-        shifted = T(muladd(δ,dz,Float64(z)))
+        z, dz, unresolved, _ = _probe_term(a, y, u, e, g, i, δ)
+        shifted = T(muladd(δ, dz, Float64(z)))
         isfinite(shifted) || throw(OverflowError("innovation probe argument"))
-        push!(before,z)
-        push!(after,shifted)
+        push!(before, z)
+        push!(after, shifted)
         moving |= !iszero(dz)
-        lost |= unresolved || (!iszero(dz) && _probe_close(z,shifted))
+        lost |= unresolved || (!iszero(dz) && _probe_close(z, shifted))
     end
-    v = convert(T,_call(t.f,T,map(Float64,before)...))
+    v = convert(T, _call(t.f, T, map(Float64, before)...))
     moving || return v, 0.0, lost, _probe_unit(T)
-    p = convert(T,_call(t.f,T,map(Float64,after)...))
-    v, (Float64(p)-v)/δ, lost || _probe_close(v,p), _probe_unit(T)
+    p = convert(T, _call(t.f, T, map(Float64, after)...))
+    return v, (Float64(p) - v) / δ, lost || _probe_close(v, p), _probe_unit(T)
 end
 
-_probe_close(x,y) = abs(Float64(x)-y) <= 8 * max(eps(x),eps(y))
+_probe_close(x, y) = abs(Float64(x) - y) <= 8 * max(eps(x), eps(y))
 
 function _probe_response(eq, noise, y, u, e, g, i, δ)
     response, largest = 0.0, 0.0
     lost, unit = false, 0.0
     for j in noise
-        _, change, unresolved, term_unit = _probe_term(eq.terms[j],y,u,e,g,i,δ)
+        _, change, unresolved, term_unit = _probe_term(eq.terms[j], y, u, e, g, i, δ)
         c = eq.coefficients[j]
-        part = c*change
+        part = c * change
         lost |= !iszero(c) && (unresolved || (!iszero(change) && iszero(part)))
         # Structural zeros contribute no error. Exact cancellations can
         # be essential to a persistent multi-lag response.
         next = response - part
-        iszero(part) || (unit = max(unit,term_unit))
-        if iszero(unit) && (_probe_mul_rounded(c,change,part) || _probe_add_rounded(response,-part,next))
+        iszero(part) || (unit = max(unit, term_unit))
+        if iszero(unit) && (_probe_mul_rounded(c, change, part) || _probe_add_rounded(response, -part, next))
             unit = 1.0
         end
         response = next
         largest = max(largest, abs(part))
     end
-    response, lost || _probe_cancelled(response,largest,unit), unit
+    return response, lost || _probe_cancelled(response, largest, unit), unit
 end
 
 # A factor of an innovation that follows an input can stay at any level that the
 # input has had. One that follows an output or an innovation moves with the noise.
-_innovation_free(t) = !(t.kind in (:y,:e)) && all(_innovation_free,t.args)
-_input_gain(t) = t.kind === :e || t.kind === :mul && count(_noise,t.args) == 1 &&
-    all(a -> _noise(a) ? _input_gain(a) : _innovation_free(a),t.args)
+_innovation_free(t) = !(t.kind in (:y, :e)) && all(_innovation_free, t.args)
+_input_gain(t) = t.kind === :e || t.kind === :mul && count(_noise, t.args) == 1 &&
+    all(a -> _noise(a) ? _input_gain(a) : _innovation_free(a), t.args)
 const _LEVEL_WINDOW = 5
 
 # The inputs of one sample, at every lag.
@@ -151,7 +155,7 @@ struct _Held{T} <: AbstractMatrix{T}
     sample::Int
 end
 Base.size(x::_Held) = size(x.u)
-Base.getindex(x::_Held, channel::Int, ::Int) = x.u[channel,x.sample]
+Base.getindex(x::_Held, channel::Int, ::Int) = x.u[channel, x.sample]
 
 # How much an error of the innovations grows per sample while the signals stay as
 # they are: the spectral radius of the recursion with the gains that the noise terms
@@ -159,33 +163,33 @@ Base.getindex(x::_Held, channel::Int, ::Int) = x.u[channel,x.sample]
 # elsewhere. If only inputs move the gains, hold all lags at each recorded sample and take the
 # largest radius. Otherwise take the largest mean over a few samples of the record.
 function _level_gain(m, e, y, u, δ)
-    eq, w, n = m.equations[1], m.warmup, size(y,2)
+    eq, w, n = m.equations[1], m.warmup, size(y, 2)
     noise = findall(_noise, eq.terms)
     q = maximum(_lag_of_noise, eq.terms[noise])
-    gains, companion = zeros(q), diagm(-1 => ones(q-1))
+    gains, companion = zeros(q), diagm(-1 => ones(q - 1))
     # The radius, or `below` if it is no larger. The test is Cauchy's bound on the roots.
     function radius(below)
         all(isfinite, gains) || return NaN
         q == 1 && return abs(only(gains))
-        below > 0 && sum(l -> abs(gains[l])/below^l, 1:q) <= 1 && return below
-        companion[1,:] .= gains
-        maximum(abs, eigvals(companion))
+        below > 0 && sum(l -> abs(gains[l]) / below^l, 1:q) <= 1 && return below
+        companion[1, :] .= gains
+        return maximum(abs, eigvals(companion))
     end
     if all(_input_gain, eq.terms[noise])
         # Such a term is an innovation times its gain, so an innovation of one gives the gain.
-        unit = ones(eltype(e), 1, w+1)
+        unit = ones(eltype(e), 1, w + 1)
         moves = any(t -> t.kind !== :e, eq.terms[noise])
         largest = 0.0
         for k in (moves ? (1:n) : (1:1))
-            moves && k > 1 && @views(u[:,k] == u[:,k-1]) && continue
+            moves && k > 1 && @views(u[:, k] == u[:, k - 1]) && continue
             fill!(gains, 0.0)
-            inputs = _Held(u,k)
+            inputs = _Held(u, k)
             for j in noise
                 t = eq.terms[j]
                 gains[_lag_of_noise(t)] -= eq.coefficients[j] * try
-                    Float64(_evalterm(t, y, inputs, unit, w+1))
+                    Float64(_evalterm(t, y, inputs, unit, w + 1))
                 catch err
-                    err isa Union{DomainError,OverflowError,DivideError} || rethrow()
+                    err isa Union{DomainError, OverflowError, DivideError} || rethrow()
                     NaN
                 end
             end
@@ -200,19 +204,19 @@ function _level_gain(m, e, y, u, δ)
             response, lost = _innovation_gain(eq, noise, y, u, e, i, l, δ, history)
             gains[l] = lost ? NaN : response
         end
-        radius(0.0)
+        return radius(0.0)
     end
-    window = min(_LEVEL_WINDOW, n-w)
-    logs = [log(measured(i)) for i in w+1:n]
-    exp(maximum(i -> (v = sum(@view logs[i:i+window-1])/window; isnan(v) ? -Inf : v), 1:length(logs)-window+1))
+    window = min(_LEVEL_WINDOW, n - w)
+    logs = [log(measured(i)) for i in (w + 1):n]
+    return exp(maximum(i -> (v = sum(@view logs[i:(i + window - 1)]) / window; isnan(v) ? -Inf : v), 1:(length(logs) - window + 1)))
 end
 
 # By how much the innovation at sample i moves with the one l samples before, all others held fixed.
-_one_impulse(q) = [(1.0,0.0); fill((0.0,0.0),q)]
+_one_impulse(q) = [(1.0, 0.0); fill((0.0, 0.0), q)]
 _innovation_gain(eq, noise, y, u, e, i, l, δ, history) = try
-    _probe_response(eq, noise, y, u, e, (; origin=i-l, history), i, δ)
+    _probe_response(eq, noise, y, u, e, (; origin = i - l, history), i, δ)
 catch err
-    err isa Union{DomainError,OverflowError,DivideError} || rethrow()
+    err isa Union{DomainError, OverflowError, DivideError} || rethrow()
     (NaN, true, 0.0)
 end
 
@@ -221,9 +225,9 @@ const _LARGE_PROBES = 40
 function _large_probe(eq, noise, y, u, e, k, h, w, size, history)
     left = 0.0
     iszero(size) && return left, nothing
-    for i in k+1:k+h
+    for i in (k + 1):(k + h)
         response, lost, unit = try
-            _probe_response(eq, noise, y, u, e, (; origin=k, history), i, size)
+            _probe_response(eq, noise, y, u, e, (; origin = k, history), i, size)
         catch err
             err isa InterruptException && rethrow()
             # So large an error may leave the range of a user function, which may fail there in any way.
@@ -232,15 +236,15 @@ function _large_probe(eq, noise, y, u, e, k, h, w, size, history)
             (Inf, false, 0.0)
         end
         (lost || isnan(response)) && return left, nothing
-        isfinite(response) && isfinite(eltype(e)(size*response)) || return Inf, i
-        history[i-k+1] = (response,unit)
+        isfinite(response) && isfinite(eltype(e)(size * response)) || return Inf, i
+        history[i - k + 1] = (response, unit)
         # Once small, an error follows the gains of the record, see `_level_gain`.
-        i >= k+w && all(j -> abs(first(history[j])) < 0.01, i-k-w+2:i-k+1) && return 0.0, nothing
-        i > k+h-w && (left = max(left, abs(response)))
+        i >= k + w && all(j -> abs(first(history[j])) < 0.01, (i - k - w + 2):(i - k + 1)) && return 0.0, nothing
+        i > k + h - w && (left = max(left, abs(response)))
     end
-    left, nothing
+    return left, nothing
 end
-_lag_of_noise(t) = t.kind === :e ? t.lag : maximum(_lag_of_noise,t.args;init=0)
+_lag_of_noise(t) = t.kind === :e ? t.lag : maximum(_lag_of_noise, t.args; init = 0)
 
 # Test the inverse-noise recursion with an innovation impulse. Perturbing y
 # instead would also perturb the deterministic lagged-output regressors.
@@ -248,10 +252,14 @@ function _noise_probe(m, d, e, steps)
     w, n = m.warmup, length(d)
     h = min(steps, n - w - 1)
     bad = findfirst(!isfinite, vec(e))
-    isnothing(bad) || return (status=:diverged, peak_gain=Inf, tail_gain=Inf,
-                              level_gain=NaN, horizon=0, first_invalid=bad)
-    h >= 2w || return (status=:short, peak_gain=NaN, tail_gain=NaN,
-                        level_gain=NaN, horizon=h, first_invalid=nothing)
+    isnothing(bad) || return (
+        status = :diverged, peak_gain = Inf, tail_gain = Inf,
+        level_gain = NaN, horizon = 0, first_invalid = bad,
+    )
+    h >= 2w || return (
+        status = :short, peak_gain = NaN, tail_gain = NaN,
+        level_gain = NaN, horizon = h, first_invalid = nothing,
+    )
     eq = m.equations[1]
     peak = tail = 0.0
     T = eltype(e)
@@ -261,50 +269,60 @@ function _noise_probe(m, d, e, steps)
     δ = Float64(cbrt(eps(T))) * (iszero(largest) ? 1.0 : largest)
     noise = findall(_noise, eq.terms)
     # Only strictly past changes are read. Pre-impulse changes are zero.
-    history = Vector{Tuple{Float64,Float64}}(undef,h+1)
-    history[1] = (1.0,0.0)
+    history = Vector{Tuple{Float64, Float64}}(undef, h + 1)
+    history[1] = (1.0, 0.0)
     y = convert(typeof(e), d.y)
     u = convert(typeof(e), d.u)
-    for k in unique([w+1, (w+1+n-h) ÷ 2, n-h])
-        g = (; origin=k, history)
-        for i in k+1:k+h
+    for k in unique([w + 1, (w + 1 + n - h) ÷ 2, n - h])
+        g = (; origin = k, history)
+        for i in (k + 1):(k + h)
             # Apply the same policy as prediction. Only recognized numerical
             # failures are reported. Mistakes in a callback surface.
             response, lost, unit = try
                 _probe_response(eq, noise, y, u, e, g, i, δ)
             catch err
                 err isa DomainError &&
-                    return (status=:invalid_domain, peak_gain=NaN, tail_gain=NaN,
-                            level_gain=NaN, horizon=h, first_invalid=i)
-                err isa Union{OverflowError,DivideError} || rethrow()
+                    return (
+                    status = :invalid_domain, peak_gain = NaN, tail_gain = NaN,
+                    level_gain = NaN, horizon = h, first_invalid = i,
+                )
+                err isa Union{OverflowError, DivideError} || rethrow()
                 (Inf, false, 0.0)
             end
-            isfinite(response) && isfinite(T(muladd(δ,response,Float64(e[1,i])))) ||
-                return (status=:diverged, peak_gain=Inf, tail_gain=Inf,
-                        level_gain=NaN, horizon=h, first_invalid=i)
-            lost && return (status=:underresolved, peak_gain=NaN, tail_gain=NaN,
-                            level_gain=NaN, horizon=h, first_invalid=i)
-            history[i-k+1] = (response,unit)
+            isfinite(response) && isfinite(T(muladd(δ, response, Float64(e[1, i])))) ||
+                return (
+                status = :diverged, peak_gain = Inf, tail_gain = Inf,
+                level_gain = NaN, horizon = h, first_invalid = i,
+            )
+            lost && return (
+                status = :underresolved, peak_gain = NaN, tail_gain = NaN,
+                level_gain = NaN, horizon = h, first_invalid = i,
+            )
+            history[i - k + 1] = (response, unit)
             gain = abs(response)
             peak = max(peak, gain)
-            i > k+h-w && (tail = max(tail, gain))
+            i > k + h - w && (tail = max(tail, gain))
         end
     end
     level = _level_gain(m, e, y, u, δ)
     if !all(_input_gain, eq.terms[noise])
         # Gains that follow an output or an innovation can let a large error grow where a small one dies out.
-        for k in unique(round.(Int, range(w+1, n-h; length=_LARGE_PROBES))), size in (-largest, largest)
+        for k in unique(round.(Int, range(w + 1, n - h; length = _LARGE_PROBES))), size in (-largest, largest)
             left, failed = _large_probe(eq, noise, y, u, e, k, h, w, size, history)
-            isnothing(failed) || return (status=:diverged, peak_gain=Inf, tail_gain=Inf,
-                                         level_gain=level, horizon=h, first_invalid=failed)
+            isnothing(failed) || return (
+                status = :diverged, peak_gain = Inf, tail_gain = Inf,
+                level_gain = level, horizon = h, first_invalid = failed,
+            )
             tail = max(tail, left)
         end
     end
     # An impulse can still be on its first swing at the end, on a short record or with slow zeros. If the gains are constant, their
     # growth per sample is exact and decides.
     swing = level^steps < 0.99 && all(t -> t.kind === :e, eq.terms[noise])
-    (; status=tail >= 0.99 && !swing || level >= 1 ? :persistent : :decayed, peak_gain=peak, tail_gain=tail,
-       level_gain=level, horizon=h, first_invalid=nothing)
+    return (;
+        status = tail >= 0.99 && !swing || level >= 1 ? :persistent : :decayed, peak_gain = peak, tail_gain = tail,
+        level_gain = level, horizon = h, first_invalid = nothing,
+    )
 end
 
 """
@@ -321,49 +339,49 @@ Returns the fields `status`, `peak_gain`, `tail_gain`, `level_gain`, `horizon` a
 `peak_gain` and `tail_gain` are the largest size of the error during and at the end of the check, relative to its start. `level_gain` is its growth in one sample if the inputs stay as they are, the largest over the
 recording. The check looks at one recording and proves nothing about others.
 """
-function innovation_check(m::Model, d::Experiment; steps::Integer=96)
+function innovation_check(m::Model, d::Experiment; steps::Integer = 96)
     steps > 0 || throw(ArgumentError("steps must be positive"))
     length(m.equations) == 1 && any(_noise, m.equations[1].terms) ||
         throw(ArgumentError("expected one output and explicit lagged innovations"))
-    _noise_probe(m, d, innovations(m, d), Int(steps))
+    return _noise_probe(m, d, innovations(m, d), Int(steps))
 end
 
 # Each experiment has its own causal residual history. In particular, zeros
 # in the prefix are neither observations nor rows in the fitting objective.
 # That holds for the first stages. The last one estimates these values, see `_els_filter`.
-_els_weight(x, w, weighting) = weighting === :rows ? 1.0 : 1.0/(length(x)-w)
+_els_weight(x, w, weighting) = weighting === :rows ? 1.0 : 1.0 / (length(x) - w)
 
 function _els_loss(records, errors, w, weighting, cap)
     ss = mass = 0.0
     for (d, e) in zip(records, errors)
         weight = _els_weight(e, w, weighting)
-        mass += (length(d)-w) * weight
-        for i in w+1:length(d)
-            v = Float64(e[1,i])
+        mass += (length(d) - w) * weight
+        for i in (w + 1):length(d)
+            v = Float64(e[1, i])
             ss += weight * abs2(v)
             if abs(v) > cap || !isfinite(ss)
-                return (loss=Inf, innovation_change=Inf, record=d.id, first_invalid=i)
+                return (loss = Inf, innovation_change = Inf, record = d.id, first_invalid = i)
             end
         end
     end
-    (; loss=ss/mass, innovation_change=0.0, record=nothing, first_invalid=nothing)
+    return (; loss = ss / mass, innovation_change = 0.0, record = nothing, first_invalid = nothing)
 end
 
 # Stack the scored samples with their weights. `norm` of the result does not
 # underflow for small units, unlike a plain sum of squares.
 _els_rows(xs, w, weighting) =
-    reduce(vcat, [sqrt(_els_weight(x, w, weighting)) .* Float64.(vec(x)[w+1:end]) for x in xs])
+    reduce(vcat, [sqrt(_els_weight(x, w, weighting)) .* Float64.(vec(x)[(w + 1):end]) for x in xs])
 
 # Change in the one-step predictions when the coefficients move by `change`
 # and the regressors stay as they are. It has the units of the output,
 # whatever the units of the inputs and coefficients.
 function _els_shift(terms, change, ds, errors, w)
     moved = Equation(terms, change, collect(eachindex(terms)), -1, NaN, :specified, NamedTuple[])
-    map(ds, errors) do d, e
+    return map(ds, errors) do d, e
         y, u = convert(typeof(e), d.y), convert(typeof(e), d.u)
         shift = zero(e)
-        for k in w+1:length(d)
-            shift[1,k] = _evaleq(moved, y, u, e, k)
+        for k in (w + 1):length(d)
+            shift[1, k] = _evaleq(moved, y, u, e, k)
         end
         shift
     end
@@ -376,10 +394,12 @@ _els_model(m, eq) = Model([eq], m.warmup, m.Ts, m.ynames, m.unames, m.yunits, m.
 # Near the solution a refit can multiply an error by minus eighty. An iterate
 # rounded to Float32 then never settles, so the iteration runs in Float64.
 # Its fits must not decide a rank by the records, `_els_rank` does.
-_els_wide(d::Experiment) = Experiment(Float64.(d.y), Float64.(d.u), d.Ts, d.id, d.ynames, d.unames,
-                                      d.yunits, d.uunits, d.availability, d.timestamps, d.atol)
+_els_wide(d::Experiment) = Experiment(
+    Float64.(d.y), Float64.(d.u), d.Ts, d.id, d.ynames, d.unames,
+    d.yunits, d.uunits, d.availability, d.timestamps, d.atol
+)
 
-_els_relative(change, e) = iszero(change) ? 0.0 : change/norm(e)
+_els_relative(change, e) = iszero(change) ? 0.0 : change / norm(e)
 
 # The last step left the fraction r of the last correction, measured along
 # it. On a linear map a step 1/(1-r) times as long would have left nothing.
@@ -387,7 +407,7 @@ _els_relative(change, e) = iszero(change) ? 0.0 : change/norm(e)
 # with the opposite sign. If r >= 1 the secant gives no usable length.
 function _els_step(step, r)
     step == 1 && r >= -0.5 && return 1.0
-    r < 1 ? min(1.0, step/(1-r)) : step
+    return r < 1 ? min(1.0, step / (1 - r)) : step
 end
 
 # The second attempt halves a step, at most this many times, while it raises
@@ -406,13 +426,14 @@ _els_columns(terms, ds, errors, w, weighting) =
     [_els_rows(_els_shift([t], [one(eltype(first(errors)))], ds, errors, w), w, weighting) for t in terms]
 
 # An innovation times measured signals. An innovation of one gives the gain.
-_one_innovation(t) = t.kind === :e || t.kind === :mul && count(_noise,t.args) == 1 &&
+_one_innovation(t) = t.kind === :e || t.kind === :mul && count(_noise, t.args) == 1 &&
     all(a -> !_noise(a) || _one_innovation(a), t.args)
 function _add_gain!(gains, t, c, y, u, w)
     l, unit = _lag_of_noise(t), ones(eltype(gains), size(y))
-    for i in axes(gains,2)
-        gains[l,i] -= c * (t.kind === :e ? 1.0 : _evalterm(t, y, u, unit, w+i))
+    for i in axes(gains, 2)
+        gains[l, i] -= c * (t.kind === :e ? 1.0 : _evalterm(t, y, u, unit, w + i))
     end
+    return
 end
 
 # The last stage of `ELS`. The innovations before a record are unknown. Zeros there leave an error that dies out like the
@@ -433,51 +454,61 @@ struct _Filtered
 end
 # The regressors without noise terms, one column for each prediction. They are the same in every run of the filter.
 function _els_fixed(terms, y, u, w)
-    fixed, none = zeros(length(terms),size(y,2)-w), zero(y)
-    for (j,t) in enumerate(terms)
+    fixed, none = zeros(length(terms), size(y, 2) - w), zero(y)
+    for (j, t) in enumerate(terms)
         _noise(t) && continue
-        for i in axes(fixed,2); fixed[j,i] = _evalterm(t, y, u, none, w+i); end
+        for i in axes(fixed, 2)
+            fixed[j, i] = _evalterm(t, y, u, none, w + i)
+        end
     end
-    fixed
+    return fixed
 end
 # `start` holds the means of the innovations before the first prediction, the last one first, and `share` what is left of their variances.
-function _els_filter(eq, b, y, u, w, start, share, size_of_errors, fixed=_els_fixed(eq.terms,y,u,w); regressors=true)
-    n, p, q, terms = size(y,2)-w, length(b), length(start), eq.terms
+function _els_filter(eq, b, y, u, w, start, share, size_of_errors, fixed = _els_fixed(eq.terms, y, u, w); regressors = true)
+    n, p, q, terms = size(y, 2) - w, length(b), length(start), eq.terms
     noise = findall(_noise, terms)
     direct, others = filter(j -> _one_innovation(terms[j]), noise), filter(j -> !_one_innovation(terms[j]), noise)
-    m, h, Ph, P, C, known = copy(start), zeros(q), zeros(q), diagm(share), zeros(q,q), false
-    e, lags, unit = zeros(1,size(y,2)), zeros(1,size(y,2)), ones(1,size(y,2))
-    out = _Filtered(zeros(n), ones(n), zeros(regressors ? n : 0,p), lags)
+    m, h, Ph, P, C, known = copy(start), zeros(q), zeros(q), diagm(share), zeros(q, q), false
+    e, lags, unit = zeros(1, size(y, 2)), zeros(1, size(y, 2)), ones(1, size(y, 2))
+    out = _Filtered(zeros(n), ones(n), zeros(regressors ? n : 0, p), lags)
     moving = [_noise(t) for t in terms]
     for i in 1:n
-        k = w+i
-        for l in 1:q; e[1,k-l] = m[l]; end
-        v = y[1,k]
+        k = w + i
+        for l in 1:q
+            e[1, k - l] = m[l]
+        end
+        v = y[1, k]
         for j in 1:p
-            x = moving[j] ? _evalterm(terms[j], y, u, e, k) : fixed[j,i]
-            regressors && (out.X[i,j] = x)
-            v -= b[j]*x
+            x = moving[j] ? _evalterm(terms[j], y, u, e, k) : fixed[j, i]
+            regressors && (out.X[i, j] = x)
+            v -= b[j] * x
         end
         if known
-            for l in q:-1:2; m[l] = m[l-1]; end
+            for l in q:-1:2
+                m[l] = m[l - 1]
+            end
             m[1] = v
         else
             fill!(h, 0.0)
             for j in direct
-                h[_lag_of_noise(terms[j])] += b[j]*(terms[j].kind === :e ? 1.0 : _evalterm(terms[j], y, u, unit, k))
+                h[_lag_of_noise(terms[j])] += b[j] * (terms[j].kind === :e ? 1.0 : _evalterm(terms[j], y, u, unit, k))
             end
             isempty(others) || for l in 1:q
-                δ, up, down = 1e-3size_of_errors, 0.0, 0.0
-                e[1,k-l] = m[l]+δ
-                for j in others; up += b[j]*_evalterm(terms[j], y, u, e, k); end
-                e[1,k-l] = m[l]-δ
-                for j in others; down += b[j]*_evalterm(terms[j], y, u, e, k); end
-                e[1,k-l] = m[l]
-                h[l] += (up-down)/2δ
+                δ, up, down = 1.0e-3size_of_errors, 0.0, 0.0
+                e[1, k - l] = m[l] + δ
+                for j in others
+                    up += b[j] * _evalterm(terms[j], y, u, e, k)
+                end
+                e[1, k - l] = m[l] - δ
+                for j in others
+                    down += b[j] * _evalterm(terms[j], y, u, e, k)
+                end
+                e[1, k - l] = m[l]
+                h[l] += (up - down) / 2δ
             end
             mul!(Ph, P, h)
-            f = 1+dot(h,Ph)
-            if !(f >= 1-1e-6)
+            f = 1 + dot(h, Ph)
+            if !(f >= 1 - 1.0e-6)
                 # Large gains of products have rounded the variances away. There is no likelihood at these coefficients.
                 fill!(out.v, NaN)
                 return out
@@ -485,18 +516,24 @@ function _els_filter(eq, b, y, u, w, start, share, size_of_errors, fixed=_els_fi
             f = max(f, 1.0)
             out.F[i] = f
             # The best estimates of the lags and of this innovation, which is the first lag of the next sample.
-            for l in q:-1:2; m[l] = m[l-1]+Ph[l-1]*v/f; end
-            m[1] = v/f
-            for c in 1:q-1, r in 1:q-1; C[r+1,c+1] = P[r,c]-Ph[r]*Ph[c]/f; end
-            C[1,1] = 1-1/f
-            for l in 1:q-1; C[1,l+1] = C[l+1,1] = -Ph[l]/f; end
+            for l in q:-1:2
+                m[l] = m[l - 1] + Ph[l - 1] * v / f
+            end
+            m[1] = v / f
+            for c in 1:(q - 1), r in 1:(q - 1)
+                C[r + 1, c + 1] = P[r, c] - Ph[r] * Ph[c] / f
+            end
+            C[1, 1] = 1 - 1 / f
+            for l in 1:(q - 1)
+                C[1, l + 1] = C[l + 1, 1] = -Ph[l] / f
+            end
             copyto!(P, C)
-            known = maximum(abs, P) < 1e-14
+            known = maximum(abs, P) < 1.0e-14
         end
-        lags[1,k] = m[1]
+        lags[1, k] = m[1]
         out.v[i] = v
     end
-    out
+    return out
 end
 
 # What the start of a record can depend on, one row for each record: one, the regressors of the first prediction without noise terms, and all
@@ -505,25 +542,25 @@ end
 # variance that they explain. The readings themselves can be nearly alike, and then only their small differences tell of the start. The ones stand for the
 # mean of the unknown innovations over the records, which is in the means of the regressors too. A single record leaves nothing.
 function _start_links(terms, ys, us, w)
-    R, plain = length(ys), _start_terms(terms, size(first(us),1))
-    R == 1 && return zeros(R,0)
-    first_ = reduce(vcat, [[Float64(_evalterm(t, y, u, zero(y), w+1)) for t in plain]' for (y,u) in zip(ys,us)])
-    all(isfinite, first_) || return zeros(R,0)
-    means = vec(sum(first_; dims=1))./R
-    sizes = [norm(c.-m)/sqrt(R) for (c,m) in zip(eachcol(first_),means)]
-    kept = findall(j -> sizes[j] > 1e-9maximum(abs, @view first_[:,j]; init=0.0), eachindex(sizes))
-    isempty(kept) && return ones(R,1)
-    U, S, _ = svd((first_[:,kept].-means[kept]')./sizes[kept]')
-    [ones(R) sqrt(R).*U[:,S.>1e-9S[1]]]
+    R, plain = length(ys), _start_terms(terms, size(first(us), 1))
+    R == 1 && return zeros(R, 0)
+    first_ = reduce(vcat, [[Float64(_evalterm(t, y, u, zero(y), w + 1)) for t in plain]' for (y, u) in zip(ys, us)])
+    all(isfinite, first_) || return zeros(R, 0)
+    means = vec(sum(first_; dims = 1)) ./ R
+    sizes = [norm(c .- m) / sqrt(R) for (c, m) in zip(eachcol(first_), means)]
+    kept = findall(j -> sizes[j] > 1.0e-9maximum(abs, @view first_[:, j]; init = 0.0), eachindex(sizes))
+    isempty(kept) && return ones(R, 1)
+    U, S, _ = svd((first_[:, kept] .- means[kept]') ./ sizes[kept]')
+    return [ones(R) sqrt(R) .* U[:, S .> 1.0e-9S[1]]]
 end
 const _ELS_USUAL_SHARE = -2.0
 function _start_terms(terms, inputs)
-    deepest(kind, channel) = maximum(t -> maximum(_lags_in(t, kind, channel); init=0), terms; init=0)
-    unique([filter(!_noise, terms); [Y(l) for l in 1:deepest(:y,1)]; [U(l,c) for c in 1:inputs for l in 1:deepest(:u,c)]])
+    deepest(kind, channel) = maximum(t -> maximum(_lags_in(t, kind, channel); init = 0), terms; init = 0)
+    return unique([filter(!_noise, terms); [Y(l) for l in 1:deepest(:y, 1)]; [U(l, c) for c in 1:inputs for l in 1:deepest(:u, c)]])
 end
 
 # The share of the variance goes from one to zero as t goes from minus to plus infinity.
-_share(t) = 1/(1+exp(t))
+_share(t) = 1 / (1 + exp(t))
 # The innovations of one record with their derivatives by all unknowns, both over sqrt(F), and those of log(F).
 struct _Sloped
     f::_Filtered
@@ -532,18 +569,18 @@ struct _Sloped
     L::Matrix{Float64}
 end
 # Column j of `moves` is a small change of all coefficients, the one that belongs to `steps[j]` of unknown j.
-function _els_slopes(eq, b, y, u, w, start, shares, links, size_of_errors, moves, steps, fixed; central=false)
-    run(b, start, t=shares) = _els_filter(eq, b, y, u, w, start, isempty(t) ? ones(length(start)) : _share.(t), size_of_errors, fixed; regressors=false)
+function _els_slopes(eq, b, y, u, w, start, shares, links, size_of_errors, moves, steps, fixed; central = false)
+    run(b, start, t = shares) = _els_filter(eq, b, y, u, w, start, isempty(t) ? ones(length(start)) : _share.(t), size_of_errors, fixed; regressors = false)
     f = run(b, start)
     n, p, q, d = length(f.v), length(b), length(start), length(links)
-    G, L = zeros(n,p+q*d+length(shares)), zeros(n,p+q*d+length(shares))
+    G, L = zeros(n, p + q * d + length(shares)), zeros(n, p + q * d + length(shares))
     for j in 1:p
-        move = @view moves[:,j]
-        up, down = run(b.+move, start), central ? run(b.-move, start) : f
+        move = @view moves[:, j]
+        up, down = run(b .+ move, start), central ? run(b .- move, start) : f
         width = central ? 2steps[j] : steps[j]
         for i in 1:n
-            G[i,j] = (up.v[i]-down.v[i])/width/sqrt(f.F[i])
-            L[i,j] = (log(up.F[i])-log(down.F[i]))/width
+            G[i, j] = (up.v[i] - down.v[i]) / width / sqrt(f.F[i])
+            L[i, j] = (log(up.F[i]) - log(down.F[i])) / width
         end
     end
     for l in 1:q
@@ -551,19 +588,19 @@ function _els_slopes(eq, b, y, u, w, start, shares, links, size_of_errors, moves
         moved[l] += 0.01size_of_errors
         up = run(b, moved)
         for i in 1:n, z in 1:d
-            G[i,p+(l-1)*d+z] = (up.v[i]-f.v[i])/(moved[l]-start[l])/sqrt(f.F[i])*size_of_errors*links[z]
+            G[i, p + (l - 1) * d + z] = (up.v[i] - f.v[i]) / (moved[l] - start[l]) / sqrt(f.F[i]) * size_of_errors * links[z]
         end
     end
     for l in eachindex(shares)
         moved = copy(shares)
-        moved[l] += 1e-4
+        moved[l] += 1.0e-4
         up = run(b, start, moved)
         for i in 1:n
-            G[i,p+q*d+l] = (up.v[i]-f.v[i])/(moved[l]-shares[l])/sqrt(f.F[i])
-            L[i,p+q*d+l] = (log(up.F[i])-log(f.F[i]))/(moved[l]-shares[l])
+            G[i, p + q * d + l] = (up.v[i] - f.v[i]) / (moved[l] - shares[l]) / sqrt(f.F[i])
+            L[i, p + q * d + l] = (log(up.F[i]) - log(f.F[i])) / (moved[l] - shares[l])
         end
     end
-    _Sloped(f, f.v./sqrt.(f.F), G, L)
+    return _Sloped(f, f.v ./ sqrt.(f.F), G, L)
 end
 
 const _ELS_EDGE = 3.0
@@ -571,7 +608,7 @@ const _ELS_EDGE = 3.0
 function _els_likelihood(eq, b, known, ys, us, w, weighting, maxiter, tol, size_of_errors, noted)
     p, q = length(b), maximum(_lag_of_noise, eq.terms)
     links = _start_links(known, ys, us, w)
-    d, passes, failure = size(links,2), 0, nothing
+    d, passes, failure = size(links, 2), 0, nothing
     # The coefficients are base+directions*z. The unknowns z move the predictions in independent directions, each by about the size of all innovations. On a
     # high level of the output, such as a temperature in kelvin, the constant and the lags are nearly alike, and
     # what a single coefficient does would drown in the rounding of differences.
@@ -579,128 +616,138 @@ function _els_likelihood(eq, b, known, ys, us, w, weighting, maxiter, tol, size_
     # All unknowns: z, then for each innovation before the record its links in units of the innovations, and what they
     # leave of its variance. Priors bind the last two if there are few records: the links explain at most about as much as one
     # innovation has, their mean over the records is as small as that of so many innovations, and most of the variance is left. With one record there is neither.
-    all_ = [zeros(p+q*d); fill(_ELS_USUAL_SHARE, d == 0 ? 0 : q)]
+    all_ = [zeros(p + q * d); fill(_ELS_USUAL_SHARE, d == 0 ? 0 : q)]
     prior = copy(all_)
-    tied = [zeros(p); repeat([i == 1 ? length(ys) : d-1 for i in 1:d], d == 0 ? 0 : q); fill(1/9, d == 0 ? 0 : q)]
-    coefficients(x) = base.+directions*@view(x[1:p])
-    start(x, r) = [size_of_errors*dot(@view(links[r,:]), @view(x[p+(l-1)*d+1:p+l*d])) for l in 1:q]
-    shares(x) = x[p+q*d+1:end]
+    tied = [zeros(p); repeat([i == 1 ? length(ys) : d - 1 for i in 1:d], d == 0 ? 0 : q); fill(1 / 9, d == 0 ? 0 : q)]
+    coefficients(x) = base .+ directions * @view(x[1:p])
+    start(x, r) = [size_of_errors * dot(@view(links[r, :]), @view(x[(p + (l - 1) * d + 1):(p + l * d)])) for l in 1:q]
+    shares(x) = x[(p + q * d + 1):end]
     all_shares(x) = d == 0 ? ones(q) : _share.(shares(x))
     safely(f) = try
         f()
     catch err
-        err isa Union{InterruptException,OutOfMemoryError,StackOverflowError} && rethrow()
+        err isa Union{InterruptException, OutOfMemoryError, StackOverflowError} && rethrow()
         failure = err
         nothing
     end
-    fixed = safely(() -> [_els_fixed(eq.terms, y, u, w) for (y,u) in zip(ys,us)])
+    fixed = safely(() -> [_els_fixed(eq.terms, y, u, w) for (y, u) in zip(ys, us)])
     # Weights of the records with the mean one.
-    rows = [size(y,2)-w for y in ys]
+    rows = [size(y, 2) - w for y in ys]
     N = sum(rows)
-    weights = weighting === :rows ? ones(length(ys)) : N./length(ys)./rows
+    weights = weighting === :rows ? ones(length(ys)) : N ./ length(ys) ./ rows
     # Beyond the edge of invertibility the likelihood goes on, and the mirror image of a noise model is nearly as likely. Stay inside. With little data the
     # highest value often lies on the edge itself, where the noise model differences the data. A weak prior, for a single lag (1-c^2)^1.5,
     # keeps the maximum off the edge. On a long record it moves nothing.
-    plain, companion = all(t -> t.kind === :e, filter(_noise, eq.terms)), diagm(-1 => ones(q-1))
+    plain, companion = all(t -> t.kind === :e, filter(_noise, eq.terms)), diagm(-1 => ones(q - 1))
     function inside(x)
         plain || return true
-        companion[1,:] .= 0
-        for (c,t) in zip(coefficients(x),eq.terms); t.kind === :e && (companion[1,t.lag] -= c); end
-        all(isfinite, companion) && maximum(abs, eigvals(companion)) < 1
+        companion[1, :] .= 0
+        for (c, t) in zip(coefficients(x), eq.terms)
+            t.kind === :e && (companion[1, t.lag] -= c)
+        end
+        return all(isfinite, companion) && maximum(abs, eigvals(companion)) < 1
     end
     function edge(b)
         plain || return 0.0
-        companion[1,:] .= 0
-        for (c,t) in zip(b,eq.terms); t.kind === :e && (companion[1,t.lag] -= c); end
-        -_ELS_EDGE*log(max(floatmin(), det(I-kron(companion,companion))))
+        companion[1, :] .= 0
+        for (c, t) in zip(b, eq.terms)
+            t.kind === :e && (companion[1, t.lag] -= c)
+        end
+        return -_ELS_EDGE * log(max(floatmin(), det(I - kron(companion, companion))))
     end
     function edge_slope(x)
         g, b = zeros(p), coefficients(x)
-        plain && for (j,t) in enumerate(eq.terms)
+        plain && for (j, t) in enumerate(eq.terms)
             t.kind === :e || continue
-            c = copy(b); c[j] += 1e-6; up = edge(c); c[j] = b[j]-1e-6
-            g[j] = (up-edge(c))/4e-6
+            c = copy(b); c[j] += 1.0e-6; up = edge(c); c[j] = b[j] - 1.0e-6
+            g[j] = (up - edge(c)) / 4.0e-6
         end
-        [directions'*g; zeros(length(x)-p)]
+        return [directions' * g; zeros(length(x) - p)]
     end
     function look(x)
         !isnothing(fixed) && inside(x) || return nothing
-        fs = safely(() -> [_els_filter(eq, coefficients(x), y, u, w, start(x,r), all_shares(x), size_of_errors, fixed[r]) for (r,(y,u)) in enumerate(zip(ys,us))])
+        fs = safely(() -> [_els_filter(eq, coefficients(x), y, u, w, start(x, r), all_shares(x), size_of_errors, fixed[r]) for (r, (y, u)) in enumerate(zip(ys, us))])
         (isnothing(fs) || !all(f -> all(isfinite, f.v) && all(isfinite, f.X), fs)) && return nothing
         loss, logs = 0.0, 0.0
-        for (c,f) in zip(weights,fs), i in eachindex(f.v)
-            loss += c*f.v[i]^2/f.F[i]
-            logs += c*log(f.F[i])
+        for (c, f) in zip(weights, fs), i in eachindex(f.v)
+            loss += c * f.v[i]^2 / f.F[i]
+            logs += c * log(f.F[i])
         end
         # Minus twice the logarithm of the likelihood with the best variance.
-        (; fs, loss, fit=N*log(loss)+logs, value=N*log(loss)+logs+sum(tied.*(x.-prior).^2)+edge(coefficients(x)))
+        return (; fs, loss, fit = N * log(loss) + logs, value = N * log(loss) + logs + sum(tied .* (x .- prior) .^ 2) + edge(coefficients(x)))
     end
-    result(reason, now; more...) = (; b=coefficients(all_), unknowns=[coefficients(all_); all_[p+1:end]], reason, failure, now, more...)
+    result(reason, now; more...) = (; b = coefficients(all_), unknowns = [coefficients(all_); all_[(p + 1):end]], reason, failure, now, more...)
     now = look(all_)
     isnothing(now) && return result(:diverged, now)
-    now.loss > 0 || return result(:converged, now; covariance=() -> (zeros(p,p), zeros(p,p)))
-    let X = reduce(vcat, [sqrt(c).*f.X./sqrt.(f.F) for (c,f) in zip(weights,now.fs)]), lengths = [norm(x) for x in eachcol(X)]
+    now.loss > 0 || return result(:converged, now; covariance = () -> (zeros(p, p), zeros(p, p)))
+    let X = reduce(vcat, [sqrt(c) .* f.X ./ sqrt.(f.F) for (c, f) in zip(weights, now.fs)]), lengths = [norm(x) for x in eachcol(X)]
         all(x -> isfinite(x) && x > 0, lengths) || return result(:maxiter, now)
-        R = size(X,1) < p ? Matrix(1.0I, p, p) : qr!(X./lengths').R
+        R = size(X, 1) < p ? Matrix(1.0I, p, p) : qr!(X ./ lengths').R
         # Terms that are the same within rounding keep directions of their own.
-        minimum(abs, diag(R)) > 1e-10 || (R = Matrix(1.0I, p, p))
-        directions .= (UpperTriangular(R)\I)./lengths.*sqrt(now.loss)
+        minimum(abs, diag(R)) > 1.0e-10 || (R = Matrix(1.0I, p, p))
+        directions .= (UpperTriangular(R) \ I) ./ lengths .* sqrt(now.loss)
     end
-    rounding = p*eps()*sqrt(sum(c*sum(abs2, @view y[1,w+1:end]) for (c,y) in zip(weights,ys)))
-    differentiate(steps; x=all_, central=false) = (s = safely(() -> [_els_slopes(eq, coefficients(x), y, u, w, start(x,r), shares(x), links[r,:], size_of_errors, directions.*steps', steps, fixed[r]; central) for (r,(y,u)) in enumerate(zip(ys,us))]);
-        isnothing(s) || !all(s -> all(isfinite, s.G) && all(isfinite, s.L), s) ? nothing : s)
+    rounding = p * eps() * sqrt(sum(c * sum(abs2, @view y[1, (w + 1):end]) for (c, y) in zip(weights, ys)))
+    differentiate(steps; x = all_, central = false) = (
+        s = safely(() -> [_els_slopes(eq, coefficients(x), y, u, w, start(x, r), shares(x), links[r, :], size_of_errors, directions .* steps', steps, fixed[r]; central) for (r, (y, u)) in enumerate(zip(ys, us))]);
+        isnothing(s) || !all(s -> all(isfinite, s.G) && all(isfinite, s.L), s) ? nothing : s
+    )
     # Half the derivatives of the value by all unknowns, and Fisher's information.
     function assemble(x, slopes, level)
-        gradient, information = tied.*(x.-prior).+edge_slope(x), diagm(tied)
-        for (c,s) in zip(weights,slopes)
-            gradient .+= c.*(s.G'*s.r./level .+ s.L'*(1 .- s.r.^2 ./level)./2)
-            information .+= c.*(s.G'*s.G./level .+ s.L'*s.L./2)
+        gradient, information = tied .* (x .- prior) .+ edge_slope(x), diagm(tied)
+        for (c, s) in zip(weights, slopes)
+            gradient .+= c .* (s.G' * s.r ./ level .+ s.L' * (1 .- s.r .^ 2 ./ level) ./ 2)
+            information .+= c .* (s.G' * s.G ./ level .+ s.L' * s.L ./ 2)
         end
-        gradient, information
+        return gradient, information
     end
     # The covariance of all unknowns, of which the coefficients come first. Fisher's information is an average over records like
     # these. With little data the curvature at the maximum is the better guide. The second matrix says what the records tell alone, without the priors on the links.
     # If a needless lag has an effect only through the start, these priors would make it look well determined.
     function spread(x, now, steps)
         failed = (fill(NaN, p, p), fill(NaN, p, p))
-        slopes = differentiate(steps; x, central=true)
+        slopes = differentiate(steps; x, central = true)
         isnothing(slopes) && return failed
-        variance = sum(f -> sum(i -> f.v[i]^2/f.F[i], eachindex(f.v)), now.fs)/max(1,N-p)
+        variance = sum(f -> sum(i -> f.v[i]^2 / f.F[i], eachindex(f.v)), now.fs) / max(1, N - p)
         inner = diagm(tied)
         # With weights the products of the slopes do not have the size of the curvature.
         extra = zero(inner)
-        for (c,s) in zip(weights,slopes)
-            part = s.G'*s.G./variance .+ s.L'*s.L./2
-            inner .+= c.*part
-            extra .+= (c^2-c).*part
+        for (c, s) in zip(weights, slopes)
+            part = s.G' * s.G ./ variance .+ s.L' * s.L ./ 2
+            inner .+= c .* part
+            extra .+= (c^2 - c) .* part
         end
         # The links enter the innovations linearly, so the curvature along them is known. Take differences along the others only.
         sizes, seen = sqrt.(diag(inner)), copy(inner)
-        others, linked = [1:p; p+q*d+1:length(x)], p+1:p+q*d
+        others, linked = [1:p; (p + q * d + 1):length(x)], (p + 1):(p + q * d)
         for j in others
-            sides = map((1,-1)) do side
+            sides = map((1, -1)) do side
                 z = copy(x)
-                z[j] += side*1e-2/sizes[j]
-                moved = inside(z) ? differentiate(steps; x=z) : nothing
+                z[j] += side * 1.0e-2 / sizes[j]
+                moved = inside(z) ? differentiate(steps; x = z) : nothing
                 isnothing(moved) ? nothing : first(assemble(z, moved, variance))
             end
-            seen[:,j] .= any(isnothing, sides) ? NaN : (sides[1].-sides[2]).*sizes[j]./2e-2
+            seen[:, j] .= any(isnothing, sides) ? NaN : (sides[1] .- sides[2]) .* sizes[j] ./ 2.0e-2
         end
-        seen[others,linked] .= seen[linked,others]'
+        seen[others, linked] .= seen[linked, others]'
         # The two halves of the matrix come from different differences. If they disagree, rounding has taken over.
-        clean = all(isfinite, seen) && maximum(abs, (seen.-seen')./sizes./sizes') < 0.1
-        seen = (seen.+seen')./2
-        clean && isposdef(Symmetric(seen./sizes./sizes')) && (inner = seen)
+        clean = all(isfinite, seen) && maximum(abs, (seen .- seen') ./ sizes ./ sizes') < 0.1
+        seen = (seen .+ seen') ./ 2
+        clean && isposdef(Symmetric(seen ./ sizes ./ sizes')) && (inner = seen)
         function covariance(inner)
             scale = sqrt.(max.(diag(inner), 0.0))
-            half = try inv(cholesky(Symmetric(inner./scale./scale')))./scale./scale' catch; return fill(Inf, p, p) end
-            C = directions*(half*(inner.+extra)*half)[1:p,1:p]*directions'
+            half = try
+                inv(cholesky(Symmetric(inner ./ scale ./ scale'))) ./ scale ./ scale'
+            catch
+                return fill(Inf, p, p)
+            end
+            C = directions * (half * (inner .+ extra) * half)[1:p, 1:p] * directions'
             # Two signals that are the same leave a combination without any information. Rounding can make its variance negative.
             any(<(0), diag(C)) && return fill(Inf, p, p)
-            (C.+C')./2
+            return (C .+ C') ./ 2
         end
         C = covariance(inner)
-        C, d == 0 ? C : covariance(inner.-diagm([zeros(p); 0.999 .*tied[linked]; zeros(length(x)-p-q*d)]))
+        return C, d == 0 ? C : covariance(inner .- diagm([zeros(p); 0.999 .* tied[linked]; zeros(length(x) - p - q * d)]))
     end
     # Fisher's information starts the matrix of second derivatives, and every step corrects it (BFGS).
     curvature = last_gradient = last_move = nothing
@@ -709,45 +756,45 @@ function _els_likelihood(eq, b, known, ys, us, w, weighting, maxiter, tol, size_
     while true
         passes == maxiter && return result(:maxiter, now)
         passes += 1
-        now.loss > 0 || return result(:converged, now; covariance=() -> (zeros(p,p), zeros(p,p)))
-        steps = cbrt(eps())*sqrt(now.loss)./sqrt.(vec(sum(c.*sum(abs2, f.X*directions./sqrt.(f.F); dims=1) for (c,f) in zip(weights,now.fs))))
+        now.loss > 0 || return result(:converged, now; covariance = () -> (zeros(p, p), zeros(p, p)))
+        steps = cbrt(eps()) * sqrt(now.loss) ./ sqrt.(vec(sum(c .* sum(abs2, f.X * directions ./ sqrt.(f.F); dims = 1) for (c, f) in zip(weights, now.fs))))
         all(isfinite, steps) || return result(:maxiter, now)
         slopes = differentiate(steps)
         isnothing(slopes) && return result(:diverged, now)
-        gradient, information = assemble(all_, slopes, now.loss/N)
+        gradient, information = assemble(all_, slopes, now.loss / N)
         scale = sqrt.(diag(information))
         all(x -> isfinite(x) && x > 0, scale) && all(isfinite, gradient) && all(isfinite, information) || return result(:maxiter, now)
         if isnothing(curvature)
             curvature = information
         else
-            turn, along = gradient-last_gradient, curvature*last_move
+            turn, along = gradient - last_gradient, curvature * last_move
             rise = dot(turn, last_move)
-            curvature = rise > 1e-8dot(last_move, along) ? curvature .- along*along'./dot(last_move, along) .+ turn*turn'./rise : information
+            curvature = rise > 1.0e-8dot(last_move, along) ? curvature .- along * along' ./ dot(last_move, along) .+ turn * turn' ./ rise : information
         end
-        H, best, tried, step, move, effect = Symmetric(curvature./scale./scale'), nothing, nothing, 1.0, zero(all_), Inf
+        H, best, tried, step, move, effect = Symmetric(curvature ./ scale ./ scale'), nothing, nothing, 1.0, zero(all_), Inf
         whole = NaN
         # Differences give the derivatives, so no step gets below their own rounding.
-        limit = max(tol, 1e-9, rounding/sqrt(now.loss))
+        limit = max(tol, 1.0e-9, rounding / sqrt(now.loss))
         # A direction that the record hardly determines gets a shorter step by a small addition to the diagonal.
-        for damping in (0.0,1e-6,1e-4,1e-2,1.0,100.0)
-            K = cholesky(H+damping*I; check=false)
+        for damping in (0.0, 1.0e-6, 1.0e-4, 1.0e-2, 1.0, 100.0)
+            K = cholesky(H + damping * I; check = false)
             issuccess(K) || continue
-            move, step = -(K\(gradient./scale))./scale, 1.0
-            effect = sqrt(max(0.0, dot(move, information*move))/N)
+            move, step = -(K \ (gradient ./ scale)) ./ scale, 1.0
+            effect = sqrt(max(0.0, dot(move, information * move)) / N)
             isfinite(effect) || continue
             # The first is the complete step.
             isnan(whole) && (whole = effect)
             effect <= limit && break
-            while step >= 1/16
-                tried = look(all_.+step.*move)
+            while step >= 1 / 16
+                tried = look(all_ .+ step .* move)
                 # At the maximum rounding decides which value is higher. The slopes know better there.
-                !isnothing(tried) && (effect <= 1e-5 || tried.value <= now.value+1e-4step*dot(gradient,move)+64eps()*abs(now.value)) && (best = tried; break)
+                !isnothing(tried) && (effect <= 1.0e-5 || tried.value <= now.value + 1.0e-4step * dot(gradient, move) + 64eps() * abs(now.value)) && (best = tried; break)
                 step /= 2
             end
             isnothing(best) || break
         end
         # Differences leave a little noise in the slopes. So close to the maximum the steps can stop shrinking before they reach the limit.
-        done = effect <= limit || whole <= 1e-6 && (isnothing(best) || whole > last_whole/2)
+        done = effect <= limit || whole <= 1.0e-6 && (isnothing(best) || whole > last_whole / 2)
         done && (effect = min(effect, whole))
         if !done && isnothing(best) && curvature !== information
             # A curvature gone wrong gets one new beginning.
@@ -755,17 +802,19 @@ function _els_likelihood(eq, b, known, ys, us, w, weighting, maxiter, tol, size_
             continue
         end
         change = done ? effect : isnothing(best) ? Inf :
-            sqrt(sum(c*sum(abs2, f.v./sqrt.(f.F).-g.v./sqrt.(g.F)) for (c,f,g) in zip(weights,best.fs,now.fs))/now.loss)/step
-        next = done || isnothing(best) ? all_ : all_.+step.*move
+            sqrt(sum(c * sum(abs2, f.v ./ sqrt.(f.F) .- g.v ./ sqrt.(g.F)) for (c, f, g) in zip(weights, best.fs, now.fs)) / now.loss) / step
+        next = done || isnothing(best) ? all_ : all_ .+ step .* move
         reason = done || !isnothing(best) ? :continue : isnothing(tried) ? :diverged : :maxiter
-        noted(; loss=now.loss/sum(c*n for (c,n) in zip(weights,rows)), innovation_change=change, parameter_change=effect, step=done || isnothing(best) ? 0.0 : step,
-              coefficients=coefficients(next), limit, reason)
+        noted(;
+            loss = now.loss / sum(c * n for (c, n) in zip(weights, rows)), innovation_change = change, parameter_change = effect, step = done || isnothing(best) ? 0.0 : step,
+            coefficients = coefficients(next), limit, reason
+        )
         done && break
         isnothing(best) && return result(reason, now)
-        last_gradient, last_move, last_whole = gradient, step.*move, whole
+        last_gradient, last_move, last_whole = gradient, step .* move, whole
         all_, now = next, best
     end
-    result(:converged, now; covariance=() -> spread(all_, now, steps))
+    return result(:converged, now; covariance = () -> spread(all_, now, steps))
 end
 
 # How much do later inputs add to what the filter can know about the unknown innovations before a record? The likelihood takes them for unrelated.
@@ -773,66 +822,72 @@ end
 # the recursion with zeros at many samples of the records, as after a gap, and explain the innovations before it by what the filter knows, without and with
 # the inputs that follow. In a loop these answer the outputs, which it knows too, so they add nothing. The result is a share of the variance, or
 # nothing if there are too few samples to look.
-const _ELS_AHEAD = (10,5,3)
+const _ELS_AHEAD = (10, 5, 3)
 function _els_told(terms, b, ys, us, lags, w, q)
-    channels = filter(c -> any(t -> !isempty(_lags_in(t, :u, c)), terms), axes(first(us),1))
+    channels = filter(c -> any(t -> !isempty(_lags_in(t, :u, c)), terms), axes(first(us), 1))
     isempty(channels) && return 0.0
-    known_terms = _start_terms(terms, size(first(us),1))
-    before(ahead) = 1+length(known_terms)+ahead
-    starts(ahead) = [(r,k) for r in eachindex(ys) for k in w+q+1:size(ys[r],2)-ahead]
+    known_terms = _start_terms(terms, size(first(us), 1))
+    before(ahead) = 1 + length(known_terms) + ahead
+    starts(ahead) = [(r, k) for r in eachindex(ys) for k in (w + q + 1):(size(ys[r], 2) - ahead)]
     # Look less far ahead if there are few samples. Each regressor needs ten rows, and the scatter of the result, sqrt(2*later)/rows, a third of the limit.
-    enough(ahead) = (later = ahead*length(channels); length(starts(ahead)) >= max(10(before(ahead)+later), 3sqrt(2later)/_ELS_TOLD))
+    enough(ahead) = (later = ahead * length(channels); length(starts(ahead)) >= max(10(before(ahead) + later), 3sqrt(2later) / _ELS_TOLD))
     i = findfirst(enough, _ELS_AHEAD)
     isnothing(i) && return nothing
     ahead = _ELS_AHEAD[i]
-    known, later, places = before(ahead), ahead*length(channels), starts(ahead)
-    places = places[1:cld(length(places),3000):end]
-    M, sought = zeros(length(places),known+later), zeros(length(places),q)
+    known, later, places = before(ahead), ahead * length(channels), starts(ahead)
+    places = places[1:cld(length(places), 3000):end]
+    M, sought = zeros(length(places), known + later), zeros(length(places), q)
     # The innovations after each new start. All before it stay zero.
-    e = zeros(1,maximum(y -> size(y,2), ys))
-    for (i,(r,k)) in enumerate(places)
+    e = zeros(1, maximum(y -> size(y, 2), ys))
+    for (i, (r, k)) in enumerate(places)
         y, u = ys[r], us[r]
-        sought[i,:] .= @view lags[r][1,k:-1:k-q+1]
-        M[i,1] = 1
-        for (j,t) in enumerate(known_terms); M[i,1+j] = _evalterm(t, y, u, e, k+1); end
-        for j in 1:ahead
-            e[1,k+j] = y[1,k+j]-sum(b[a]*_evalterm(terms[a], y, u, e, k+j) for a in eachindex(b))
-            M[i,1+length(known_terms)+j] = e[1,k+j]
-            for (a,c) in enumerate(channels); M[i,known+(a-1)*ahead+j] = u[c,k+j]; end
+        sought[i, :] .= @view lags[r][1, k:-1:(k - q + 1)]
+        M[i, 1] = 1
+        for (j, t) in enumerate(known_terms)
+            M[i, 1 + j] = _evalterm(t, y, u, e, k + 1)
         end
-        e[1,k+1:k+ahead] .= 0
+        for j in 1:ahead
+            e[1, k + j] = y[1, k + j] - sum(b[a] * _evalterm(terms[a], y, u, e, k + j) for a in eachindex(b))
+            M[i, 1 + length(known_terms) + j] = e[1, k + j]
+            for (a, c) in enumerate(channels)
+                M[i, known + (a - 1) * ahead + j] = u[c, k + j]
+            end
+        end
+        e[1, (k + 1):(k + ahead)] .= 0
     end
     all(isfinite, M) || return nothing
     # The variance that is left, with the rows less the rank.
     function left(X)
-        F = qr!(X./max.(floatmin(), [norm(x) for x in eachcol(X)])', ColumnNorm())
-        rank_ = count(>(1e-8abs(F.R[1,1])), abs.(diag(F.R)))
-        [sum(abs2, @view (F.Q'*x)[rank_+1:end])/(size(X,1)-rank_) for x in eachcol(sought)]
+        F = qr!(X ./ max.(floatmin(), [norm(x) for x in eachcol(X)])', ColumnNorm())
+        rank_ = count(>(1.0e-8abs(F.R[1, 1])), abs.(diag(F.R)))
+        return [sum(abs2, @view (F.Q' * x)[(rank_ + 1):end]) / (size(X, 1) - rank_) for x in eachcol(sought)]
     end
-    maximum(1 .-left(M)./max.(left(M[:,1:known]), floatmin()))
+    return maximum(1 .- left(M) ./ max.(left(M[:, 1:known]), floatmin()))
 end
 
 # A start that owes nothing to the refits. For a given noise model a regression of the filtered signals gives the other coefficients. So try a few zeros for
 # the shortest plain noise lag, and take the one with the smallest innovations. What dies out from before a record is taken out of all columns.
-const _ELS_ZEROS = (0.5,0.8,0.9,0.95,0.98,0.99,0.995)
+const _ELS_ZEROS = (0.5, 0.8, 0.9, 0.95, 0.98, 0.99, 0.995)
 # Divide by 1-root*q^-lag, and take out what fades from each of the first `lag` rows.
 function _els_unwind!(x::AbstractVector{Float64}, root::Float64, lag::Int)
     n = length(x)
-    @inbounds for k in lag+1:n; x[k] += root*x[k-lag]; end
-    @inbounds for first_ in 1:min(lag,n)
+    @inbounds for k in (lag + 1):n
+        x[k] += root * x[k - lag]
+    end
+    @inbounds for first_ in 1:min(lag, n)
         top = below = 0.0
         fade = 1.0
         for k in first_:lag:n
-            top += fade*x[k]; below += fade^2; fade *= root
-            fade < 1e-20 && break
+            top += fade * x[k]; below += fade^2; fade *= root
+            fade < 1.0e-20 && break
         end
-        fade = top/below
+        fade = top / below
         for k in first_:lag:n
             x[k] -= fade; fade *= root
-            abs(fade) <= 1e-20abs(top) && break
+            abs(fade) <= 1.0e-20abs(top) && break
         end
     end
-    x
+    return x
 end
 function _els_scan(terms, ds, w, weighting)
     plain, rest = findall(t -> t.kind === :e, terms), findall(!_noise, terms)
@@ -841,25 +896,25 @@ function _els_scan(terms, ds, w, weighting)
     lag = terms[noise].lag
     signals = [_els_rows([d.y for d in ds], w, weighting) reduce(hcat, _els_columns(terms[rest], ds, [zeros(size(d.y)) for d in ds], w, weighting))]
     all(isfinite, signals) || return nothing
-    ends = cumsum([size(d.y,2)-w for d in ds])
+    ends = cumsum([size(d.y, 2) - w for d in ds])
     found, least = nothing, Inf
     for root in _ELS_ZEROS
         x = copy(signals)
-        for (i,last_) in enumerate(ends), column in eachcol(x)
-            _els_unwind!(view(column, (i == 1 ? 1 : ends[i-1]+1):last_), root, lag)
+        for (i, last_) in enumerate(ends), column in eachcol(x)
+            _els_unwind!(view(column, (i == 1 ? 1 : ends[i - 1] + 1):last_), root, lag)
         end
         sizes = [norm(c) for c in eachcol(x)]
         all(v -> isfinite(v) && v > 0, sizes) || continue
-        y, X = x[:,1], x[:,2:end]./sizes[2:end]'
-        b = qr(X, ColumnNorm())\y
+        y, X = x[:, 1], x[:, 2:end] ./ sizes[2:end]'
+        b = qr(X, ColumnNorm()) \ y
         all(isfinite, b) || continue
-        loss = sum(abs2, y.-X*b)
+        loss = sum(abs2, y .- X * b)
         loss < least || continue
         least, found = loss, zeros(length(terms))
-        found[rest] .= b./sizes[2:end]
+        found[rest] .= b ./ sizes[2:end]
         found[noise] = -root
     end
-    found
+    return found
 end
 
 # Two starts: the solution with zeros before each record, and the same with the noise terms of pure sensor noise. In a step test of a
@@ -869,33 +924,33 @@ function _els_start(m, ds, known, zero_start, solver, weighting, trace, compare)
     eq, w = only(m.equations), m.warmup
     # A plant that is off, at zero or at some level, says nothing about the coefficients. It would only make the noise of the others look smaller.
     stands(x) = all(c -> all(==(first(c)), c), eachrow(x))
-    still = [all(iszero, @view e[1,w+1:end]) || stands(d.y) && stands(d.u) for (e,d) in zip(zero_start,ds)]
+    still = [all(iszero, @view e[1, (w + 1):end]) || stands(d.y) && stands(d.u) for (e, d) in zip(zero_start, ds)]
     if any(still) && !all(still)
         r = _els_start(m, ds[.!still], known, zero_start[.!still], solver, weighting, trace, compare)
         r.reason === :converged || return r
         q, rest = maximum(_lag_of_noise, eq.terms), Iterators.Stateful(r.errors)
-        errors = [s ? _unless_error(() -> _els_filter(eq, r.b, d.y, d.u, w, zeros(q), zeros(q), 1.0).lags, zeros(size(d.y))) : popfirst!(rest) for (s,d) in zip(still,ds)]
+        errors = [s ? _unless_error(() -> _els_filter(eq, r.b, d.y, d.u, w, zeros(q), zeros(q), 1.0).lags, zeros(size(d.y))) : popfirst!(rest) for (s, d) in zip(still, ds)]
         return (; r..., errors)
     end
     ys, us = [d.y for d in ds], [d.u for d in ds]
     starts = [eq.coefficients]
     sensor = copy(eq.coefficients)
-    for (j,t) in enumerate(eq.terms)
+    for (j, t) in enumerate(eq.terms)
         t.kind === :e || continue
         i = findfirst(s -> s.kind === :y && s.lag == t.lag, eq.terms)
         sensor[j] = isnothing(i) ? 0.0 : -eq.coefficients[i]
     end
     sensor == eq.coefficients || push!(starts, sensor)
-    size_of_errors = norm(reduce(vcat, [@view e[1,w+1:end] for e in zero_start]))/sqrt(sum(e -> length(e)-w, zero_start))
+    size_of_errors = norm(reduce(vcat, [@view e[1, (w + 1):end] for e in zero_start])) / sqrt(sum(e -> length(e) - w, zero_start))
     passes = [NamedTuple[] for _ in starts]
     climb(b, maxiter, list) = _els_likelihood(eq, copy(b), known, ys, us, w, weighting, maxiter, solver.tol, size_of_errors, (; kw...) -> push!(list, NamedTuple(kw)))
-    results = NamedTuple[climb(b, solver.maxiter, list) for (b,list) in zip(starts,passes)]
+    results = NamedTuple[climb(b, solver.maxiter, list) for (b, list) in zip(starts, passes)]
     settled() = filter(i -> results[i].reason === :converged, eachindex(results))
-    highest(good) = minimum(i -> results[i].now.value, good; init=Inf)
+    highest(good) = minimum(i -> results[i].now.value, good; init = Inf)
     third = _unless_error(() -> _els_scan(eq.terms, ds, w, weighting), nothing)
     if !isnothing(third)
         there = climb(third, min(3, solver.maxiter), NamedTuple[]).now
-        if !isnothing(there) && there.value < highest(settled())-1e-6
+        if !isnothing(there) && there.value < highest(settled()) - 1.0e-6
             push!(passes, NamedTuple[])
             push!(results, climb(third, solver.maxiter, last(passes)))
         end
@@ -903,20 +958,24 @@ function _els_start(m, ds, known, zero_start, solver, weighting, trace, compare)
     good = settled()
     # If two reach the same maximum, rounding must not choose between them.
     lowest = highest(good)
-    i = something(findfirst(i -> i in good && results[i].now.value <= lowest+1e-6, eachindex(results)), 1)
+    i = something(findfirst(i -> i in good && results[i].now.value <= lowest + 1.0e-6, eachindex(results)), 1)
     r = results[i]
     for x in passes[i]
-        push!(trace, (; iteration=length(trace)+1, x.loss, x.innovation_change, record=nothing, first_invalid=nothing, x.parameter_change, update=:likelihood,
-                      x.step, rank=eq.rank, condition=eq.condition, x.coefficients, tolerance=solver.tol, x.limit, maxiter=solver.maxiter, x.reason))
+        push!(
+            trace, (;
+                iteration = length(trace) + 1, x.loss, x.innovation_change, record = nothing, first_invalid = nothing, x.parameter_change, update = :likelihood,
+                x.step, rank = eq.rank, condition = eq.condition, x.coefficients, tolerance = solver.tol, x.limit, maxiter = solver.maxiter, x.reason,
+            )
+        )
     end
-    isempty(passes[i]) || (trace[end] = (; trace[end]..., reason=r.reason))
+    isempty(passes[i]) || (trace[end] = (; trace[end]..., reason = r.reason))
     r.reason === :converged || return (; r.reason, r.failure)
-    compare || return (; r.b, r.reason, errors=[f.lags for f in r.now.fs], covariance=fill(NaN, length(r.b), length(r.b)), r.now.fit)
-    X = reduce(vcat, [sqrt(_els_weight(d.y, w, weighting)).*f.X./sqrt.(f.F) for (d,f) in zip(ds,r.now.fs)])
-    size_ = sqrt(sum(_els_weight(d.y, w, weighting)*sum(abs2.(f.v)./f.F) for (d,f) in zip(ds,r.now.fs)))
+    compare || return (; r.b, r.reason, errors = [f.lags for f in r.now.fs], covariance = fill(NaN, length(r.b), length(r.b)), r.now.fit)
+    X = reduce(vcat, [sqrt(_els_weight(d.y, w, weighting)) .* f.X ./ sqrt.(f.F) for (d, f) in zip(ds, r.now.fs)])
+    size_ = sqrt(sum(_els_weight(d.y, w, weighting) * sum(abs2.(f.v) ./ f.F) for (d, f) in zip(ds, r.now.fs)))
     told = length(ds) < _ELS_FEW ? 0.0 : _unless_error(() -> _els_told(eq.terms, r.b, ys, us, [f.lags for f in r.now.fs], w, maximum(_lag_of_noise, eq.terms)), nothing)
     covariance, alone = r.covariance()
-    (; r.b, r.reason, errors=[f.lags for f in r.now.fs], covariance, alone, X, size=size_, r.now.fit, told)
+    return (; r.b, r.reason, errors = [f.lags for f in r.now.fs], covariance, alone, X, size = size_, r.now.fit, told)
 end
 
 # From this number of records on, and from this share of the variance on, inputs that tell of the start count as a fault of the standard errors.
@@ -943,29 +1002,31 @@ const _ELS_CLEARLY = 3
 const _ELS_CONTRADICTION = 2
 const _ELS_CHANCE = 3
 function _els_looseness(covariance, noise, factor, size_of_errors)
-    C = covariance[noise,noise]
+    C = covariance[noise, noise]
     all(isfinite, C) || return any(isinf, C) ? Inf : NaN
-    sqrt(max(0.0, eigmax(Symmetric(factor*C*factor'))))/size_of_errors
+    return sqrt(max(0.0, eigmax(Symmetric(factor * C * factor')))) / size_of_errors
 end
 function _els_loose(terms, covariance, X, size_of_errors)
     noise = findall(_noise, terms)
-    limit = max(_ELS_LOOSE, _ELS_INFLATED/sqrt(size(X,1)))
-    any(unique(_lag_of_noise.(terms[noise]))) do lag
+    limit = max(_ELS_LOOSE, _ELS_INFLATED / sqrt(size(X, 1)))
+    return any(unique(_lag_of_noise.(terms[noise]))) do lag
         same = filter(j -> _lag_of_noise(terms[j]) == lag, noise)
-        _els_looseness(covariance, same, Matrix(qr(X[:,same]).R), size_of_errors) > limit
+        _els_looseness(covariance, same, Matrix(qr(X[:, same]).R), size_of_errors) > limit
     end
 end
 
 _has_lag(t, kind, channel, lag) = t.kind === kind && t.channel == channel && t.lag == lag ||
     any(a -> _has_lag(a, kind, channel, lag), t.args)
 _lags_in(t, kind, channel) = t.kind === kind && t.channel == channel ? [t.lag] :
-    reduce(vcat, (_lags_in(a, kind, channel) for a in t.args); init=Int[])
+    reduce(vcat, (_lags_in(a, kind, channel) for a in t.args); init = Int[])
 # A common factor needs one lag more of the output, of the innovations and of each input that has several.
 function _one_lag_less(terms, inputs)
-    highest(kind, channel, least) = (l = unique(reduce(vcat, (_lags_in(t, kind, channel) for t in terms); init=Int[]));
-                                     length(l) < least ? nothing : (kind, channel, maximum(l)))
-    gone = filter(!isnothing, [highest(:y,1,1); highest(:e,1,1); [highest(:u,c,2) for c in 1:inputs]])
-    findall(t -> !any(g -> _has_lag(t, g...), gone), terms)
+    highest(kind, channel, least) = (
+        l = unique(reduce(vcat, (_lags_in(t, kind, channel) for t in terms); init = Int[]));
+        length(l) < least ? nothing : (kind, channel, maximum(l))
+    )
+    gone = filter(!isnothing, [highest(:y, 1, 1); highest(:e, 1, 1); [highest(:u, c, 2) for c in 1:inputs]])
+    return findall(t -> !any(g -> _has_lag(t, g...), gone), terms)
 end
 # By how much is the larger model more likely than the one with one lag less? In units of twice the logarithm.
 function _els_gain(fewer, terms, kept, ds, fit_, w, weighting, solver, max_bytes)
@@ -975,36 +1036,36 @@ function _els_gain(fewer, terms, kept, ds, fit_, w, weighting, solver, max_bytes
     smaller = _unless_error(nothing) do
         # What goes wrong here says nothing about the fit itself.
         Base.CoreLogging.with_logger(Base.CoreLogging.NullLogger()) do
-            any(_noise, smaller_terms) && return _fit_els(fewer(smaller_terms), ds, ELS(; solver.maxiter, solver.tol); weighting, max_bytes, compare=false, known=terms).fit
+            any(_noise, smaller_terms) && return _fit_els(fewer(smaller_terms), ds, ELS(; solver.maxiter, solver.tol); weighting, max_bytes, compare = false, known = terms).fit
             left = isempty(smaller_terms) ? [d.y for d in ds] : (m = _fit(fewer(smaller_terms), ds, LeastSquares(); weighting, max_bytes); [innovations(m, d) for d in ds])
             # Weights with the mean one, as in the likelihood.
             weights = [_els_weight(e, w, weighting) for e in left]
-            N = sum(e -> length(e)-w, left)
-            N*log(sum(c*sum(abs2, @view e[1,w+1:end]) for (c,e) in zip(weights,left))*N/sum(c*(length(e)-w) for (c,e) in zip(weights,left)))
+            N = sum(e -> length(e) - w, left)
+            N * log(sum(c * sum(abs2, @view e[1, (w + 1):end]) for (c, e) in zip(weights, left)) * N / sum(c * (length(e) - w) for (c, e) in zip(weights, left)))
         end
     end
-    isnothing(smaller) ? nothing : smaller-fit_
+    return isnothing(smaller) ? nothing : smaller - fit_
 end
 # The same number as the standard errors have it, for the last lags: their squared distance from zero.
 function _els_claim(b, covariance, gone)
-    C = Symmetric(covariance[gone,gone])
-    all(isfinite, C) ? dot(b[gone], pinv(C)*b[gone]) : Inf
+    C = Symmetric(covariance[gone, gone])
+    return all(isfinite, C) ? dot(b[gone], pinv(C) * b[gone]) : Inf
 end
 function _els_undetermined(fewer, terms, b, stage, ds, w, weighting, solver, max_bytes)
-    kept = _one_lag_less(terms, size(first(ds).u,1))
-    fallen = max(1, length(terms)-length(kept))
+    kept = _one_lag_less(terms, size(first(ds).u, 1))
+    fallen = max(1, length(terms) - length(kept))
     loose, claim = _els_loose(terms, stage.alone, stage.X, stage.size), _els_claim(b, stage.covariance, setdiff(eachindex(terms), kept))
-    chance = _ELS_CHANCE*(fallen+1)
+    chance = _ELS_CHANCE * (fallen + 1)
     loose || claim > chance || return false
     gain = _els_gain(fewer, terms, kept, ds, stage.fit, w, weighting, solver, max_bytes)
     isnothing(gain) && return loose
     # By the Bayesian information criterion a model is better from one on.
-    gain > _ELS_CLEARLY*fallen*log(sum(d -> length(d)-w, ds)) ? false : loose || claim > _ELS_CONTRADICTION*max(gain, 0.0)+chance
+    return gain > _ELS_CLEARLY * fallen * log(sum(d -> length(d) - w, ds)) ? false : loose || claim > _ELS_CONTRADICTION * max(gain, 0.0) + chance
 end
 
 # At a solution every regressor is orthogonal to the innovations. The cosines
 # between them do not depend on units.
-_els_cosines(X, e) = [dot(x/norm(x), e/norm(e)) for x in X]
+_els_cosines(X, e) = [dot(x / norm(x), e / norm(e)) for x in X]
 
 # Newton's method on that condition. A refit takes the lagged innovations as
 # given. This step also counts how they respond to the coefficients, so slow
@@ -1023,21 +1084,21 @@ function _els_newton(evaluate, terms, b, ds, errors, w, weighting, rounding)
     J = zeros(p, p)
     # Move the predictions by a small fraction of the innovations that still
     # stands clear of rounding.
-    small = max(cbrt(eps(Float64)), sqrt(rounding/ne))
+    small = max(cbrt(eps(Float64)), sqrt(rounding / ne))
     for j in 1:p
         c = copy(b)
-        c[j] += small*ne/nx[j]
-        h = (c[j]-b[j])*nx[j]/ne
+        c[j] += small * ne / nx[j]
+        h = (c[j] - b[j]) * nx[j] / ne
         moved = evaluate(c)
         # An undefined value here would reach the user functions below.
         (isnothing(moved) || !isfinite(norm(rows(moved)))) && return nothing
         x = copy(X)
         x[noise] = _els_columns(terms[noise], ds, moved, w, weighting)
         r = rows(moved)
-        J[:,j] = [(dot(x[i]/nx[i], r/ne) - now[i])/h for i in 1:p]
+        J[:, j] = [(dot(x[i] / nx[i], r / ne) - now[i]) / h for i in 1:p]
     end
     all(isfinite, J) || return nothing
-    F = lu(J; check=false)
+    F = lu(J; check = false)
     issuccess(F) || return nothing
     move = -(F \ now) .* (ne ./ nx)
     all(isfinite, move) || return nothing
@@ -1046,11 +1107,11 @@ function _els_newton(evaluate, terms, b, ds, errors, w, weighting, rounding)
         trial = evaluate(next)
         isnothing(trial) && continue
         r = rows(trial)
-        norm(r) <= _ELS_GROWTH*ne || continue
+        norm(r) <= _ELS_GROWTH * ne || continue
         after = _els_cosines(_els_columns(terms, ds, trial, w, weighting), r)
-        norm(after) <= (1-step/2)*norm(now) && return next, trial, step
+        norm(after) <= (1 - step / 2) * norm(now) && return next, trial, step
     end
-    nothing
+    return nothing
 end
 
 # Does a user function raise an error, or return no finite value for finite
@@ -1062,9 +1123,9 @@ function _function_fails(terms, ds, errors, cap)
     for (d, e) in zip(ds, errors)
         k = findfirst(v -> !(abs(v) <= cap), vec(e))
         isnothing(k) && continue
-        !isfinite(e[1,k]) && any(t -> _function_fails(t, d.y, d.u, e, k), terms) && return true
+        !isfinite(e[1, k]) && any(t -> _function_fails(t, d.y, d.u, e, k), terms) && return true
     end
-    false
+    return false
 end
 function _function_fails(t::Term, y, u, e, k)
     any(a -> _function_fails(a, y, u, e, k), t.args) && return true
@@ -1072,18 +1133,18 @@ function _function_fails(t::Term, y, u, e, k)
     # An inner function that raises an error for finite arguments was found above.
     x = _unless_error(() -> [_evalterm(a, y, u, e, k) for a in t.args], [NaN])
     all(isfinite, x) || return false
-    !_unless_error(() -> isfinite(convert(eltype(e), _call(t.f, eltype(e), map(Float64, x)...))), false)
+    return !_unless_error(() -> isfinite(convert(eltype(e), _call(t.f, eltype(e), map(Float64, x)...))), false)
 end
 _unless_error(f, other) = try
     f()
 catch err
-    err isa Union{InterruptException,OutOfMemoryError,StackOverflowError} && rethrow()
+    err isa Union{InterruptException, OutOfMemoryError, StackOverflowError} && rethrow()
     other
 end
 _els_report(::Nothing) =
     @warn "ELS stopped because a user function raised an error or returned no finite value"
 _els_report(err) =
-    @warn "ELS stopped because a user function raised an error" exception=err
+    @warn "ELS stopped because a user function raised an error" exception = err
 
 # The precision of the data, not of the iteration, decides which rank they
 # resolve. Units must not matter, so judge columns of unit length. A design with
@@ -1091,7 +1152,7 @@ _els_report(err) =
 function _els_rank(eq, spacings, moves, weighted, columns)
     p, spacing = length(eq.terms), _design_spacing(Float64, spacings)
     spacing <= eps() && isempty(moves) && return eq
-    isempty(moves) && eq.rank == p && eq.condition*sqrt(p*spacing) <= 1 && return eq
+    isempty(moves) && eq.rank == p && eq.condition * sqrt(p * spacing) <= 1 && return eq
     X = reduce(hcat, columns())
     lengths = [norm(c) for c in eachcol(X)]
     # An exact scaling, since one over the smallest lengths leaves the number range.
@@ -1101,10 +1162,12 @@ function _els_rank(eq, spacings, moves, weighted, columns)
     # LAPACK alone is accurate only to roundings of the largest value, which is the size of the cutoff.
     F = _refined_svd(X, _svd(X ./ transpose(lengths)), lengths)
     grades = _grades(Float64, spacings)
-    extra = ldexp(_weight_doubt(p, Float64, weighted), maximum(grades; init=0))
+    extra = ldexp(_weight_doubt(p, Float64, weighted), maximum(grades; init = 0))
     decision = _rank_decision(F.basis, F.values, ones(p), spacing; grades, moves, extra)
-    Equation(eq.terms, eq.coefficients, eq.selected, decision.rank, eq.condition, eq.stop, eq.path,
-             decision.range, union(setdiff(eq.warnings, _RANK_FLAGS), _rank_warnings(decision, p, spacing, _finest_spacing(Float64, spacings))))
+    return Equation(
+        eq.terms, eq.coefficients, eq.selected, decision.rank, eq.condition, eq.stop, eq.path,
+        decision.range, union(setdiff(eq.warnings, _RANK_FLAGS), _rank_warnings(decision, p, spacing, _finest_spacing(Float64, spacings)))
+    )
 end
 const _RANK_FLAGS = (:rank_deficient, :rank_ambiguous, :ill_conditioned)
 _els_warnings!(warnings, eq) =
@@ -1128,10 +1191,10 @@ The result stands in for its model, as in `predict(result, d)`, if it converged.
 
 The standard errors assume that the equation is right, that its errors are white with one variance, and that you fixed the terms beforehand.
 """
-fit(spec::NARX, records, solver::ELS; weighting=:rows, max_bytes=512*1024^2) =
+fit(spec::NARX, records, solver::ELS; weighting = :rows, max_bytes = 512 * 1024^2) =
     Report(:ELS, _fit_els(spec, _records(records), solver; weighting, max_bytes))
-function _fit_els(spec, ds, solver; weighting, max_bytes, compare=true, known=nothing)
-    all(d -> size(d.y,1) == 1, ds) || throw(ArgumentError("ELS requires one output"))
+function _fit_els(spec, ds, solver; weighting, max_bytes, compare = true, known = nothing)
+    all(d -> size(d.y, 1) == 1, ds) || throw(ArgumentError("ELS requires one output"))
     lists, w = _resolve(spec, first(ds))
     terms = only(lists)
     noise = findall(_noise, terms)
@@ -1141,25 +1204,27 @@ function _fit_els(spec, ds, solver; weighting, max_bytes, compare=true, known=no
     s = solver.selector
     s isa FROLS && (s.max_terms == 0 || s.min_err == 1 || issubset(eachindex(det), s.forbidden)) &&
         throw(ArgumentError("the ELS selector cannot retain any deterministic term"))
-    sub(ts) = NARX(ts; contemporaneous=spec.contemporaneous, warmup=w)
-    initial = _fit(sub(terms[det]), ds, solver.selector; weighting=weighting, max_bytes)
+    sub(ts) = NARX(ts; contemporaneous = spec.contemporaneous, warmup = w)
+    initial = _fit(sub(terms[det]), ds, solver.selector; weighting = weighting, max_bytes)
     eq0 = only(initial.equations)
     selected = det[eq0.selected]
     if isempty(selected)
         # An unexcited record is a failed estimate, not an invalid request.
-        start = (loss=Inf, innovation_change=Inf, record=nothing, first_invalid=nothing)
-        return (; model=initial, converged=false, reason=:no_deterministic_terms,
-                trace=NamedTuple[], initial_model=initial, initial=start, options=solver,
-                weighting, support=Int[], checks=NamedTuple[],
-                warnings=eq0.stop === :exhausted ? [:weak_excitation, :not_converged] : [:not_converged],
-                stderr=Float64[], covariance=zeros(0,0), (compare ? (;) : (; fit=nothing))...)
+        start = (loss = Inf, innovation_change = Inf, record = nothing, first_invalid = nothing)
+        return (;
+            model = initial, converged = false, reason = :no_deterministic_terms,
+            trace = NamedTuple[], initial_model = initial, initial = start, options = solver,
+            weighting, support = Int[], checks = NamedTuple[],
+            warnings = eq0.stop === :exhausted ? [:weak_excitation, :not_converged] : [:not_converged],
+            stderr = Float64[], covariance = zeros(0, 0), (compare ? (;) : (; fit = nothing))...,
+        )
     end
     support = sort(vcat(selected, noise))
     isnothing(known) && (known = terms[support])
     fixed = sub(terms[support])
     T = eltype(eq0.coefficients)
     spacings = _term_spacings(terms[support], ds)
-    record_rounding = _record_rounding(terms[support], ds, w, weighting; stored=false)
+    record_rounding = _record_rounding(terms[support], ds, w, weighting; stored = false)
     wide = map(_els_wide, ds)
     b0 = zeros(length(terms))
     b0[selected] .= eq0.coefficients
@@ -1179,7 +1244,7 @@ function _fit_els(spec, ds, solver; weighting, max_bytes, compare=true, known=no
         rows(x) = _els_rows(x, w, weighting)
         rounding = length(b) * eps(Float64) * norm(rows([d.y for d in wide]))
         first_warnings, first_errors = copy(warnings), errors
-        far = _ELS_RUNAWAY*norm(rows(errors)) + rounding
+        far = _ELS_RUNAWAY * norm(rows(errors)) + rounding
         # The second attempt runs only if the first one fails.
         for careful in (false, true)
             b, errors, e = b0[support], first_errors, rows(first_errors)
@@ -1188,7 +1253,7 @@ function _fit_els(spec, ds, solver; weighting, max_bytes, compare=true, known=no
             for i in 1:solver.maxiter
                 failure = nothing
                 refit = try
-                    _fit(fixed, wide, LeastSquares(); weighting=weighting, errors=errors, max_bytes)
+                    _fit(fixed, wide, LeastSquares(); weighting = weighting, errors = errors, max_bytes)
                 catch err
                     err isa EstimationError && i > 1 || rethrow()
                     # These regressors were defined when the innovations were computed.
@@ -1213,10 +1278,10 @@ function _fit_els(spec, ds, solver; weighting, max_bytes, compare=true, known=no
                 # user function does not accept. Such a step is rejected.
                 function evaluate(c)
                     refit.equations[1] = _els_equation(eq, c)
-                    try
+                    return try
                         [innovations(refit, d) for d in wide]
                     catch err
-                        careful && !(err isa Union{InterruptException,OutOfMemoryError,StackOverflowError}) || rethrow()
+                        careful && !(err isa Union{InterruptException, OutOfMemoryError, StackOverflowError}) || rethrow()
                         failure = err
                         nothing
                     end
@@ -1225,15 +1290,15 @@ function _fit_els(spec, ds, solver; weighting, max_bytes, compare=true, known=no
                 # how much of it to apply before the next pass.
                 correction = eq.coefficients - b
                 shift = rows(_els_shift(eq.terms, correction, wide, errors, w))
-                limit = max(solver.tol*norm(e), rounding)
+                limit = max(solver.tol * norm(e), rounding)
                 slow = false
                 if !isnothing(last_shift)
                     size = norm(last_shift)
-                    update === :refit && (step = _els_step(step, dot(shift/size, last_shift/size)))
-                    slow = norm(shift) > size/2
+                    update === :refit && (step = _els_step(step, dot(shift / size, last_shift / size)))
+                    slow = norm(shift) > size / 2
                 end
                 found = careful && slow && norm(shift) > limit && resolved ?
-                        _els_newton(evaluate, eq.terms, b, wide, errors, w, weighting, rounding) : nothing
+                    _els_newton(evaluate, eq.terms, b, wide, errors, w, weighting, rounding) : nothing
                 local next, next_errors, applied
                 if isnothing(found)
                     # Any step can land on an unstable inverse on the way to a
@@ -1243,7 +1308,7 @@ function _fit_els(spec, ds, solver; weighting, max_bytes, compare=true, known=no
                         attempt > 0 && (step /= 2)
                         next = step < 1 ? b .+ step .* correction : eq.coefficients
                         next_errors = evaluate(next)
-                        !isnothing(next_errors) && norm(rows(next_errors)) <= _ELS_GROWTH*norm(e) + rounding && break
+                        !isnothing(next_errors) && norm(rows(next_errors)) <= _ELS_GROWTH * norm(e) + rounding && break
                     end
                     applied = step
                 else
@@ -1254,9 +1319,9 @@ function _fit_els(spec, ds, solver; weighting, max_bytes, compare=true, known=no
                 blocked && ((next, next_errors, applied) = (b, errors, 0.0))
                 next_e = rows(next_errors)
                 stat = _els_loss(ds, next_errors, w, weighting, solver.max_innovation)
-                change = blocked ? Inf : norm(next_e-e)/applied
+                change = blocked ? Inf : norm(next_e - e) / applied
                 if isnothing(stat.first_invalid)
-                    stat = (; stat..., innovation_change=_els_relative(change, e))
+                    stat = (; stat..., innovation_change = _els_relative(change, e))
                 end
                 stop = if blocked || !isnothing(stat.first_invalid) || !isfinite(norm(shift))
                     :diverged
@@ -1274,7 +1339,7 @@ function _fit_els(spec, ds, solver; weighting, max_bytes, compare=true, known=no
                 # Divergence under a finite cap is final, also in the first attempt.
                 last_attempt = careful || isfinite(solver.max_innovation)
                 fails = stop === :diverged && last_attempt &&
-                        (blocked || _function_fails(eq.terms, wide, next_errors, solver.max_innovation))
+                    (blocked || _function_fails(eq.terms, wide, next_errors, solver.max_innovation))
                 if fails
                     push!(warnings, :failed_function)
                     _els_report(failure)
@@ -1288,9 +1353,9 @@ function _fit_els(spec, ds, solver; weighting, max_bytes, compare=true, known=no
                 # of rank is final. So is passing a finite cap, which is the
                 # user's limit.
                 failed = stop === :diverged ? isinf(solver.max_innovation) :
-                         stop === :rank_deficient ? i > 1 :
-                         stop === :maxiter ? i >= _ELS_ENOUGH :
-                         stop === :continue && isinf(solver.max_innovation) && norm(next_e) > far
+                    stop === :rank_deficient ? i > 1 :
+                    stop === :maxiter ? i >= _ELS_ENOUGH :
+                    stop === :continue && isinf(solver.max_innovation) && norm(next_e) > far
                 failed && !careful && (stop = :restart)
                 if stop === :converged
                     # The test speaks about the present coefficients. One more
@@ -1298,12 +1363,16 @@ function _fit_els(spec, ds, solver; weighting, max_bytes, compare=true, known=no
                     next, next_errors, next_e, applied = b, errors, e, 0.0
                     stat = (; _els_loss(ds, errors, w, weighting, solver.max_innovation)..., stat.innovation_change)
                 end
-                push!(trace, (; iteration=length(trace)+1, stat...,
-                              parameter_change=_els_relative(norm(shift), e), update,
-                              step=applied, rank=eq.rank, condition=eq.condition,
-                              coefficients=copy(next), tolerance=solver.tol,
-                              limit=_els_relative(limit, e),
-                              maxiter=solver.maxiter, reason=stop))
+                push!(
+                    trace, (;
+                        iteration = length(trace) + 1, stat...,
+                        parameter_change = _els_relative(norm(shift), e), update,
+                        step = applied, rank = eq.rank, condition = eq.condition,
+                        coefficients = copy(next), tolerance = solver.tol,
+                        limit = _els_relative(limit, e),
+                        maxiter = solver.maxiter, reason = stop,
+                    )
+                )
                 b, errors, e, last_shift = next, next_errors, next_e, shift
                 if stop !== :continue
                     reason = stop
@@ -1315,9 +1384,9 @@ function _fit_els(spec, ds, solver; weighting, max_bytes, compare=true, known=no
     end
     last_stage = nothing
     # Refits can fail where the likelihood has a maximum. Unless the user has set a limit or a function fails, it starts from the deterministic fit then.
-    refits_failed = reason in (:maxiter,:diverged) && solver.maxiter >= _ELS_ENOUGH && isinf(solver.max_innovation) && !(:failed_function in warnings)
+    refits_failed = reason in (:maxiter, :diverged) && solver.maxiter >= _ELS_ENOUGH && isinf(solver.max_innovation) && !(:failed_function in warnings)
     if reason === :converged || refits_failed
-        reason === :converged && (trace[end] = (; trace[end]..., reason=:settled))
+        reason === :converged && (trace[end] = (; trace[end]..., reason = :settled))
         from, before = refits_failed ? (b0[support], first_errors) : (b, errors)
         last_stage = _els_start(_els_model(m, _els_equation(only(m.equations), from)), wide, known, before, solver, weighting, trace, compare)
         if last_stage.reason === :converged
@@ -1349,7 +1418,7 @@ function _fit_els(spec, ds, solver; weighting, max_bytes, compare=true, known=no
         lengths = [norm(c) for c in eachcol(X)]
         if all(isfinite, lengths)
             units = svdvals(X ./ transpose([iszero(v) ? 1.0 : v for v in lengths]))
-            limit = length(lengths)*_design_spacing(Float64, spacings)*first(units)
+            limit = length(lengths) * _design_spacing(Float64, spacings) * first(units)
             moves = _asked_moves(_with_innovations(record_rounding, errors), units, limit, lengths, 0, _grades(Float64, spacings))
             if !isempty(moves)
                 m.equations[1] = _els_rank(only(m.equations), spacings, moves, weighting === :records, () -> [X])
@@ -1371,7 +1440,7 @@ function _fit_els(spec, ds, solver; weighting, max_bytes, compare=true, known=no
         for d in ds
             # The model as returned, and as it predicts.
             probe = _noise_probe(m, d, innovations(m, d), 96)
-            push!(checks, (; id=d.id, probe...))
+            push!(checks, (; id = d.id, probe...))
             probe.status in (:persistent, :diverged) && push!(warnings, :possible_noninvertibility)
             probe.status === :short && push!(warnings, :short_probe)
             probe.status === :invalid_domain && push!(warnings, :undefined_probe)
@@ -1381,9 +1450,11 @@ function _fit_els(spec, ds, solver; weighting, max_bytes, compare=true, known=no
     reason !== :converged && push!(warnings, :not_converged)
     # The later innovations of such a model depend on the coefficients without limit, which would pass for precision.
     :possible_noninvertibility in warnings && fill!(covariance, NaN)
-    result = (; model=m, converged=reason === :converged, reason, trace, initial_model=initial,
-       initial=start, options=solver, weighting, support, checks, warnings=unique(warnings),
-       stderr=sqrt.(diag(covariance)), covariance)
+    result = (;
+        model = m, converged = reason === :converged, reason, trace, initial_model = initial,
+        initial = start, options = solver, weighting, support, checks, warnings = unique(warnings),
+        stderr = sqrt.(diag(covariance)), covariance,
+    )
     # Of the smaller model in the comparison only the likelihood is needed.
-    compare ? result : (; result..., fit=isnothing(last_stage) ? nothing : last_stage.fit)
+    return compare ? result : (; result..., fit = isnothing(last_stage) ? nothing : last_stage.fit)
 end

@@ -27,7 +27,7 @@ Base.showerror(io::IO, e::EstimationError) =
 function _check_extended_precision()
     precision(BigFloat) >= 128 && rounding(BigFloat) == RoundNearest ||
         throw(ArgumentError("this calculation requires at least 128 bits of BigFloat precision and round-to-nearest"))
-    nothing
+    return nothing
 end
 
 """
@@ -51,11 +51,11 @@ struct LeastSquares
     ridge::Float64
     penalize_intercept::Bool
     method::Symbol
-    function LeastSquares(;ridge=0.0,penalize_intercept=false,method=:auto)
-        ridge isa Real && !(ridge isa Bool) && isfinite(Float64(ridge)) && ridge>=0 &&
-            (iszero(ridge) || Float64(ridge)>0) || throw(ArgumentError("invalid ridge penalty"))
-        method in (:qr,:svd,:auto) || throw(ArgumentError("unknown least squares method"))
-        new(ridge,penalize_intercept,method)
+    function LeastSquares(; ridge = 0.0, penalize_intercept = false, method = :auto)
+        ridge isa Real && !(ridge isa Bool) && isfinite(Float64(ridge)) && ridge >= 0 &&
+            (iszero(ridge) || Float64(ridge) > 0) || throw(ArgumentError("invalid ridge penalty"))
+        method in (:qr, :svd, :auto) || throw(ArgumentError("unknown least squares method"))
+        return new(ridge, penalize_intercept, method)
     end
 end
 
@@ -79,13 +79,13 @@ struct FROLS
     forced::Vector{Int}
     forbidden::Vector{Int}
     min_err::Float64
-    function FROLS(;max_terms=8,forced=Int[],forbidden=Int[],min_err=0.0)
+    function FROLS(; max_terms = 8, forced = Int[], forbidden = Int[], min_err = 0.0)
         forced = _index_vector(_ordered_indices(forced))
         forbidden = _index_vector(_ordered_indices(forbidden))
         max_terms isa Integer && !(max_terms isa Bool) && max_terms >= length(forced) || throw(ArgumentError("invalid term budget"))
         min_err isa Real && !(min_err isa Bool) && 0 <= min_err <= 1 || throw(ArgumentError("ERR threshold must lie in [0,1]"))
-        allunique(vcat(forced,forbidden)) || throw(ArgumentError("repeated or conflicting indices"))
-        new(max_terms,forced,forbidden,min_err)
+        allunique(vcat(forced, forbidden)) || throw(ArgumentError("repeated or conflicting indices"))
+        return new(max_terms, forced, forbidden, min_err)
     end
 end
 struct Equation{T}
@@ -101,10 +101,12 @@ struct Equation{T}
     rank_range::UnitRange{Int}
     warnings::Vector{Symbol}
 end
-_default_warnings(terms,rank) = 0 <= rank < length(terms) ? [:rank_deficient] : Symbol[]
-Equation(terms,b::Vector{T},selected,rank,condition,stop,path,range=rank:rank,
-         warnings=_default_warnings(terms,rank)) where T =
-    Equation{T}(terms,b,selected,rank,condition,stop,path,range,warnings)
+_default_warnings(terms, rank) = 0 <= rank < length(terms) ? [:rank_deficient] : Symbol[]
+Equation(
+    terms, b::Vector{T}, selected, rank, condition, stop, path, range = rank:rank,
+    warnings = _default_warnings(terms, rank)
+) where {T} =
+    Equation{T}(terms, b, selected, rank, condition, stop, path, range, warnings)
 
 """
     Model
@@ -131,8 +133,10 @@ struct Model{T}
     contemporaneous::Vector{Int}
 end
 
-_model(s,d,eqs,w) = Model(eqs,w,d.Ts,copy(d.ynames),copy(d.unames),copy(d.yunits),
-                            copy(d.uunits),copy(d.availability),copy(s.contemporaneous))
+_model(s, d, eqs, w) = Model(
+    eqs, w, d.Ts, copy(d.ynames), copy(d.unames), copy(d.yunits),
+    copy(d.uunits), copy(d.availability), copy(s.contemporaneous)
+)
 
 # Neighbouring lags of a smooth signal get large coefficients of opposite
 # sign. Their products cancel, so a plain sum loses digits that the stored
@@ -140,18 +144,18 @@ _model(s,d,eqs,w) = Model(eqs,w,d.Ts,copy(d.ynames),copy(d.unames),copy(d.yunits
 # Dot2 of Ogita, Rump & Oishi (SIAM J. Sci. Comput. 26, 2005) acts as if the
 # sum were formed in twice the precision of Float64 and rounded once. Float32
 # models use it too: their products can differ by more digits than Float64 has.
-@inline function _evaleq(eq::Equation{T},y,u,e,k) where T
+@inline function _evaleq(eq::Equation{T}, y, u, e, k) where {T}
     s = c = 0.0
-    @inbounds for i in eachindex(eq.coefficients,eq.terms)
-        a,x = Float64(eq.coefficients[i]),Float64(_evalterm(eq.terms[i],y,u,e,k))
-        prod = a*x
-        t = s+prod
-        v = t-s
-        c += (s-(t-v)) + (prod-v) + fma(a,x,-prod)
+    @inbounds for i in eachindex(eq.coefficients, eq.terms)
+        a, x = Float64(eq.coefficients[i]), Float64(_evalterm(eq.terms[i], y, u, e, k))
+        prod = a * x
+        t = s + prod
+        v = t - s
+        c += (s - (t - v)) + (prod - v) + fma(a, x, -prod)
         s = t
     end
     # An overflowed sum becomes NaN here, which ends the trajectory.
-    convert(promote_type(T,eltype(y)),s+c)
+    return convert(promote_type(T, eltype(y)), s + c)
 end
 
 """
@@ -163,40 +167,41 @@ terms that nearly cancel need more to calculate with it. `sigdigits=3` rounds he
 A [`DirectModel`](@ref) that was fitted with `preprocess=:standardize` has coefficients for standardized channels. Its text begins with the mean and spread of each channel. To read a law in physical units, fit with
 `preprocess=:none`.
 """
-function equation(m::Model; sigdigits=nothing)
+function equation(m::Model; sigdigits = nothing)
     lines = String[]
-    for (j,q) in enumerate(m.equations)
-        stochastic = any(_noise,q.terms)
+    for (j, q) in enumerate(m.equations)
+        stochastic = any(_noise, q.terms)
         yn, un = m.ynames, m.unames
         if stochastic && ("e1" in yn || "e1" in un)
             yn, un = repr.(yn), repr.(un)
         end
         io = IOBuffer()
-        print(io,yn[j],"[k] = ")
-        isempty(q.terms) && print(io,"0")
-        for (i,(c,t)) in enumerate(zip(q.coefficients,q.terms))
-            print(io, i==1 ? (signbit(c) ? "-" : "") : (signbit(c) ? " - " : " + "), _shown(abs(c),sigdigits))
-            t.kind == :one || print(io," * ",_format(t,yn,un))
+        print(io, yn[j], "[k] = ")
+        isempty(q.terms) && print(io, "0")
+        for (i, (c, t)) in enumerate(zip(q.coefficients, q.terms))
+            print(io, i == 1 ? (signbit(c) ? "-" : "") : (signbit(c) ? " - " : " + "), _shown(abs(c), sigdigits))
+            t.kind == :one || print(io, " * ", _format(t, yn, un))
         end
-        stochastic && print(io," + e1[k]")
-        push!(lines,String(take!(io)))
+        stochastic && print(io, " + e1[k]")
+        push!(lines, String(take!(io)))
     end
-    join(lines,"\n")
+    return join(lines, "\n")
 end
-_shown(x,sigdigits) = isnothing(sigdigits) ? x : round.(x; sigdigits)
-function Base.show(io::IO,m::Model)
-    any(_is_zunit,m.yunits) && println(io,"In standardized channels, z = (x - center) / scale")
-    print(io,equation(m))
-    for (name,eq) in zip(m.ynames,m.equations)
+_shown(x, sigdigits) = isnothing(sigdigits) ? x : round.(x; sigdigits)
+function Base.show(io::IO, m::Model)
+    any(_is_zunit, m.yunits) && println(io, "In standardized channels, z = (x - center) / scale")
+    print(io, equation(m))
+    for (name, eq) in zip(m.ynames, m.equations)
         isempty(eq.warnings) && continue
-        r,p = eq.rank_range,length(eq.terms)
+        r, p = eq.rank_range, length(eq.terms)
         # Selection marks a rejected candidate. The kept terms have one rank.
         note = eq.rank < 0 ? "" :
-               length(r) > 1 ? " (rank $(first(r)) to $(last(r)) of $p)" :
-               eq.rank < p ? " (rank $(eq.rank) of $p)" :
-               :rank_ambiguous in eq.warnings ? " (a rejected candidate was within rounding of dependence)" : ""
-        print(io,"\n  ",name," warnings: ",join(eq.warnings,", "),note)
+            length(r) > 1 ? " (rank $(first(r)) to $(last(r)) of $p)" :
+            eq.rank < p ? " (rank $(eq.rank) of $p)" :
+            :rank_ambiguous in eq.warnings ? " (a rejected candidate was within rounding of dependence)" : ""
+        print(io, "\n  ", name, " warnings: ", join(eq.warnings, ", "), note)
     end
+    return
 end
 
 """
@@ -209,24 +214,28 @@ of the output energy that it explains (error reduction ratio), `rss` the remaini
 `reduction` its decrease. `forced` marks a term that you required, and `pivot` repeats `index`. There are no
 rows for [`LeastSquares`](@ref) fits and for models with given coefficients.
 """
-function selectionpath(m::Model, output=1)
+function selectionpath(m::Model, output = 1)
     eq = m.equations[output]
     names = Dict(zip(eq.selected, (_format(t, m.ynames, m.unames) for t in eq.terms)))
-    rows = NamedTuple[(; term=get(names, s.index, ""), s.index, s.err, s.rss, coefficients=copy(s.coefficients),
-                         s.forced, s.rank, s.condition, s.pivot, s.reduction) for s in eq.path]
-    Table(:selection, isempty(rows) ? rows : identity.(rows))
+    rows = NamedTuple[
+        (;
+            term = get(names, s.index, ""), s.index, s.err, s.rss, coefficients = copy(s.coefficients),
+            s.forced, s.rank, s.condition, s.pivot, s.reduction,
+        ) for s in eq.path
+    ]
+    return Table(:selection, isempty(rows) ? rows : identity.(rows))
 end
 
 _copyterm(t) = Term(t.kind, t.channel, t.lag, t.key, t.f, Term[_copyterm(a) for a in t.args])
 _snapshot(terms) = Term[_copyterm(t) for t in terms]
-function _manual(terms,coeffs,T)
+function _manual(terms, coeffs, T)
     length(terms) == length(coeffs) || throw(DimensionMismatch("one coefficient per term required"))
     b = Vector{T}(coeffs)
-    all(isfinite,b) || throw(ArgumentError("coefficients must be finite"))
-    if eltype(coeffs) !== T && any(iszero(v) && !iszero(x) for (v,x) in zip(b,coeffs))
+    all(isfinite, b) || throw(ArgumentError("coefficients must be finite"))
+    if eltype(coeffs) !== T && any(iszero(v) && !iszero(x) for (v, x) in zip(b, coeffs))
         throw(ArgumentError("coefficient underflows $T, rescale or use a wider numeric type"))
     end
-    Equation(_snapshot(terms),b,collect(eachindex(b)),-1,NaN,:specified,NamedTuple[])
+    return Equation(_snapshot(terms), b, collect(eachindex(b)), -1, NaN, :specified, NamedTuple[])
 end
 """
     Model(spec, records, coefficients)
@@ -244,63 +253,72 @@ Model with 2 terms, sampled every 0.1 s (coefficients rounded)
   y1[k] = 0.5 * y1[k-1] + 1.0 * u1[k-1]
 ```
 """
-function Model(spec::NARX,records,coeffs)
+function Model(spec::NARX, records, coeffs)
     ds = _records(records)
     T = mapreduce(d -> eltype(d.y), promote_type, ds)
     ordered = _fold_sequence(coeffs, "coefficient vectors", first(ds).ynames)
-    _specified(spec, first(ds), ordered, T)
+    return _specified(spec, first(ds), ordered, T)
 end
-function _specified(spec::NARX, d, coeffs, ::Type{T}) where T
-    lists,w = _resolve(spec,d)
+function _specified(spec::NARX, d, coeffs, ::Type{T}) where {T}
+    lists, w = _resolve(spec, d)
     b = coeffs isa AbstractVector{<:Real} ? [coeffs] : coeffs
-    length(lists)==length(b) || throw(DimensionMismatch("supply coefficients for each equation"))
-    eqs = Equation{T}[_manual(ts,v,T) for (ts,v) in zip(lists,b)]
-    _model(spec,d,eqs,w)
+    length(lists) == length(b) || throw(DimensionMismatch("supply coefficients for each equation"))
+    eqs = Equation{T}[_manual(ts, v, T) for (ts, v) in zip(lists, b)]
+    return _model(spec, d, eqs, w)
 end
-function with_parameters(m::Model, coefs, ::Type{T}) where T
-    length(m.equations)==length(coefs) || throw(DimensionMismatch("equation count"))
+function with_parameters(m::Model, coefs, ::Type{T}) where {T}
+    length(m.equations) == length(coefs) || throw(DimensionMismatch("equation count"))
     updated = Equation{T}[]
-    for (old,values) in zip(m.equations,coefs)
-        q = _manual(old.terms,values,T)
+    for (old, values) in zip(m.equations, coefs)
+        q = _manual(old.terms, values, T)
         # Keep the original selection history. No design diagnostics were
         # computed for the new parameters, objective or records.
-        push!(updated,Equation(q.terms,q.coefficients,copy(old.selected),q.rank,q.condition,
-                               :refined,deepcopy(old.path)))
+        push!(
+            updated, Equation(
+                q.terms, q.coefficients, copy(old.selected), q.rank, q.condition,
+                :refined, deepcopy(old.path)
+            )
+        )
     end
     # Use the same detached layout snapshot as a fresh fit.
-    _model(m,m,updated,m.warmup)
+    return _model(m, m, updated, m.warmup)
 end
 
 
 # Construct rows only after resetting all signal references at each boundary.
-function _matrix(ts,ds,w,output;weighting=:rows,errors=nothing,blockrows=0,max_bytes=512*1024^2,
-                 ranges=nothing,powers=nothing,ls=nothing,columns=nothing)
-    weighting isa _RecordWeighting || weighting in (:records,:rows) ||
+function _matrix(
+        ts, ds, w, output; weighting = :rows, errors = nothing, blockrows = 0, max_bytes = 512 * 1024^2,
+        ranges = nothing, powers = nothing, ls = nothing, columns = nothing
+    )
+    weighting isa _RecordWeighting || weighting in (:records, :rows) ||
         throw(ArgumentError("weighting must be :rows or :records"))
-    all(d->length(d)>w,ds) || throw(ArgumentError("a record is too short for the requested warm-up" * _short_hint(ds,w+1)))
-    isnothing(errors) && any(_noise,ts) && throw(ArgumentError(
-        "noise terms such as E(1) can only be fitted by ELS, as in fit(spec, data, ELS()) or fit(spec, data, ELS(selector=FROLS(max_terms=8)))"))
+    all(d -> length(d) > w, ds) || throw(ArgumentError("a record is too short for the requested warm-up" * _short_hint(ds, w + 1)))
+    isnothing(errors) && any(_noise, ts) && throw(
+        ArgumentError(
+            "noise terms such as E(1) can only be fitted by ELS, as in fit(spec, data, ELS()) or fit(spec, data, ELS(selector=FROLS(max_terms=8)))"
+        )
+    )
     # Keep the original lag and model checks. A forbidden column must not
     # rotate a small response into a large one before rounding the QR factor.
     if !isnothing(columns) && length(columns) != length(ts)
         ts = ts[columns]
     end
     blockrows isa Integer && blockrows >= 0 || throw(ArgumentError("negative block size"))
-    T = mapreduce(d->eltype(d.y),promote_type,ds)
-    n = sum(length(d)-w for d in ds)
-    p = length(ts)+1
+    T = mapreduce(d -> eltype(d.y), promote_type, ds)
+    n = sum(length(d) - w for d in ds)
+    p = length(ts) + 1
     # Blocked mode preserves the entire [X y] inner product by stacking triangular factors.
     blocked = 0 < blockrows < n
-    capacity = blocked ? min(n,Base.Checked.checked_add(blockrows,p)) : n
-    required = big(capacity)*p*sizeof(T)
+    capacity = blocked ? min(n, Base.Checked.checked_add(blockrows, p)) : n
+    required = big(capacity) * p * sizeof(T)
     required <= max_bytes || throw(ArgumentError("design needs $required bytes, reduce lags, raise max_bytes or, except for ELS, set blockrows"))
-    A = Matrix{T}(undef,capacity,p)
-    wide = ls isa Union{LeastSquares,FROLS} && T === Float32 && n > capacity ? _wide_carry(p) : nothing
-    rows = _buildmatrix!(A,ts,ds,w,output,weighting,errors,ranges,nothing,powers,wide)
+    A = Matrix{T}(undef, capacity, p)
+    wide = ls isa Union{LeastSquares, FROLS} && T === Float32 && n > capacity ? _wide_carry(p) : nothing
+    rows = _buildmatrix!(A, ts, ds, w, output, weighting, errors, ranges, nothing, powers, wide)
     # Repeated Float32 QR can give identical columns a spurious direction.
     # FROLS selects on the final Float32 snapshot, with its usual cutoffs.
     ls isa FROLS && (wide = nothing)
-    if !isnothing(wide) && _penalized(ts,ls)
+    if !isnothing(wide) && _penalized(ts, ls)
         # Ridge does not use a residual replay. Keep the compact augmented
         # factor wide through the solve, then narrow the answer just once.
         A = _wide_factor!(wide)
@@ -308,87 +326,89 @@ function _matrix(ts,ds,w,output;weighting=:rows,errors=nothing,blockrows=0,max_b
     elseif !isnothing(wide) && ls.method === :svd
         wide = nothing
     end
-    X,y = @view(A[1:rows,1:p-1]), @view(A[1:rows,p])
+    X, y = @view(A[1:rows, 1:(p - 1)]), @view(A[1:rows, p])
     # Only the fit caller supplies a solver and consumes the QR carry.
-    isnothing(ls) ? (X,y) : (X,y,wide)
+    return isnothing(ls) ? (X, y) : (X, y, wide)
 end
-function _buildmatrix!(A,args...)
-    try
-        _fillmatrix!(A,args...)
+function _buildmatrix!(A, args...)
+    return try
+        _fillmatrix!(A, args...)
     catch err
         # The same failure during prediction counts as a diverged path.
-        err isa Union{DomainError,OverflowError,DivideError} || rethrow()
-        throw(EstimationError(:undefined_term, sprint(showerror,err)))
+        err isa Union{DomainError, OverflowError, DivideError} || rethrow()
+        throw(EstimationError(:undefined_term, sprint(showerror, err)))
     end
 end
-function _fillmatrix!(A::Matrix{T},ts,ds,w,output,weighting,errors,ranges=nothing,
-                      transform=nothing,powers=nothing,wide=nothing) where T
-    capacity,p = size(A)
+function _fillmatrix!(
+        A::Matrix{T}, ts, ds, w, output, weighting, errors, ranges = nothing,
+        transform = nothing, powers = nothing, wide = nothing
+    ) where {T}
+    capacity, p = size(A)
     # Specialize once per record type. Mixed Float32/Float64 records
     # otherwise box the scalar term calculations on every replayed row.
-    function fill_record!(d,e,row,carry)
+    function fill_record!(d, e, row, carry)
         # Promote before evaluating products and callbacks. Widening an
         # already rounded (or overflowing) regressor cannot recover it.
-        y = _probe_signal(T,d.y)
-        u = _probe_signal(T,d.u)
-        sx,sy = _record_scales(T,length(d)-w,weighting)
-        for k in w+1:length(d)
+        y = _probe_signal(T, d.y)
+        u = _probe_signal(T, d.u)
+        sx, sy = _record_scales(T, length(d) - w, weighting)
+        for k in (w + 1):length(d)
             if row == capacity
                 if isnothing(wide)
-                    isnothing(powers) || _balance_block!(A,row,carry,powers)
+                    isnothing(powers) || _balance_block!(A, row, carry, powers)
                     R = qr!(A).R
-                    all(isfinite,R) || throw(EstimationError(:overflow,"nonfinite block QR, rescale channels"))
-                    A[1:p,:] .= R
+                    all(isfinite, R) || throw(EstimationError(:overflow, "nonfinite block QR, rescale channels"))
+                    A[1:p, :] .= R
                 else
-                    _compress_ls32!(A,row,carry,powers,wide)
+                    _compress_ls32!(A, row, carry, powers, wide)
                 end
                 row = carry = p
             end
             row += 1
             for j in eachindex(ts)
-                x = _evalterm(ts[j],y,u,e,k)
-                isfinite(x) || throw(EstimationError(:undefined_term,"nonfinite regressor $j at $(d.id), sample $k"))
-                wj = _column_weight(weighting,sx,j)
-                v = wj*x
-                if weighting !== :rows && _lost_weight(x,wj,v)
-                    sx = _lift_weights!(A,carry,row,j,weighting,sx,powers,ranges,transform)
-                    v = _column_weight(weighting,sx,j)*x
+                x = _evalterm(ts[j], y, u, e, k)
+                isfinite(x) || throw(EstimationError(:undefined_term, "nonfinite regressor $j at $(d.id), sample $k"))
+                wj = _column_weight(weighting, sx, j)
+                v = wj * x
+                if weighting !== :rows && _lost_weight(x, wj, v)
+                    sx = _lift_weights!(A, carry, row, j, weighting, sx, powers, ranges, transform)
+                    v = _column_weight(weighting, sx, j) * x
                 end
                 isfinite(v) || _weight_loss()
-                A[row,j] = v
+                A[row, j] = v
                 if !isnothing(ranges)
-                    lo,hi = ranges[j]
-                    value = Float64(isnothing(output) ? x : A[row,j])
-                    ranges[j] = (min(lo,value),max(hi,value))
+                    lo, hi = ranges[j]
+                    value = Float64(isnothing(output) ? x : A[row, j])
+                    ranges[j] = (min(lo, value), max(hi, value))
                 end
             end
             # A design-only diagnostic must not fail because the unused
             # response norm in [X y] overflows during block compression.
-            t = isnothing(output) ? zero(T) : y[output,k]
-            isfinite(t) || throw(EstimationError(:overflow,"nonfinite response at $(d.id), sample $k"))
-            z = sy*t
-            if weighting !== :rows && _lost_weight(t,sy,z)
-                sy = _lift_weights!(A,carry,row,p,weighting,sy,powers,ranges,transform)
-                z = sy*t
+            t = isnothing(output) ? zero(T) : y[output, k]
+            isfinite(t) || throw(EstimationError(:overflow, "nonfinite response at $(d.id), sample $k"))
+            z = sy * t
+            if weighting !== :rows && _lost_weight(t, sy, z)
+                sy = _lift_weights!(A, carry, row, p, weighting, sy, powers, ranges, transform)
+                z = sy * t
             end
             isfinite(z) || _weight_loss()
-            A[row,p] = z
-            isnothing(transform) || transform(A,row)
+            A[row, p] = z
+            isnothing(transform) || transform(A, row)
             transform isa _ResidualScore && (row = 0) # stream into a single scratch row
         end
-        row,carry
+        return row, carry
     end
     row = carry = 0
-    for (i,d) in enumerate(ds)
+    for (i, d) in enumerate(ds)
         e = isnothing(errors) ? nothing : errors[i]
-        row,carry = fill_record!(d,e,row,carry)
+        row, carry = fill_record!(d, e, row, carry)
     end
     if carry > 0 && !isnothing(wide)
-        _compress_ls32!(A,row,carry,powers,wide)
+        _compress_ls32!(A, row, carry, powers, wide)
         return p
     end
-    carry > 0 && !isnothing(powers) && _balance_block!(A,row,carry,powers)
-    row
+    carry > 0 && !isnothing(powers) && _balance_block!(A, row, carry, powers)
+    return row
 end
 
 """
@@ -400,75 +420,79 @@ hold the weighted design and response, `terms` the regressor of each column,
 `rows` the record `id` and sample `k` of each row, and `warmup` the number of
 initial samples excluded from every record.
 """
-function designmatrix(spec::NARX,records;output=1,weighting=:rows,max_bytes=512*1024^2)
+function designmatrix(spec::NARX, records; output = 1, weighting = :rows, max_bytes = 512 * 1024^2)
     ds = _records(records)
-    lists,w = _resolve(spec,first(ds))
+    lists, w = _resolve(spec, first(ds))
     ts = lists[output]
-    X,y = _matrix(ts,ds,w,output;weighting,max_bytes)
-    rows = [(id=d.id,k=k) for d in ds for k in w+1:length(d)]
-    (;X,y,terms=_snapshot(ts),rows,warmup=w)
+    X, y = _matrix(ts, ds, w, output; weighting, max_bytes)
+    rows = [(id = d.id, k = k) for d in ds for k in (w + 1):length(d)]
+    return (; X, y, terms = _snapshot(ts), rows, warmup = w)
 end
 
 # Scale each entire operand, never individual columns. A common binary
 # shift preserves the physical minimum-norm convention and rank cutoff.
 # Keep ordinary inputs on their original arithmetic path.
 function _ls_operand(A)
-    peak = maximum(abs,A)
+    peak = maximum(abs, A)
     T = eltype(A)
-    isfinite(peak) || throw(EstimationError(:overflow,"nonfinite least-squares operand"))
+    isfinite(peak) || throw(EstimationError(:overflow, "nonfinite least-squares operand"))
     if iszero(peak) || sqrt(floatmin(T)) <= peak <= sqrt(floatmax(T))
-        return A,0
+        return A, 0
     end
     e = exponent(peak)
-    scaled = ldexp.(A,-e)
+    scaled = ldexp.(A, -e)
     # Rounding to a nonzero subnormal can be just as destructive as
     # flushing an entry to zero. Require a reversible shift.
     if e > 0
-        for i in eachindex(A,scaled)
-            ldexp(scaled[i],e) == A[i] || throw(EstimationError(:underflow,
-                "least-squares operand spans too many exponents, rescale channels"))
+        for i in eachindex(A, scaled)
+            ldexp(scaled[i], e) == A[i] || throw(
+                EstimationError(
+                    :underflow,
+                    "least-squares operand spans too many exponents, rescale channels"
+                )
+            )
         end
     end
-    scaled,e
+    return scaled, e
 end
 
-function _ls_restore(value,shift)
-    b = ldexp(value,shift)
+function _ls_restore(value, shift)
+    b = ldexp(value, shift)
     !iszero(value) && iszero(b) &&
-        throw(EstimationError(:underflow,"coefficient below working precision, rescale channels"))
-    b
+        throw(EstimationError(:underflow, "coefficient below working precision, rescale channels"))
+    return b
 end
 
 # Project the compensated residual in column order. r and lo are a
 # small panel borrowed from the now-unused augmented response buffer.
-function _ridge_score32!(g,X,y,b,r,lo)
-    fill!(g,0)
-    @inbounds for start in 0:length(r):length(y)-1
-        m = min(length(y)-start,length(r))
+function _ridge_score32!(g, X, y, b, r, lo)
+    fill!(g, 0)
+    @inbounds for start in 0:length(r):(length(y) - 1)
+        m = min(length(y) - start, length(r))
         @simd for i in 1:m
-            r[i] = y[start+i]
+            r[i] = y[start + i]
             lo[i] = 0
         end
         for j in eachindex(b)
             a = -b[j]
             @simd for i in 1:m
-                x = Float64(X[start+i,j])
-                prod = x*a
-                t = r[i]+prod
-                v = t-r[i]
-                lo[i] += (r[i]-(t-v)) + (prod-v) + fma(x,a,-prod)
+                x = Float64(X[start + i, j])
+                prod = x * a
+                t = r[i] + prod
+                v = t - r[i]
+                lo[i] += (r[i] - (t - v)) + (prod - v) + fma(x, a, -prod)
                 r[i] = t
             end
         end
         for j in eachindex(g)
             s = 0.0
             @simd for i in 1:m
-                s += Float64(X[start+i,j])*(r[i]+lo[i])
+                s += Float64(X[start + i, j]) * (r[i] + lo[i])
             end
             g[j] += s
         end
     end
-    nothing
+    return nothing
 end
 
 # A solution gets one correction from the residual of the original rows. It changes a coefficient far below the others by more
@@ -476,96 +500,96 @@ end
 # So go on while a coefficient still moves by more than 1.5e-5 of itself. What is left then is far smaller, and data with ordinary noise
 # seldom need a second pass.
 const _LS_PASSES = 10
-_ls_settled(step,b) = all(j -> abs(step[j]) <= ldexp(abs(b[j]),-16), eachindex(b))
+_ls_settled(step, b) = all(j -> abs(step[j]) <= ldexp(abs(b[j]), -16), eachindex(b))
 
 # Strong, unshifted dense Float32 ridge QR. A,z are private augmented
 # copies. Refine in physical units against X,y. A second correction
 # matters when a large offset amplifies the first step's factor error.
-function _ridge_qr32!(A,z,X,y,penalty,lambda)
+function _ridge_qr32!(A, z, X, y, penalty, lambda)
     p = length(penalty)
-    G = qr!(A,ColumnNorm())
-    b = Float64.(_full_solve!(G,z))
-    R = UpperTriangular(view(G.factors,1:p,1:p))
+    G = qr!(A, ColumnNorm())
+    b = Float64.(_full_solve!(G, z))
+    R = UpperTriangular(view(G.factors, 1:p, 1:p))
     perm = G.p
-    g,step = similar(b),similar(b)
+    g, step = similar(b), similar(b)
     # Each pair of Float64 scratch entries uses four Float32 slots.
     # Restrict the panel for cache locality and allow odd lengths.
-    m = min(512,length(z)÷4)
-    r = reinterpret(Float64,view(z,1:2m))
-    lo = reinterpret(Float64,view(z,2m+1:4m))
+    m = min(512, length(z) ÷ 4)
+    r = reinterpret(Float64, view(z, 1:2m))
+    lo = reinterpret(Float64, view(z, (2m + 1):4m))
     for pass in 1:_LS_PASSES
-        _ridge_score32!(g,X,y,b,r,lo)
+        _ridge_score32!(g, X, y, b, r, lo)
         # A[:,perm] = Q*R. Subtract the penalty in physical coordinates
         # and solve R'R in the pivoted order without forming a Gramian.
         for j in eachindex(step)
             k = perm[j]
-            step[j] = iszero(penalty[k]) ? g[k] : fma(-lambda,b[k],g[k])
+            step[j] = iszero(penalty[k]) ? g[k] : fma(-lambda, b[k], g[k])
         end
-        ldiv!(transpose(R),step)
-        ldiv!(R,step)
+        ldiv!(transpose(R), step)
+        ldiv!(R, step)
         for j in eachindex(step)
             b[perm[j]] += step[j]
         end
-        pass > 1 && all(j -> abs(step[j]) <= eps(Float32)/8*abs(b[perm[j]]), eachindex(step)) && break
+        pass > 1 && all(j -> abs(step[j]) <= eps(Float32) / 8 * abs(b[perm[j]]), eachindex(step)) && break
     end
-    Float32.(b)
+    return Float32.(b)
 end
 
 # Solve with a pivoted QR whose rank is already decided. The library's own
 # solve truncates R again, and columns in different units make R graded.
-function _full_solve!(G,z)
-    p = size(G,2)
-    lmul!(G.Q',z)
-    ldiv!(UpperTriangular(view(G.factors,1:p,1:p)),view(z,1:p))
+function _full_solve!(G, z)
+    p = size(G, 2)
+    lmul!(G.Q', z)
+    ldiv!(UpperTriangular(view(G.factors, 1:p, 1:p)), view(z, 1:p))
     b = z[1:p]
     b[G.p] = z[1:p]
-    b
+    return b
 end
 
 # Appending penalty rows can turn the unpenalized column into a numerical
 # null direction. A huge penalty can also hide the entire data block from
 # the augmented SVD. Detect this before forming the augmented system.
-function _ridge_imbalance(X,penalty,weight)
+function _ridge_imbalance(X, penalty, weight)
     guard = sqrt(eps(eltype(X)))
-    for j in axes(X,2)
-        peak = maximum(abs,view(X,:,j))
-        0 < peak < guard*weight && return true
+    for j in axes(X, 2)
+        peak = maximum(abs, view(X, :, j))
+        0 < peak < guard * weight && return true
     end
-    free = findfirst(iszero,penalty)
+    free = findfirst(iszero, penalty)
     isnothing(free) && return false
-    maximum(abs,view(X,:,free)) < guard*maximum(abs,X)
+    return maximum(abs, view(X, :, free)) < guard * maximum(abs, X)
 end
 
-function _ridge_result(T,b)
+function _ridge_result(T, b)
     result = T.(b)
-    all(isfinite,result) || throw(EstimationError(:overflow,"ridge coefficient overflow"))
-    any(i -> !iszero(b[i]) && iszero(result[i]),eachindex(b)) &&
-        throw(EstimationError(:underflow,"ridge coefficient below working precision"))
-    result
+    all(isfinite, result) || throw(EstimationError(:overflow, "ridge coefficient overflow"))
+    any(i -> !iszero(b[i]) && iszero(result[i]), eachindex(b)) &&
+        throw(EstimationError(:underflow, "ridge coefficient below working precision"))
+    return result
 end
 
-_penalized(ts,opt) = opt.ridge > 0 && (opt.penalize_intercept || any(t->t.kind != :one,ts))
+_penalized(ts, opt) = opt.ridge > 0 && (opt.penalize_intercept || any(t -> t.kind != :one, ts))
 
 # Can this design be weak in *some* choice of column units? Scaling columns to
 # unit length is within sqrt(p) of the best conditioning any scaling can reach
 # (van der Sluis, 1969), so a design that passes here is strong in all of them.
-_maybe_weak(n,p,S,spacing) = p > 1 && (n < p || last(S) <= sqrt(p*spacing)*first(S))
+_maybe_weak(n, p, S, spacing) = p > 1 && (n < p || last(S) <= sqrt(p * spacing) * first(S))
 
 # Binary shifts that bring every column to a length in [1,2) times the
 # longest one's power of two, and finer signals above that, see `_grades`. They
 # are exact, so no regressor changes.
-function _column_shifts(lengths,grades=Int[])
+function _column_shifts(lengths, grades = Int[])
     e = [iszero(v) ? typemin(Int) : exponent(v) for v in lengths]
     top = maximum(e)
-    shifts = [k == typemin(Int) ? 0 : top-k for k in e]
+    shifts = [k == typemin(Int) ? 0 : top - k for k in e]
     isempty(grades) || return shifts .+ grades
-    maximum(shifts) <= 1 ? nothing : shifts
+    return maximum(shifts) <= 1 ? nothing : shifts
 end
 
 # A column of zeros takes no part in any singular vector. The computed vectors hold
 # rounding there, and the column has no length to compare it with. Next to long columns
 # that rounding would look like a regressor of its own.
-_clear_idle!(V,lengths) = (V[iszero.(lengths),:] .= 0; V)
+_clear_idle!(V, lengths) = (V[iszero.(lengths), :] .= 0; V)
 
 # Decide the rank on columns of unit length, as design_report does. Units then
 # cancel, and rounding of the stored regressors moves a singular value by at
@@ -575,95 +599,99 @@ _clear_idle!(V,lengths) = (V[iszero.(lengths),:] .= 0; V)
 # `spacing` is that of the coarsest signal in the design, relative to its size. If the signals are unlike,
 # the limit applies to columns weighted by their spacing, see `_grades`. `moves` is the share of each column
 # of unit length that rounding of the signals can change beyond that, see `_RecordRounding`. `extra` is for all columns alike.
-function _rank_decision(V,S,lengths,spacing; rtol=length(lengths)*spacing, extra=0.0, grades=Int[], moves=Float64[])
+function _rank_decision(V, S, lengths, spacing; rtol = length(lengths) * spacing, extra = 0.0, grades = Int[], moves = Float64[])
     p = length(lengths)
-    W = _unit_columns(V,S,lengths)
-    share = _last_share(V,S,lengths)
+    W = _unit_columns(V, S, lengths)
+    share = _last_share(V, S, lengths)
     isempty(grades) && isempty(moves) &&
-        return (;_rank_decision(_graded_values(W),p,spacing;rtol,extra)...,share)
-    (;_weighted_decision(W,p,spacing,rtol,extra,grades,moves)...,share)
+        return (; _rank_decision(_graded_values(W), p, spacing; rtol, extra)..., share)
+    return (; _weighted_decision(W, p, spacing, rtol, extra, grades, moves)..., share)
 end
-function _unit_columns(V,S,lengths)
+function _unit_columns(V, S, lengths)
     W = Float64.(V) .* transpose(Float64.(S))
-    W ./= [iszero(v) ? 1.0 : Float64(v) for v in lengths]
+    return W ./= [iszero(v) ? 1.0 : Float64(v) for v in lengths]
 end
-function _weighted_decision(W,p,spacing,rtol,extra,grades,moves)
+function _weighted_decision(W, p, spacing, rtol, extra, grades, moves)
     # The largest value of the unweighted columns gives the scale of the limit.
-    size_,total = first(svdvals(W)),norm(W)
-    iszero(size_) && return _rank_decision(Float64[],p,spacing)
-    B = isempty(grades) ? W : ldexp.(W,grades)
-    F = _refinement!(() -> copy(B),copy(B);left=true)
-    tau = rtol*size_
-    doubt = spacing/2*total*(1+rtol)+4p*spacing*tau+extra
-    inner = _possible_ranks(F.values,tau,doubt)
+    size_, total = first(svdvals(W)), norm(W)
+    iszero(size_) && return _rank_decision(Float64[], p, spacing)
+    B = isempty(grades) ? W : ldexp.(W, grades)
+    F = _refinement!(() -> copy(B), copy(B); left = true)
+    tau = rtol * size_
+    doubt = spacing / 2 * total * (1 + rtol) + 4p * spacing * tau + extra
+    inner = _possible_ranks(F.values, tau, doubt)
     range = isempty(moves) ? inner :
-        _moved_ranks(F.values,F.left,isempty(grades) ? moves : ldexp.(moves,grades),tau,doubt)
+        _moved_ranks(F.values, F.left, isempty(grades) ? moves : ldexp.(moves, grades), tau, doubt)
     weakest = length(F.values) < p ? 0.0 : last(F.values)
-    volume = iszero(weakest) ? -Inf : sum(log,F.values)-log(2)*sum(grades)
-    (;rank=count(>(tau),F.values),range,ratio=weakest/size_,volume,share=NaN,inner,rtol=tau/first(F.values),
-      plain=isempty(grades) ? weakest/size_ : length(F.values) < p ? 0.0 : last(_graded_values(copy(W)))/size_)
+    volume = iszero(weakest) ? -Inf : sum(log, F.values) - log(2) * sum(grades)
+    return (;
+        rank = count(>(tau), F.values), range, ratio = weakest / size_, volume, share = NaN, inner, rtol = tau / first(F.values),
+        plain = isempty(grades) ? weakest / size_ : length(F.values) < p ? 0.0 : last(_graded_values(copy(W))) / size_,
+    )
 end
 # Size of the coefficients that form the last column from the others, all of unit length. They are
 # in the last column of the inverse Gram matrix. A singular value of zero counts as a very small one.
-function _last_share(V,S,lengths)
-    least = eps()^4*Float64(first(S))
-    M = Float64.(lengths) .* Float64.(V) ./ transpose(max.(Float64.(S),least))
-    g = M*view(M,size(M,1),:)
-    norm(view(g,1:length(g)-1))/last(g)
+function _last_share(V, S, lengths)
+    least = eps()^4 * Float64(first(S))
+    M = Float64.(lengths) .* Float64.(V) ./ transpose(max.(Float64.(S), least))
+    g = M * view(M, size(M, 1), :)
+    return norm(view(g, 1:(length(g) - 1))) / last(g)
 end
 # `ratio` is the smallest value over the largest, for signals of unlike precision that of the weighted columns, and
 # `plain` that of the columns of unit length. `inner` leaves out what rounding of a removed level, or in products
 # and functions, can do beyond one rounding of each entry. It can be far more than the cutoff, and a selection
 # should not end for that. `level` counts it for all values alike.
-_possible_ranks(S,tau,doubt) = max(1,count(>(tau+doubt),S)):count(>(tau-doubt),S)
-function _rank_decision(S,p,spacing; rtol=p*spacing, extra=0.0, level=0.0)
-    (isempty(S) || iszero(first(S))) && return (;rank=0,range=0:0,ratio=0.0,volume=-Inf,share=NaN,inner=0:0,rtol,plain=0.0)
-    tau = rtol*first(S)
-    u = spacing/2
+_possible_ranks(S, tau, doubt) = max(1, count(>(tau + doubt), S)):count(>(tau - doubt), S)
+function _rank_decision(S, p, spacing; rtol = p * spacing, extra = 0.0, level = 0.0)
+    (isempty(S) || iszero(first(S))) && return (; rank = 0, range = 0:0, ratio = 0.0, volume = -Inf, share = NaN, inner = 0:0, rtol, plain = 0.0)
+    tau = rtol * first(S)
+    u = spacing / 2
     # Rounding of the regressors, then of the refined decomposition, which is
     # relative to each value.
-    doubt = u*norm(S)*(1+rtol) + 8p*u*tau + extra
+    doubt = u * norm(S) * (1 + rtol) + 8p * u * tau + extra
     # The logarithm of the volume that the columns span.
-    volume = length(S) < p ? -Inf : sum(log,S)
-    ratio = length(S) < p ? 0.0 : last(S)/first(S)
-    (;rank=count(>(tau),S),range=_possible_ranks(S,tau,doubt+level),ratio,volume,share=NaN,
-      inner=_possible_ranks(S,tau,doubt),rtol,plain=ratio)
+    volume = length(S) < p ? -Inf : sum(log, S)
+    ratio = length(S) < p ? 0.0 : last(S) / first(S)
+    return (;
+        rank = count(>(tau), S), range = _possible_ranks(S, tau, doubt + level), ratio, volume, share = NaN,
+        inner = _possible_ranks(S, tau, doubt), rtol, plain = ratio,
+    )
 end
 
 # Near underflow rounding is absolute, not relative. It moves a column of unit
 # length by up to floor/length. A dense design only holds rounded products. A
 # factor built row by row has rounded the column again and again, so assume the
 # loss of every subnormal digit.
-_stored_floor(T,n) = ceil(sqrt(n)/2)*Float64(nextfloat(zero(T))) # half of the smallest number is zero
+_stored_floor(T, n) = ceil(sqrt(n) / 2) * Float64(nextfloat(zero(T))) # half of the smallest number is zero
 _factor_floor(T) = Float64(floatmin(T))
 # The lengths are `lengths .* 2.0^shift`. Work with exponents, since a length below the smallest
 # number would otherwise count as a column of zeros.
-_underflow_doubt(lengths,floor,shift=0) = norm(_shares(floor,lengths,shift))
+_underflow_doubt(lengths, floor, shift = 0) = norm(_shares(floor, lengths, shift))
 # `parts` of columns of the given lengths. Rounding can exceed a column, by far if it holds nothing else. The limit
 # only keeps the numbers finite.
-_shares(parts,lengths,shift=0) = _share.(parts,lengths,shift)
-_share(f,v,k) = iszero(v) || iszero(f) ? 0.0 : !isfinite(f) ? 1e100 :
-    min(1e100,ldexp(significand(Float64(f))/significand(Float64(v)),exponent(f)-exponent(v)-k))
+_shares(parts, lengths, shift = 0) = _share.(parts, lengths, shift)
+_share(f, v, k) = iszero(v) || iszero(f) ? 0.0 : !isfinite(f) ? 1.0e100 :
+    min(1.0e100, ldexp(significand(Float64(f)) / significand(Float64(v)), exponent(f) - exponent(v) - k))
 
 # Roundings after that of the record, the same in every column. `floors` is that near the smallest number.
-function _further_doubt(floors,p,T,model_type,online_factor,weighted,grades)
+function _further_doubt(floors, p, T, model_type, online_factor, weighted, grades)
     # The rotations of an online fit have rounded the regressors once more.
-    extra = online_factor ? max(floors,sqrt(p)*Float64(eps(T))/2) : floors
-    extra += _weight_doubt(p,model_type,weighted)
+    extra = online_factor ? max(floors, sqrt(p) * Float64(eps(T)) / 2) : floors
+    extra += _weight_doubt(p, model_type, weighted)
     # Weighted by the spacing, such a rounding is as large in a fine column as that of the coarsest signal.
-    isempty(grades) ? extra : ldexp(extra,maximum(grades))
+    return isempty(grades) ? extra : ldexp(extra, maximum(grades))
 end
 
-_unit_volume(A) = sum(log,_graded_values(Float64.(A) ./ transpose(Float64.(norm.(eachcol(A))))))
+_unit_volume(A) = sum(log, _graded_values(Float64.(A) ./ transpose(Float64.(norm.(eachcol(A))))))
 
 # A design is weak if its condition exceeds the inverse square root of the spacing. Among unlike signals
 # that has to hold for the coarsest one in weighted columns and for the finest one in plain ones.
-function _rank_warnings(decision,p,spacing,finest=spacing)
+function _rank_warnings(decision, p, spacing, finest = spacing)
     w = Symbol[]
-    decision.rank < p && push!(w,:rank_deficient)
-    length(decision.range) > 1 && push!(w,:rank_ambiguous)
-    decision.rank == p > 1 && (decision.ratio < sqrt(spacing) || decision.plain < sqrt(finest)) && push!(w,:ill_conditioned)
-    w
+    decision.rank < p && push!(w, :rank_deficient)
+    length(decision.range) > 1 && push!(w, :rank_ambiguous)
+    decision.rank == p > 1 && (decision.ratio < sqrt(spacing) || decision.plain < sqrt(finest)) && push!(w, :ill_conditioned)
+    return w
 end
 
 # b is a least-squares solution in shifted columns and V spans the retained
@@ -678,44 +706,44 @@ end
 # Without a residual only the rounding of the coefficients is left. `left` is the norm of the
 # residual if a correction pass has found it. This is a function of its own, since closures over
 # variables of `_solve` would cost it its types and the first fit of a session its speed.
-function _least_norm(A,rotation,z,left,b,V,shifts,lengths,spacing)
-    turned(d) = isnothing(rotation) ? d : Float64.(rotation)*d
-    residual = isnothing(left) ? norm(z-A*turned(Float64.(b))) : left
-    limit = 0.01residual+2spacing*sum(abs.(b) .* lengths)
-    _least_norm(b,V,shifts,lengths,spacing,d -> norm(A*turned(d)),limit)
+function _least_norm(A, rotation, z, left, b, V, shifts, lengths, spacing)
+    turned(d) = isnothing(rotation) ? d : Float64.(rotation) * d
+    residual = isnothing(left) ? norm(z - A * turned(Float64.(b))) : left
+    limit = 0.01residual + 2spacing * sum(abs.(b) .* lengths)
+    return _least_norm(b, V, shifts, lengths, spacing, d -> norm(A * turned(d)), limit)
 end
-function _least_norm(b,V,shifts,lengths,spacing,moved,limit)
-    p,r = size(V)
+function _least_norm(b, V, shifts, lengths, spacing, moved, limit)
+    p, r = size(V)
     r == 0 && return zero(b)
     # A column of zeros is a null direction of its own. Mixed with the others it
     # takes any step at no cost, and the rest of the mixture spoils the fit.
-    live = findall(!iszero,lengths)
+    live = findall(!iszero, lengths)
     k = length(live)
     k <= r && return b
-    N = zeros(p,k-r)
-    N[live,:] = (qr(Float64.(V[live,:])).Q*Matrix{Float64}(I,k,k))[:,r+1:k]
+    N = zeros(p, k - r)
+    N[live, :] = (qr(Float64.(V[live, :])).Q * Matrix{Float64}(I, k, k))[:, (r + 1):k]
     # An exact zero of the null space must stay zero under extreme units.
-    N[abs.(N) .<= 8p*spacing] .= 0
+    N[abs.(N) .<= 8p * spacing] .= 0
     W = maximum(shifts) > 400 ? BigFloat : Float64
     W === BigFloat && _check_extended_precision()
-    physical = _null_step(W.(b),W.(N),ldexp.(one(W),shifts))
-    harmless(c) = moved(Float64.(c-b))+spacing*Float64(norm(c .* lengths)) <= limit
+    physical = _null_step(W.(b), W.(N), ldexp.(one(W), shifts))
+    harmless(c) = moved(Float64.(c - b)) + spacing * Float64(norm(c .* lengths)) <= limit
     # A long step means that the physical split rests on entries of N close
     # to rounding. Its error would reach the fitted values. Use the split of
     # least norm in unit-length columns, whose step is always short.
-    maximum(abs,physical-b) <= 16p*maximum(abs,b) && harmless(physical) && return eltype(b).(physical)
-    unit = _null_step(Float64.(b),N,Float64.(lengths))
-    harmless(unit) ? eltype(b).(unit) : b
+    maximum(abs, physical - b) <= 16p * maximum(abs, b) && harmless(physical) && return eltype(b).(physical)
+    unit = _null_step(Float64.(b), N, Float64.(lengths))
+    return harmless(unit) ? eltype(b).(unit) : b
 end
 # Rows of very different size need a sorted, pivoted QR. The second pass
 # recovers coefficients that the first one leaves by cancellation.
-function _null_step(c,N,D)
-    order = sortperm(D;rev=true)
-    F = qr((D .* N)[order,:],ColumnNorm())
+function _null_step(c, N, D)
+    order = sortperm(D; rev = true)
+    F = qr((D .* N)[order, :], ColumnNorm())
     for _ in 1:2
-        c -= N*(F\(D .* c)[order])
+        c -= N * (F \ (D .* c)[order])
     end
-    c
+    return c
 end
 
 # Minimize ||B*c-z||^2 + ||w.*c||^2, where B = U*S*V' has columns of the given lengths
@@ -730,88 +758,88 @@ end
 # system solves for a, and x then follows from the penalty alone.
 # The system covers the live columns only. `rtol` is the limit of the rank decision,
 # which counts all columns. Both have to agree on what is lost.
-function _ridge_system(S,V,lengths,decision,ex,penalty,ridge,spacing,rtol,grades=Int[])
-    powers = -1 .* ex .* ones(Int,length(penalty))
+function _ridge_system(S, V, lengths, decision, ex, penalty, ridge, spacing, rtol, grades = Int[])
+    powers = -1 .* ex .* ones(Int, length(penalty))
     # Weights further apart than this can underflow against each other.
-    extreme = !all(k -> abs(k) <= 400,powers) || maximum(powers)-minimum(powers) > 40
+    extreme = !all(k -> abs(k) <= 400, powers) || maximum(powers) - minimum(powers) > 40
     extreme && _check_extended_precision()
-    _ridge_system(extreme ? BigFloat : Float64,S,V,lengths,decision,powers,penalty,ridge,spacing,rtol,grades)
+    return _ridge_system(extreme ? BigFloat : Float64, S, V, lengths, decision, powers, penalty, ridge, spacing, rtol, grades)
 end
-function _ridge_system(::Type{W},S,V,lengths,decision,powers,penalty,ridge,spacing,rtol,grades) where W
+function _ridge_system(::Type{W}, S, V, lengths, decision, powers, penalty, ridge, spacing, rtol, grades) where {W}
     p = length(penalty)
     lengths = Float64.(lengths)
-    w = [iszero(v) ? zero(W) : ldexp(sqrt(W(ridge)),k)/l for (v,k,l) in zip(penalty,powers,lengths)]
+    w = [iszero(v) ? zero(W) : ldexp(sqrt(W(ridge)), k) / l for (v, k, l) in zip(penalty, powers, lengths)]
     B = Float64.(S) .* transpose(Float64.(V)) ./ transpose(lengths)
-    F = _svd(transpose(B);full=true)
-    values = [F.S;zeros(p-length(F.S))]
+    F = _svd(transpose(B); full = true)
+    values = [F.S;zeros(p - length(F.S))]
     # A direction of doubtful rank does no harm once the penalty outweighs it. What rounding of a level or in a product
     # could do changes the warnings, not the gains, so `inner` decides.
     kept = count(1:p) do i
-        i <= decision.rank || (i <= last(decision.inner) && values[i] < norm(w .* view(F.U,:,i)))
+        i <= decision.rank || (i <= last(decision.inner) && values[i] < norm(w .* view(F.U, :, i)))
     end
-    N,G,rows,pivots,ratio,plain = zeros(W,p,0),nothing,Int[],Int[],1.0,1.0
-    null = zeros(p,0)
+    N, G, rows, pivots, ratio, plain = zeros(W, p, 0), nothing, Int[], Int[], 1.0, 1.0
+    null = zeros(p, 0)
     base = w
     if kept < p
         # A penalty below the rounding of the data cannot choose between solutions.
         # Left alone it would ask for huge coefficients that cancel in exact arithmetic only.
-        base = [iszero(v) ? v : max(v,W(spacing)/2) for v in w]
+        base = [iszero(v) ? v : max(v, W(spacing) / 2) for v in w]
         # Accept what the rank decision calls dependent, never a direction it kept. Two sensors
         # alone have a slightly larger singular value than the whole design. Without the
         # margin a pair at the limit is missed, and unrelated columns take part.
-        cut = min(max(rtol*first(values),1.1*values[kept+1]),kept == 0 ? Inf : prevfloat(values[kept]))
-        null = _light_null(B,base,p-kept,max(cut,values[kept+1]))
+        cut = min(max(rtol * first(values), 1.1 * values[kept + 1]), kept == 0 ? Inf : prevfloat(values[kept]))
+        null = _light_null(B, base, p - kept, max(cut, values[kept + 1]))
         N = null
-        B -= (B*N)*transpose(N)
-        pivots = qr(Matrix(transpose(base .* N)),ColumnNorm()).p[1:p-kept]
-        N = W.(N)/W.(N[pivots,:])
+        B -= (B * N) * transpose(N)
+        pivots = qr(Matrix(transpose(base .* N)), ColumnNorm()).p[1:(p - kept)]
+        N = W.(N) / W.(N[pivots, :])
         N ./= transpose([norm(c) for c in eachcol(base .* N)])
-        rows = sortperm([maximum(abs,r) for r in eachrow(base .* N)];rev=true)
-        G = qr((base .* N)[rows,:],ColumnNorm())
+        rows = sortperm([maximum(abs, r) for r in eachrow(base .* N)]; rev = true)
+        G = qr((base .* N)[rows, :], ColumnNorm())
     else
         full = [B;Matrix(Diagonal(w))]
         full = Float64.(full ./ transpose([norm(c) for c in eachcol(full)]))
         spectrum = svdvals(full)
-        ratio = plain = last(spectrum)/first(spectrum)
-        isempty(grades) || (ratio = last(_graded_values(ldexp.(full,transpose(grades))))/first(spectrum))
+        ratio = plain = last(spectrum) / first(spectrum)
+        isempty(grades) || (ratio = last(_graded_values(ldexp.(full, transpose(grades)))) / first(spectrum))
     end
-    free = findfirst(iszero,penalty)
-    costly = findall(!iszero,penalty)
-    js = setdiff(costly,pivots)
-    q = isnothing(free) ? zeros(W,size(B,1)) : W.(B[:,free])
+    free = findfirst(iszero, penalty)
+    costly = findall(!iszero, penalty)
+    js = setdiff(costly, pivots)
+    q = isnothing(free) ? zeros(W, size(B, 1)) : W.(B[:, free])
     a = norm(q)
-    isnothing(free) || iszero(a) && throw(EstimationError(:unidentified,"empty unpenalized column"))
-    M = W.(B[:,js])
+    isnothing(free) || iszero(a) && throw(EstimationError(:unidentified, "empty unpenalized column"))
+    M = W.(B[:, js])
     isnothing(free) || (q ./= a)
-    means = transpose(M)*q
-    M -= q*transpose(means)
-    K = [M zeros(W,size(M,1),p-kept); Matrix(Diagonal(base))[costly,js] (base .* N)[costly,:]]
+    means = transpose(M) * q
+    M -= q * transpose(means)
+    K = [M zeros(W, size(M, 1), p - kept); Matrix(Diagonal(base))[costly, js] (base .* N)[costly, :]]
     scale = [norm(c) for c in eachcol(K)]
     K ./= transpose(scale)
-    order = sortperm([maximum(abs,r) for r in eachrow(K)];rev=true)
-    (;B,w,base,null,lengths,free,costly,js,q,a,means,scale,order,F=qr(K[order,:],ColumnNorm()),N,G,rows,ratio,plain)
+    order = sortperm([maximum(abs, r) for r in eachrow(K)]; rev = true)
+    return (; B, w, base, null, lengths, free, costly, js, q, a, means, scale, order, F = qr(K[order, :], ColumnNorm()), N, G, rows, ratio, plain)
 end
 # t = U'*(z-B*c). Return the minimizer, starting from c.
-function _ridge_step(K,t,c)
+function _ridge_step(K, t, c)
     W = eltype(K.w)
-    c,t = W.(c),W.(t)
+    c, t = W.(c), W.(t)
     u = c .* K.lengths
-    response = dot(K.q,t)
+    response = dot(K.q, t)
     # The exact weights here let the correction undo the lower limit of `base`.
-    rhs = [t-response*K.q; -(K.w .* u)[K.costly]]
-    x = UpperTriangular(K.F.R) \ (K.F.Q'*rhs[K.order])[1:length(K.scale)]
+    rhs = [t - response * K.q; -(K.w .* u)[K.costly]]
+    x = UpperTriangular(K.F.R) \ (K.F.Q' * rhs[K.order])[1:length(K.scale)]
     x = (x[invperm(K.F.p)] ./ K.scale)[1:length(K.js)]
     step = zero(u)
     step[K.js] = x
-    isnothing(K.free) || (step[K.free] = (response-dot(K.means,x))/K.a)
+    isnothing(K.free) || (step[K.free] = (response - dot(K.means, x)) / K.a)
     # The joint system knows the rest only to eps/w, too little for the data.
     # Solve for it again, relative to its own penalty.
     if !isnothing(K.G)
         for _ in 1:2
-            step -= K.N*(K.G \ (K.base .* (u+step))[K.rows])
+            step -= K.N * (K.G \ (K.base .* (u + step))[K.rows])
         end
     end
-    c + step ./ K.lengths
+    return c + step ./ K.lengths
 end
 
 # Orthonormal N whose d columns B maps to at most `cut`. A singular vector of a
@@ -819,27 +847,27 @@ end
 # larger, the minimizer trades that entry against a step of 1e16, which the regressors
 # do not ignore. So add the columns from the lightest penalty to the heaviest and take
 # each direction as soon as it appears. It is then exactly zero on all heavier columns.
-function _light_null(B,w,d,cut)
+function _light_null(B, w, d, cut)
     p = length(w)
     order = sortperm(w)
     # A further column never lowers this count (interlacing), so bisection works.
-    lost(m) = m-count(>(cut),svdvals(B[:,order[1:m]]))
-    N = zeros(p,d)
+    lost(m) = m - count(>(cut), svdvals(B[:, order[1:m]]))
+    N = zeros(p, d)
     m = 0
     for k in 1:d
-        lo,hi = m+1,p-d+k
+        lo, hi = m + 1, p - d + k
         while lo < hi
-            mid = (lo+hi)÷2
-            lost(mid) >= k ? (hi = mid) : (lo = mid+1)
+            mid = (lo + hi) ÷ 2
+            lost(mid) >= k ? (hi = mid) : (lo = mid + 1)
         end
         m = lo
         light = order[1:m]
-        Q = _svd(B[:,light];full=true).V[:,m-k+1:m]
+        Q = _svd(B[:, light]; full = true).V[:, (m - k + 1):m]
         # Remove the directions already found.
-        old = N[light,1:k-1]
-        N[light,k] = _svd(Q-old*(transpose(old)*Q)).U[:,1]
+        old = N[light, 1:(k - 1)]
+        N[light, k] = _svd(Q - old * (transpose(old) * Q)).U[:, 1]
     end
-    N
+    return N
 end
 
 # The rank is that of the design before ridge, with columns of unit length.
@@ -848,36 +876,38 @@ end
 #
 # `spacings` are those of the signals in each term, if a record is coarser than the design, and `rounding`
 # is what their rounding does to each column beyond that, see `_RecordRounding`.
-function _solve(X,y,ts,opt::LeastSquares; online_factor=false, replay=nothing, model_type=eltype(X), wide=nothing,
-                weighted=false, spacings=nothing, rounding=nothing)
+function _solve(
+        X, y, ts, opt::LeastSquares; online_factor = false, replay = nothing, model_type = eltype(X), wide = nothing,
+        weighted = false, spacings = nothing, rounding = nothing
+    )
     T = eltype(X)
-    n,p = size(X)
-    p==0 && return T[],0,Inf,(;rank=0,range=0:0,ratio=0.0,volume=0.0,share=NaN,inner=0:0,rtol=0.0,plain=0.0)
-    spacing,grades = _design_spacing(model_type,spacings),_grades(model_type,spacings)
-    A,ex = _ls_operand(X)
-    z,ey = _ls_operand(y)
+    n, p = size(X)
+    p == 0 && return T[], 0, Inf, (; rank = 0, range = 0:0, ratio = 0.0, volume = 0.0, share = NaN, inner = 0:0, rtol = 0.0, plain = 0.0)
+    spacing, grades = _design_spacing(model_type, spacings), _grades(model_type, spacings)
+    A, ex = _ls_operand(X)
+    z, ey = _ls_operand(y)
     xpower = isnothing(replay) ? 0 : replay.powers[1]
     ex += xpower
     isnothing(replay) || (ey += replay.powers[2])
-    penalized,imbalanced = _penalized(ts,opt),false
+    penalized, imbalanced = _penalized(ts, opt), false
     if penalized
         weight = T(sqrt(opt.ridge))
-        isfinite(model_type(weight)) || throw(EstimationError(:overflow,"ridge weight above working range"))
-        iszero(model_type(weight)) && throw(EstimationError(:underflow,"ridge weight below working range"))
-        penalty = T[(!opt.penalize_intercept && t.kind==:one) ? 0 : weight for t in ts]
-        peaks = isnothing(replay) || isnothing(replay.ranges) ? X : _block_peaks(model_type,replay.ranges)
-        imbalanced = _ridge_imbalance(peaks,penalty,_record_penalty(model_type(weight),replay))
+        isfinite(model_type(weight)) || throw(EstimationError(:overflow, "ridge weight above working range"))
+        iszero(model_type(weight)) && throw(EstimationError(:underflow, "ridge weight below working range"))
+        penalty = T[(!opt.penalize_intercept && t.kind == :one) ? 0 : weight for t in ts]
+        peaks = isnothing(replay) || isnothing(replay.ranges) ? X : _block_peaks(model_type, replay.ranges)
+        imbalanced = _ridge_imbalance(peaks, penalty, _record_penalty(model_type(weight), replay))
     end
     values = svdvals(A)
     rotation = refined = first_svd = shifts = nothing
     lengths, stored, factor = T[], 0.0, 0.0
-    compressed = !isnothing(replay) && _compressed(X,replay.ds,replay.w)
+    compressed = !isnothing(replay) && _compressed(X, replay.ds, replay.w)
     largest = first(values)
-    rows = isnothing(replay) ? n : sum(d -> length(d)-replay.w,replay.ds)
+    rows = isnothing(replay) ? n : sum(d -> length(d) - replay.w, replay.ds)
     # Near underflow rounding is absolute, and it can decide the rank of a strong design too. No
     # column is shorter than the smallest singular value.
-    suspect = _maybe_weak(n,p,values,spacing) ||
-        p > 1 && ldexp(Float64(last(values)),ex)*sqrt(eps(model_type)) < _stored_floor(model_type,rows)
+    suspect = _maybe_weak(n, p, values, spacing) ||
+        p > 1 && ldexp(Float64(last(values)), ex) * sqrt(eps(model_type)) < _stored_floor(model_type, rows)
     # An SVD of columns of very different length rounds the short ones.
     uneven = opt.method === :svd && p > 1 && !isnothing(_column_shifts(norm.(eachcol(A))))
     if suspect || uneven || imbalanced
@@ -885,32 +915,32 @@ function _solve(X,y,ts,opt::LeastSquares; online_factor=false, replay=nothing, m
         # columns of similar length, with the penalty in the same columns.
         suspect = true
         lengths = norm.(eachcol(A))
-        stored = _underflow_doubt(lengths,_stored_floor(model_type,rows),ex)
+        stored = _underflow_doubt(lengths, _stored_floor(model_type, rows), ex)
         if online_factor || compressed
             # A lift for record weights also scales rows that are already rounded.
             lift = isnothing(replay) ? 0 : first(_weight_exponents(replay.weighting))
-            factor = _underflow_doubt(lengths,_factor_floor(T),ex-xpower-lift)
+            factor = _underflow_doubt(lengths, _factor_floor(T), ex - xpower - lift)
         end
-        shifts = _column_shifts(lengths,grades)
+        shifts = _column_shifts(lengths, grades)
         if !isnothing(shifts)
-            A = ldexp.(A,transpose(shifts))
-            lengths = ldexp.(lengths,shifts)
+            A = ldexp.(A, transpose(shifts))
+            lengths = ldexp.(lengths, shifts)
             ex = ex .- shifts
         end
         first_svd = _svd(A)
         values = first_svd.S
     end
     # Noise can make equal columns of a factor look independent.
-    if _weak_direction(A,values) || (compressed && factor > eps(T))
+    if _weak_direction(A, values) || (compressed && factor > eps(T))
         # The widened ridge factor already represents every original
         # Float32 row in Float64. Its compact buffer is not a replay panel.
         if !compressed || T !== model_type
-            refined = _refined_svd(A,first_svd)
+            refined = _refined_svd(A, first_svd)
         else
             rotation = first_svd.Vt
-            kx,ky = _weight_exponents(replay.weighting)
-            _replay_ls!(X,replay,rotation,ex .+ kx,ey+ky)
-            A,z = X,y
+            kx, ky = _weight_exponents(replay.weighting)
+            _replay_ls!(X, replay, rotation, ex .+ kx, ey + ky)
+            A, z = X, y
             refined = _refinement(A)
         end
         values = refined.values
@@ -918,38 +948,42 @@ function _solve(X,y,ts,opt::LeastSquares; online_factor=false, replay=nothing, m
     # A row-compressed QR factor has the same singular values as its original
     # design. Keep the physical model precision for both cutoffs and
     # for the QR/SVD choice even when the working factor was widened.
-    decision = (;rank=count(>(p*spacing*first(values)),values),
-                 range=p:p,ratio=1.0,volume=NaN,share=NaN,inner=p:p,rtol=p*spacing,plain=1.0)
+    decision = (;
+        rank = count(>(p * spacing * first(values)), values),
+        range = p:p, ratio = 1.0, volume = NaN, share = NaN, inner = p:p, rtol = p * spacing, plain = 1.0,
+    )
     basis = sharp = nothing
     if suspect
         # A replay has returned to the original rows. The factor is all there
         # is for an online fit and for a widened ridge factor.
-        extra = _further_doubt(online_factor || T !== model_type ? max(stored,factor) : stored,p,T,model_type,online_factor,weighted,grades)
+        extra = _further_doubt(online_factor || T !== model_type ? max(stored, factor) : stored, p, T, model_type, online_factor, weighted, grades)
         G = isnothing(refined) ? first_svd : refined
-        basis = _clear_idle!(isnothing(rotation) ? Matrix(G.V) : rotation'*G.V,lengths)
+        basis = _clear_idle!(isnothing(rotation) ? Matrix(G.V) : rotation' * G.V, lengths)
         sharp = isnothing(refined) ? basis :
-            _clear_idle!(isnothing(rotation) ? refined.basis : rotation'*refined.basis,lengths)
+            _clear_idle!(isnothing(rotation) ? refined.basis : rotation' * refined.basis, lengths)
         moves = Float64[]
         if !isnothing(rounding)
-            units = svdvals(_unit_columns(sharp,values,lengths))
-            moves = _asked_moves(rounding,units,p*spacing*first(units),lengths,ex,grades)
+            units = svdvals(_unit_columns(sharp, values, lengths))
+            moves = _asked_moves(rounding, units, p * spacing * first(units), lengths, ex, grades)
         end
-        decision = _rank_decision(sharp,values,lengths,spacing;extra,grades,moves)
+        decision = _rank_decision(sharp, values, lengths, spacing; extra, grades, moves)
     elseif decision.rank < p
-        decision = (;decision...,range=decision.rank:decision.rank,ratio=0.0,inner=decision.rank:decision.rank,plain=0.0)
+        decision = (; decision..., range = decision.rank:decision.rank, ratio = 0.0, inner = decision.rank:decision.rank, plain = 0.0)
     elseif !isnothing(rounding)
         # A strong design can still lose a rank to the rounding of a level or in a function. The columns as they
         # are give a lower limit for the smallest value of columns of unit length, which often is enough.
         unshifted = norm.(eachcol(A))
-        lowest = Float64(last(values))/Float64(maximum(unshifted))
-        if p > 1 && _asked(rounding,lowest,p*spacing*sqrt(p),unshifted,ex,grades)
+        lowest = Float64(last(values)) / Float64(maximum(unshifted))
+        if p > 1 && _asked(rounding, lowest, p * spacing * sqrt(p), unshifted, ex, grades)
             R = qr(A).R
             units = svdvals(Float64.(R) ./ transpose(Float64.(unshifted)))
-            moves = _asked_moves(rounding,units,p*spacing*first(units),unshifted,ex,grades)
+            moves = _asked_moves(rounding, units, p * spacing * first(units), unshifted, ex, grades)
             if !isempty(moves)
                 G = _svd(R)
-                decision = _rank_decision(Matrix(G.V),G.S,unshifted,spacing;grades,moves,
-                                          extra=_further_doubt(0.0,p,T,model_type,online_factor,weighted,grades))
+                decision = _rank_decision(
+                    Matrix(G.V), G.S, unshifted, spacing; grades, moves,
+                    extra = _further_doubt(0.0, p, T, model_type, online_factor, weighted, grades)
+                )
             end
         end
     end
@@ -957,15 +991,15 @@ function _solve(X,y,ts,opt::LeastSquares; online_factor=false, replay=nothing, m
     condition = if rank < p
         Inf
     elseif isnothing(shifts)
-        Float64(first(values)/last(values))
+        Float64(first(values) / last(values))
     else
         # The smallest physical singular value is the reciprocal norm of the
         # inverse, which the shifted factors give without cancellation.
-        inverse = ldexp.(Float64.(sharp),shifts) ./ transpose(Float64.(values))
-        all(isfinite,inverse) ? min(floatmax(Float64),Float64(largest)*opnorm(inverse)) : floatmax(Float64)
+        inverse = ldexp.(Float64.(sharp), shifts) ./ transpose(Float64.(values))
+        all(isfinite, inverse) ? min(floatmax(Float64), Float64(largest) * opnorm(inverse)) : floatmax(Float64)
     end
     # A single column of zeros. The penalty alone decides, so it asks for zero.
-    penalized && rank < p && !suspect && return zeros(T,p),rank,condition,decision
+    penalized && rank < p && !suspect && return zeros(T, p), rank, condition, decision
     # A design that is weak for its records and not for its own numbers has not been refined.
     faint = spacing > eps(model_type) && decision.ratio < sqrt(spacing)
     if penalized && (imbalanced || rank < p || !isnothing(refined) || faint || (opt.method === :svd && suspect))
@@ -974,92 +1008,92 @@ function _solve(X,y,ts,opt::LeastSquares; online_factor=false, replay=nothing, m
         # penalty then settles the wrong direction.
         if T === Float32
             G = _svd(Float64.(A))
-            basis = _clear_idle!(Matrix(G.V),lengths)
+            basis = _clear_idle!(Matrix(G.V), lengths)
         end
         # The penalty alone decides about a column of zeros, so it asks for zero.
-        live = findall(!iszero,lengths)
-        isempty(live) && return zeros(T,p),rank,condition,decision
-        powers = (ex .* ones(Int,p))[live]
+        live = findall(!iszero, lengths)
+        isempty(live) && return zeros(T, p), rank, condition, decision
+        powers = (ex .* ones(Int, p))[live]
         # Unit length for the coarsest columns, and the weights of the rank decision for finer ones.
-        units = isempty(grades) ? lengths : ldexp.(lengths,-grades)
-        K = _ridge_system(G.S,basis[live,:],units[live],decision,powers,penalty[live],opt.ridge,spacing,decision.rtol,isempty(grades) ? grades : grades[live])
-        first_fit = _ridge_step(K,G.U'*z,zeros(T,length(live)))
+        units = isempty(grades) ? lengths : ldexp.(lengths, -grades)
+        K = _ridge_system(G.S, basis[live, :], units[live], decision, powers, penalty[live], opt.ridge, spacing, decision.rtol, isempty(grades) ? grades : grades[live])
+        first_fit = _ridge_step(K, G.U' * z, zeros(T, length(live)))
         # Directions taken out must not enter the residual, or the other terms would
         # fit what they add.
         u = first_fit .* K.lengths
-        kept = T.((u-K.null*(transpose(K.null)*u)) ./ K.lengths)
-        c = zeros(T,p)
+        kept = T.((u - K.null * (transpose(K.null) * u)) ./ K.lengths)
+        c = zeros(T, p)
         c[live] = kept
         # One correction from the residual of the original rows.
         if compressed && T === model_type
-            kx,ky = _weight_exponents(replay.weighting)
-            _replay_ls!(X,replay,rotation,ex .+ kx,ey+ky,c)
+            kx, ky = _weight_exponents(replay.weighting)
+            _replay_ls!(X, replay, rotation, ex .+ kx, ey + ky, c)
             r = y
         else
-            r = _ls_residual!(similar(z),A,z,c)
+            r = _ls_residual!(similar(z), A, z, c)
         end
         # Go on from the first fit itself. Without its dropped part a copy in a tiny
         # unit would hold a share that its penalty then has to cancel exactly.
-        step = _ridge_step(K,G.U'*r+K.B*(kept .* K.lengths-u),first_fit)
+        step = _ridge_step(K, G.U' * r + K.B * (kept .* K.lengths - u), first_fit)
         # A steady channel beside a constant has the coefficient zero. Extended precision
         # leaves a residue that explains nothing, and its underflow is no loss.
         share = abs.(step .* K.lengths)
-        step[(share .<= eps(model_type)*maximum(share)) .& iszero.(model_type.(ldexp.(step,ey .- powers)))] .= 0
-        coefficients = _ls_restore.(step,ey .- powers)
-        b = zeros(eltype(coefficients),p)
+        step[(share .<= eps(model_type) * maximum(share)) .& iszero.(model_type.(ldexp.(step, ey .- powers)))] .= 0
+        coefficients = _ls_restore.(step, ey .- powers)
+        b = zeros(eltype(coefficients), p)
         b[live] = coefficients
         # The penalty may settle the weak directions of the design.
-        rank == p && (decision = (;decision...,ratio=K.ratio,plain=K.plain))
-        return _ridge_result(T,b),rank,condition,decision
+        rank == p && (decision = (; decision..., ratio = K.ratio, plain = K.plain))
+        return _ridge_result(T, b), rank, condition, decision
     elseif penalized
         # A strong design in columns of unit length. QR treats every column
         # relative to its own length, so the physical ones will do.
-        A,ex = iszero(xpower) ? _ls_operand([X;Diagonal(penalty)]) :
-               _record_augmented(X,xpower,penalty,replay)
-        z = [z;zeros(T,p)]
+        A, ex = iszero(xpower) ? _ls_operand([X;Diagonal(penalty)]) :
+            _record_augmented(X, xpower, penalty, replay)
+        z = [z;zeros(T, p)]
     end
     # Columns that hold no data take no part in the choice of the solver.
-    live = online_factor && !penalized ? (isempty(lengths) ? (1:p) : findall(!iszero,lengths)) : 1:0
+    live = online_factor && !penalized ? (isempty(lengths) ? (1:p) : findall(!iszero, lengths)) : 1:0
     if !isempty(live) && rank == length(live)
-        b = zeros(T,p)
-        b[live] = _triangular_solution(view(A,:,live),z)
-        all(==(ey),ex) || (b .= _ls_restore.(b,ey .- ex))
-        all(isfinite,b) || throw(EstimationError(:overflow,"coefficient overflow, rescale the signals"))
-        return b,rank,condition,decision
+        b = zeros(T, p)
+        b[live] = _triangular_solution(view(A, :, live), z)
+        all(==(ey), ex) || (b .= _ls_restore.(b, ey .- ex))
+        all(isfinite, b) || throw(EstimationError(:overflow, "coefficient overflow, rescale the signals"))
+        return b, rank, condition, decision
     end
     usesvd = opt.method == :svd || rank < p ||
-        (opt.method == :auto && !penalized && first(values)/last(values) > inv(sqrt(eps(model_type))))
+        (opt.method == :auto && !penalized && first(values) / last(values) > inv(sqrt(eps(model_type))))
     score = !isnothing(wide) && T === Float32 && !penalized && !usesvd && isnothing(refined) &&
-            iszero(ex) && iszero(ey) && A === X && z === y &&
-            _weight_exponents(replay.weighting) == (0,0) && _score_range(wide)
+        iszero(ex) && iszero(ey) && A === X && z === y &&
+        _weight_exponents(replay.weighting) == (0, 0) && _score_range(wide)
     if usesvd
         F = !isnothing(refined) ? refined : suspect ? first_svd : _refined_svd(A)
         a = F.U' * z
         for i in eachindex(a)
-            a[i] = i <= rank ? a[i]/F.S[i] : zero(T)
+            a[i] = i <= rank ? a[i] / F.S[i] : zero(T)
         end
-        b = F.V*a
-    elseif penalized && T === Float32 && n > p && n+p >= 4 && isnothing(refined) &&
-           isnothing(replay) && !online_factor && iszero(ex) && iszero(ey)
-        b = _ridge_qr32!(A,z,X,y,penalty,opt.ridge)
+        b = F.V * a
+    elseif penalized && T === Float32 && n > p && n + p >= 4 && isnothing(refined) &&
+            isnothing(replay) && !online_factor && iszero(ex) && iszero(ey)
+        b = _ridge_qr32!(A, z, X, y, penalty, opt.ridge)
     elseif !penalized && !isnothing(refined)
         # A rank-revealing QR may declare a different rank a second time.
         # Rotate into the validated basis and solve the full triangular
         # system there when the caller explicitly requests QR.
-        B = _rotate_design!(similar(A),A,refined.Vt)
+        B = _rotate_design!(similar(A), A, refined.Vt)
         G = qr!(B)
         b = refined.V * (G.R \ (G.Q' * z)[1:p])
     elseif score
-        b = _score_solve(replay,wide)
+        b = _score_solve(replay, wide)
     else
         G = qr(A, ColumnNorm())
-        b = penalized ? _full_solve!(G,copy(z)) : G \ z
+        b = penalized ? _full_solve!(G, copy(z)) : G \ z
     end
     isnothing(rotation) || (b = rotation' * b)
     # A compressed Float64 fit that lost a direction spends a pass on it only if the
     # directions it kept are weak too. An exact copy or an idle input alone needs none.
     correctable = rank == p || !compressed ||
-        (rank > 1 && (T === Float32 || _weak_direction(A,view(values,1:rank))))
+        (rank > 1 && (T === Float32 || _weak_direction(A, view(values, 1:rank))))
     left = nothing # residual norm
     if !score && !penalized && correctable && (!isnothing(refined) || (T === Float32 && !online_factor))
         # One correction also helps single precision on well-conditioned
@@ -1067,16 +1101,16 @@ function _solve(X,y,ts,opt::LeastSquares; online_factor=false, replay=nothing, m
         # changes on replay, so the same left factors still apply.
         for _ in 1:_LS_PASSES
             if !compressed
-                r = _ls_residual!(similar(z),A,z,b)
+                r = _ls_residual!(similar(z), A, z, b)
             else
-                kx,ky = _weight_exponents(replay.weighting)
-                _replay_ls!(X,replay,rotation,ex .+ kx,ey+ky,b)
+                kx, ky = _weight_exponents(replay.weighting)
+                _replay_ls!(X, replay, rotation, ex .+ kx, ey + ky, b)
                 r = y
             end
             left = norm(r)
             correction = if usesvd
                 # A direction that the data cannot separate stays out.
-                F.V[:,1:rank] * ((F.U' * r) ./ F.S)[1:rank]
+                F.V[:, 1:rank] * ((F.U' * r) ./ F.S)[1:rank]
             elseif !isnothing(refined)
                 refined.V * (G.R \ (G.Q' * r)[1:p])
             else
@@ -1084,68 +1118,74 @@ function _solve(X,y,ts,opt::LeastSquares; online_factor=false, replay=nothing, m
             end
             isnothing(rotation) || (correction = rotation' * correction)
             b .+= correction
-            _ls_settled(correction,b) && break
+            _ls_settled(correction, b) && break
         end
     end
     # The rows of an idle input can be so light that its share of the response is only
     # rounding. A copy in a tiny unit gets its small share in the next step.
-    online_factor && !penalized && suspect && (b[abs.(b) .* lengths .<= p*eps(T)*norm(z)] .= 0)
+    online_factor && !penalized && suspect && (b[abs.(b) .* lengths .<= p * eps(T) * norm(z)] .= 0)
     if !penalized && !isnothing(shifts) && rank < p
-        b = _least_norm(A,rotation,z,left,b,view(basis,:,1:rank),shifts,lengths,isempty(grades) ? spacing : Float64(eps(T)))
+        b = _least_norm(A, rotation, z, left, b, view(basis, :, 1:rank), shifts, lengths, isempty(grades) ? spacing : Float64(eps(T)))
     end
     # The solution of least norm gives an input that never moved no share.
     suspect && (b[iszero.(lengths)] .= 0)
-    all(==(ey),ex) || (b .= _ls_restore.(b,ey .- ex))
-    all(isfinite,b) || throw(EstimationError(:overflow,"coefficient overflow, rescale the signals"))
-    b,rank,condition,decision
+    all(==(ey), ex) || (b .= _ls_restore.(b, ey .- ex))
+    all(isfinite, b) || throw(EstimationError(:overflow, "coefficient overflow, rescale the signals"))
+    return b, rank, condition, decision
 end
 
-function _estimate(X,y,ts,opt::LeastSquares; online_factor=false, replay=nothing, model_type=eltype(X), wide=nothing,
-                   weighted=false, spacings=nothing, rounding=nothing)
-    b,r,c,decision = _solve(X,y,ts,opt; online_factor,replay,model_type,wide,weighted,spacings,rounding)
-    model_type === eltype(X) || (b = _ridge_result(model_type,b))
-    stop = r < length(ts) ? :rank_deficient : opt.ridge>0 ? :ridge : :fixed
-    Equation(_snapshot(ts),b,collect(eachindex(ts)),r,c,stop,NamedTuple[],decision.range,
-             _rank_warnings(decision,length(ts),_design_spacing(model_type,spacings),_finest_spacing(model_type,spacings)))
+function _estimate(
+        X, y, ts, opt::LeastSquares; online_factor = false, replay = nothing, model_type = eltype(X), wide = nothing,
+        weighted = false, spacings = nothing, rounding = nothing
+    )
+    b, r, c, decision = _solve(X, y, ts, opt; online_factor, replay, model_type, wide, weighted, spacings, rounding)
+    model_type === eltype(X) || (b = _ridge_result(model_type, b))
+    stop = r < length(ts) ? :rank_deficient : opt.ridge > 0 ? :ridge : :fixed
+    return Equation(
+        _snapshot(ts), b, collect(eachindex(ts)), r, c, stop, NamedTuple[], decision.range,
+        _rank_warnings(decision, length(ts), _design_spacing(model_type, spacings), _finest_spacing(model_type, spacings))
+    )
 end
 
 function _normalize_basis!(v)
     s = norm(v)
     m = one(eltype(v))
     if !isfinite(s) || s < floatmin(eltype(v))
-        m = maximum(abs,v)
-        iszero(m) && return (m,m)
+        m = maximum(abs, v)
+        iszero(m) && return (m, m)
         v ./= m
         s = norm(v)
     end
     v ./= s
-    (s,m)
+    return (s, m)
 end
 
-function _frols_columns(ts,opt)
+function _frols_columns(ts, opt)
     p = length(ts)
-    all(j->1<=j<=p,vcat(opt.forced,opt.forbidden)) || throw(ArgumentError("invalid support constraint"))
-    isempty(opt.forbidden) ? Base.OneTo(p) : setdiff(1:p,opt.forbidden)
+    all(j -> 1 <= j <= p, vcat(opt.forced, opt.forbidden)) || throw(ArgumentError("invalid support constraint"))
+    return isempty(opt.forbidden) ? Base.OneTo(p) : setdiff(1:p, opt.forbidden)
 end
 
 # For a compressed design `original(ts,output,rounding)` fits the terms `ts` to the records and returns the
 # coefficients, the condition and the rank decision. Without an output the response is zero.
 # `rounds` counts the QR updates behind `X`, and `ranges` has the extreme values of its columns in the
 # records. A block can round a column near the smallest number to zeros.
-function _estimate(X,y,ts,opt::FROLS; nobs=length(y), columns=nothing, online_factor=false, original=nothing,
-                   rounds=1, ranges=nothing, weighted=false, spacings=nothing, rounding=nothing)
+function _estimate(
+        X, y, ts, opt::FROLS; nobs = length(y), columns = nothing, online_factor = false, original = nothing,
+        rounds = 1, ranges = nothing, weighted = false, spacings = nothing, rounding = nothing
+    )
     if isnothing(columns)
         # An online snapshot already contains the full triangular factor.
-        columns = _frols_columns(ts,opt)
-        isempty(opt.forbidden) || (X = view(X,:,columns))
+        columns = _frols_columns(ts, opt)
+        isempty(opt.forbidden) || (X = view(X, :, columns))
     end
     if !isempty(opt.forbidden)
         ts = ts[columns]
         isnothing(spacings) || (spacings = spacings[columns])
-        rounding = _rounding_of(rounding,columns)
+        rounding = _rounding_of(rounding, columns)
     end
     T = eltype(X)
-    p = size(X,2)
+    p = size(X, 2)
     eligible = trues(p)
     # Terms turned away with an open rank, or without asking because the last one was open, or lost.
     turned = falses(p)
@@ -1153,21 +1193,21 @@ function _estimate(X,y,ts,opt::FROLS; nobs=length(y), columns=nothing, online_fa
     path = NamedTuple[]
     # Normalize for projection only. Report coefficients from the unscaled refit.
     V = copy(X)
-    for j in axes(V,2)
-        v = view(V,:,j)
-        s,_ = _normalize_basis!(v)
+    for j in axes(V, 2)
+        v = view(V, :, j)
+        s, _ = _normalize_basis!(v)
         iszero(s) || continue
         eligible[j] = false
-        turned[j] = !isnothing(ranges) && any(!iszero,ranges[j])
+        turned[j] = !isnothing(ranges) && any(!iszero, ranges[j])
     end
-    energy = sum(abs2,Float64.(y))
-    isfinite(energy) || throw(EstimationError(:overflow,"target energy overflow; rescale outputs"))
-    energy < floatmin(Float64) && any(!iszero,y) &&
-        throw(EstimationError(:underflow,"target energy below normal range, rescale outputs"))
+    energy = sum(abs2, Float64.(y))
+    isfinite(energy) || throw(EstimationError(:overflow, "target energy overflow; rescale outputs"))
+    energy < floatmin(Float64) && any(!iszero, y) &&
+        throw(EstimationError(:underflow, "target energy below normal range, rescale outputs"))
     rss = energy
     residual = copy(y)
-    b,r,c = T[],0,Inf
-    range,warnings = 0:0,Symbol[]
+    b, r, c = T[], 0, Inf
+    range, warnings = 0:0, Symbol[]
     # A candidate turned away within rounding of the dependence limit.
     doubtful = false
     # Terms that the rank check turned away although they are far from the kept ones. Then the kept
@@ -1178,41 +1218,41 @@ function _estimate(X,y,ts,opt::FROLS; nobs=length(y), columns=nothing, online_fa
     # Compare the squared projection with the rounding scale of one RMS
     # target and the Float64 accumulation floor. Keep the original row
     # count even when the design has been compressed by QR.
-    gain_floor = max(eps(Float64)^2,(Float64(eps(T))/2)^2 / nobs) * energy
+    gain_floor = max(eps(Float64)^2, (Float64(eps(T)) / 2)^2 / nobs) * energy
     rank_rejected = false
     # The rank decision for some terms, from the records if there are any. The response is zero, since
     # the coefficient of a term that is only looked at need not be representable.
-    known(kept) = (;spacings=isnothing(spacings) ? nothing : spacings[kept],rounding=_rounding_of(rounding,kept))
+    known(kept) = (; spacings = isnothing(spacings) ? nothing : spacings[kept], rounding = _rounding_of(rounding, kept))
     ranks(kept) = isnothing(original) ?
-        last(_solve(X[:,kept],zero(y),ts[kept],LeastSquares();online_factor,weighted,known(kept)...)) : last(original(ts[kept],false,_rounding_of(rounding,kept)))
+        last(_solve(X[:, kept], zero(y), ts[kept], LeastSquares(); online_factor, weighted, known(kept)...)) : last(original(ts[kept], false, _rounding_of(rounding, kept)))
     # The spacing of the coarsest signal in the kept terms and one more, and of the finest.
-    spacing(j) = isnothing(spacings) ? Float64(eps(T)) : max(_design_spacing(T,view(spacings,selected)),spacings[j])
-    finest(j) = isnothing(spacings) ? Float64(eps(T)) : _finest_spacing(T,spacings[[selected;j]])
+    spacing(j) = isnothing(spacings) ? Float64(eps(T)) : max(_design_spacing(T, view(spacings, selected)), spacings[j])
+    finest(j) = isnothing(spacings) ? Float64(eps(T)) : _finest_spacing(T, spacings[[selected;j]])
     # Condition of the kept terms in columns of unit length, and the logarithm of the volume they span.
     condition, volume = Ref(1.0), Ref(0.0)
     # A distance from the kept terms that is no rounding. Every QR update rounds the columns again, and
     # nearly dependent kept terms magnify that by their condition. The rank check would accept such a
     # term: with unit columns the smallest singular value is at least 0.7 times that of the kept ones
     # times the distance, and so several times the cutoff step*eps*sqrt(step).
-    resolved(j) = norm(view(V,:,j)) >
-        8(length(selected)+1)^1.5*max(spacing(j),rounds*eps(Float64))*condition[]
+    resolved(j) = norm(view(V, :, j)) >
+        8(length(selected) + 1)^1.5 * max(spacing(j), rounds * eps(Float64)) * condition[]
     # Farther from the kept terms than sqrt(eps) of its length, and than rounding of the data can feign.
     # That moves it by eps times the coefficients that form it from the kept ones. They are large for the
     # difference of two close terms, and not for one that merely resembles them. The computed distance has
     # a larger error. In doubt the volume with and without the term gives it, since the singular values
     # are accurate. The first line only saves that work.
-    function apart(j,decision=nothing)
+    function apart(j, decision = nothing)
         limit = spacing(j)
-        norm(view(V,:,j)) >= sqrt(limit) || return false
+        norm(view(V, :, j)) >= sqrt(limit) || return false
         resolved(j) && return true
-        isnan(volume[]) && (volume[] = _unit_volume(X[:,selected]))
+        isnan(volume[]) && (volume[] = _unit_volume(X[:, selected]))
         answer = isnothing(decision) ? ranks([selected;j]) : decision
-        answer.volume-volume[] >= log(max(sqrt(limit),limit*(1+answer.share)))
+        return answer.volume - volume[] >= log(max(sqrt(limit), limit * (1 + answer.share)))
     end
     # Near underflow rounding is absolute and exceeds the relative one of every other column.
     # A compression rounds in every block. That noise stays below sqrt(eps) of the length of all
     # columns that are not faint, for up to 1e9 rows of 30 terms, and nearer ones ask the records.
-    faint = [norm(Float64.(v))*eps(T) < 4_stored_floor(T,nobs) for v in eachcol(X)]
+    faint = [norm(Float64.(v)) * eps(T) < 4_stored_floor(T, nobs) for v in eachcol(X)]
     # Was a term turned away that the data still allow to be independent, or that clearly is? The
     # second value says whether one of them has an open rank.
     function kept_out()
@@ -1223,12 +1263,12 @@ function _estimate(X,y,ts,opt::FROLS; nobs=length(y), columns=nothing, online_fa
             found = true
             possible |= first(allowed) <= length(selected)
         end
-        found || any(apart,findall(barred)),possible
+        return found || any(apart, findall(barred)), possible
     end
     while length(selected) < opt.max_terms
-        step = length(selected)+1
-        forced = step<=length(opt.forced)
-        if !forced && energy==0
+        step = length(selected) + 1
+        forced = step <= length(opt.forced)
+        if !forced && energy == 0
             reason = :zero_energy
             break
         end
@@ -1236,13 +1276,13 @@ function _estimate(X,y,ts,opt::FROLS; nobs=length(y), columns=nothing, online_fa
             reason = :exact
             break
         end
-        near_exact = rss <= eps(T)*energy
-        best,jstar = -1.0,0
-        fixed = forced ? searchsortedfirst(columns,opt.forced[step]) : 0
+        near_exact = rss <= eps(T) * energy
+        best, jstar = -1.0, 0
+        fixed = forced ? searchsortedfirst(columns, opt.forced[step]) : 0
         candidates = forced ? (fixed:fixed) : (1:p)
         for j in candidates
             eligible[j] || continue
-            v = view(V,:,j)
+            v = view(V, :, j)
             normv = norm(v)
             # A shortcut, the rank check below would turn the term away too. With unit columns the
             # smallest singular value is at most normv/2 times the largest: the new column is S*a
@@ -1251,7 +1291,7 @@ function _estimate(X,y,ts,opt::FROLS; nobs=length(y), columns=nothing, online_fa
             # a compression can have shortened the column, and rounding near underflow. The product with
             # a record weight rounds twice, which matters from about 0.5 on, so those designs ask too. So do
             # online fits, for the same reason, and standardized records.
-            if normv <= step*finest(j)
+            if normv <= step * finest(j)
                 if weighted || online_factor || !isnothing(rounding) || faint[j] || any(faint[selected]) || !isnothing(original)
                     if doubtful && rank_rejected
                         turned[j] = true
@@ -1268,24 +1308,28 @@ function _estimate(X,y,ts,opt::FROLS; nobs=length(y), columns=nothing, online_fa
             # Widen before accumulation. An exact Float32 fit can have
             # a projection larger than floatmax(Float32).
             projection = T === Float32 ?
-                sum(i -> Float64(v[i])*Float64(residual[i]),eachindex(v,residual)) :
-                dot(v,residual)
-            gain = abs2(projection/Float64(normv))
+                sum(i -> Float64(v[i]) * Float64(residual[i]), eachindex(v, residual)) :
+                dot(v, residual)
+            gain = abs2(projection / Float64(normv))
             if gain > best
-                best,jstar = gain,j
+                best, jstar = gain, j
             end
         end
-        if jstar==0
+        if jstar == 0
             if forced
                 allowed = ranks([selected;fixed]).range
-                throw(EstimationError(:forced_term, "forced column is zero or linearly dependent" *
-                    (last(allowed) == step ? ", but rounding of the data allows it to be independent" : "")))
+                throw(
+                    EstimationError(
+                        :forced_term, "forced column is zero or linearly dependent" *
+                            (last(allowed) == step ? ", but rounding of the data allows it to be independent" : "")
+                    )
+                )
             end
-            failed,open = rank_rejected ? (true,false) : kept_out()
+            failed, open = rank_rejected ? (true, false) : kept_out()
             doubtful |= open
             reason = failed ? :numerical_failure : :exhausted
             break
-        elseif !forced && (best <= opt.min_err*energy || (near_exact && best <= gain_floor))
+        elseif !forced && (best <= opt.min_err * energy || (near_exact && best <= gain_floor))
             # The gain decides only if a term is left that the rank check would accept. Rounding decides
             # whether a copy of the kept terms passes the screen above, and kept terms that are nearly
             # dependent themselves turn every term away.
@@ -1298,7 +1342,7 @@ function _estimate(X,y,ts,opt::FROLS; nobs=length(y), columns=nothing, online_fa
                 answer = ranks([selected;j])
                 possible |= last(answer.inner) == step
                 open |= last(answer.range) == step
-                distant |= apart(j,answer)
+                distant |= apart(j, answer)
                 accepted = first(answer.inner) == step
                 accepted && break
             end
@@ -1307,24 +1351,24 @@ function _estimate(X,y,ts,opt::FROLS; nobs=length(y), columns=nothing, online_fa
                 possible && (rank_rejected = true)
                 doubtful |= open
             end
-            failed,open = rank_rejected ? (true,false) : kept_out()
+            failed, open = rank_rejected ? (true, false) : kept_out()
             doubtful |= open
             failed && (reason = :numerical_failure)
             break
         end
-        push!(selected,jstar)
+        push!(selected, jstar)
         eligible[jstar] = false
-        A = X[:,selected]
-        next_b,next_r,next_c,decision = _solve(A,y,ts[selected],LeastSquares(); online_factor,weighted,known(selected)...)
-        limit,low = isnothing(spacings) ? (Float64(eps(T)),Float64(eps(T))) :
-            (_design_spacing(T,view(spacings,selected)),_finest_spacing(T,view(spacings,selected)))
+        A = X[:, selected]
+        next_b, next_r, next_c, decision = _solve(A, y, ts[selected], LeastSquares(); online_factor, weighted, known(selected)...)
+        limit, low = isnothing(spacings) ? (Float64(eps(T)), Float64(eps(T))) :
+            (_design_spacing(T, view(spacings, selected)), _finest_spacing(T, view(spacings, selected)))
         precise = nothing
-        if !isnothing(original) && (any(faint[selected]) || !isempty(_rank_warnings(decision,step,limit,low)))
+        if !isnothing(original) && (any(faint[selected]) || !isempty(_rank_warnings(decision, step, limit, low)))
             # Every compression has rounded the columns again, which can hide or invent a weak
             # direction. The factor cannot give the residual of one that it has lost.
-            precise,next_c,decision = original(ts[selected],true,_rounding_of(rounding,selected))
+            precise, next_c, decision = original(ts[selected], true, _rounding_of(rounding, selected))
             doubtful |= next_r < step == decision.rank
-            next_r = min(next_r,decision.rank)
+            next_r = min(next_r, decision.rank)
         end
         # A borderline pivot can pass screening but fail the rank
         # check. Keep the old residual and basis for the next candidate.
@@ -1335,16 +1379,20 @@ function _estimate(X,y,ts,opt::FROLS; nobs=length(y), columns=nothing, online_fa
             turned[jstar] = last(decision.inner) == step
             rank_rejected |= turned[jstar]
             doubtful |= length(decision.range) > 1
-            barred[jstar] = apart(jstar,decision)
+            barred[jstar] = apart(jstar, decision)
             continue
         end
-        mul!(residual,A,next_b)
+        mul!(residual, A, next_b)
         @. residual = y - residual
-        newrss = sum(abs2,Float64.(residual))
-        rising = newrss > rss + 16eps(T)*energy
+        newrss = sum(abs2, Float64.(residual))
+        rising = newrss > rss + 16eps(T) * energy
         if !isfinite(newrss) || rising || (!forced && near_exact && newrss >= rss)
-            forced && throw(EstimationError(:forced_term, "the forced terms are too close to dependent for a reliable step" *
-                (first(decision.range) < step ? ", and rounding of the data allows them to be dependent" : "")))
+            forced && throw(
+                EstimationError(
+                    :forced_term, "the forced terms are too close to dependent for a reliable step" *
+                        (first(decision.range) < step ? ", and rounding of the data allows them to be dependent" : "")
+                )
+            )
             pop!(selected)
             doubtful |= length(decision.range) > 1
             if isfinite(newrss) && rising
@@ -1358,76 +1406,86 @@ function _estimate(X,y,ts,opt::FROLS; nobs=length(y), columns=nothing, online_fa
             break
         end
         rank_rejected = false
-        q = view(V,:,jstar)
+        q = view(V, :, jstar)
         q ./= norm(q)
         # Twice. In a long column that hardly varies all products q[i]*v[i] round the same way,
         # and one pass leaves up to 1e3 eps of q in v. That can be more than the signal.
         for j in 1:p
             eligible[j] || barred[j] || continue
-            v = view(V,:,j)
+            v = view(V, :, j)
             for pass in 1:2
-                axpy!(-dot(q,v),q,v)
+                axpy!(-dot(q, v), q, v)
             end
         end
         # The residual belongs to the compressed design. Coefficients of nearly dependent terms
         # can be far off there, while their sum fits as well.
-        b,r,c = isnothing(precise) ? next_b : precise,next_r,next_c
+        b, r, c = isnothing(precise) ? next_b : precise, next_r, next_c
         # Without a weak direction the decision has no ratio of its own. No scaling of the columns has
         # a condition below that of unit columns over sqrt(step).
         volume[] = decision.volume
-        condition[] = step == 1 ? 1.0 : isnan(decision.volume) ? sqrt(step)*c : inv(decision.plain)
-        range,warnings = decision.range,_rank_warnings(decision,step,limit,low)
-        reduction = max(0.0,rss-newrss)
-        err = energy==0 ? 0.0 : reduction/energy
+        condition[] = step == 1 ? 1.0 : isnan(decision.volume) ? sqrt(step) * c : inv(decision.plain)
+        range, warnings = decision.range, _rank_warnings(decision, step, limit, low)
+        reduction = max(0.0, rss - newrss)
+        err = energy == 0 ? 0.0 : reduction / energy
         rss = newrss
         index = columns[jstar]
-        push!(path,(;index,err,rss,coefficients=copy(b),forced,rank=r,condition=c,
-                     pivot=index,reduction))
+        push!(
+            path, (;
+                index, err, rss, coefficients = copy(b), forced, rank = r, condition = c,
+                pivot = index, reduction,
+            )
+        )
     end
-    doubtful && push!(warnings,:rank_ambiguous)
-    Equation(_snapshot(ts[selected]),b,columns[selected],r,c,reason,path,range,unique(warnings))
+    doubtful && push!(warnings, :rank_ambiguous)
+    return Equation(_snapshot(ts[selected]), b, columns[selected], r, c, reason, path, range, unique(warnings))
 end
 
-function _fit(spec::NARX,records,solver;weighting=:rows,errors=nothing,blockrows=0,max_bytes=512*1024^2)
+function _fit(spec::NARX, records, solver; weighting = :rows, errors = nothing, blockrows = 0, max_bytes = 512 * 1024^2)
     ds = _records(records)
-    lists,w = _resolve(spec,first(ds))
-    any(isempty,lists) && throw(ArgumentError("empty candidate dictionary"))
-    T = mapreduce(d->eltype(d.y),promote_type,ds)
+    lists, w = _resolve(spec, first(ds))
+    any(isempty, lists) && throw(ArgumentError("empty candidate dictionary"))
+    T = mapreduce(d -> eltype(d.y), promote_type, ds)
     eqs = Equation{T}[]
-    for (j,ts) in enumerate(lists)
-        options = (;weighting,errors,blockrows,max_bytes)
+    for (j, ts) in enumerate(lists)
+        options = (; weighting, errors, blockrows, max_bytes)
         if solver isa FROLS
-            columns = _frols_columns(ts,solver)
-            ranges = blockrows > 0 ? fill((Inf,-Inf),length(columns)) : nothing
-            X,y = _matrix(ts,ds,w,j;options...,ls=solver,columns,ranges)
-            nobs = sum(d->length(d)-w,ds)
-            original = _compressed(X,ds,w) ?
-                (kept,response,rounding) -> _original_fit(kept,ds,w,response ? j : nothing,rounding;options...) : nothing
-            rounds = isnothing(original) ? 1 : cld(nobs,blockrows)
-            push!(eqs,_estimate(X,y,ts,solver;columns,nobs,original,rounds,ranges,weighted=weighting === :records,
-                                spacings=_term_spacings(ts,ds),rounding=_record_rounding(ts,ds,w,weighting)))
+            columns = _frols_columns(ts, solver)
+            ranges = blockrows > 0 ? fill((Inf, -Inf), length(columns)) : nothing
+            X, y = _matrix(ts, ds, w, j; options..., ls = solver, columns, ranges)
+            nobs = sum(d -> length(d) - w, ds)
+            original = _compressed(X, ds, w) ?
+                (kept, response, rounding) -> _original_fit(kept, ds, w, response ? j : nothing, rounding; options...) : nothing
+            rounds = isnothing(original) ? 1 : cld(nobs, blockrows)
+            push!(
+                eqs, _estimate(
+                    X, y, ts, solver; columns, nobs, original, rounds, ranges, weighted = weighting === :records,
+                    spacings = _term_spacings(ts, ds), rounding = _record_rounding(ts, ds, w, weighting)
+                )
+            )
         else
-            X,y,source = _fixed_problem(ts,ds,w,j,solver;options...)
-            push!(eqs,_estimate(X,y,ts,solver;source...,model_type=T))
+            X, y, source = _fixed_problem(ts, ds, w, j, solver; options...)
+            push!(eqs, _estimate(X, y, ts, solver; source..., model_type = T))
         end
     end
-    _model(spec,first(ds),eqs,w)
+    return _model(spec, first(ds), eqs, w)
 end
 
-function _fixed_problem(ts,ds,w,output,solver;weighting,errors,blockrows,max_bytes)
-    powers = blockrows isa Integer && blockrows > 0 ? zeros(Int,2) : nothing
-    ranges = !isnothing(powers) && solver.ridge > 0 ? fill((Inf,-Inf),length(ts)) : nothing
-    mode = weighting === :records ? _RecordLift(0,0) : weighting
-    X,y,wide = _matrix(ts,ds,w,output;weighting=mode,errors,blockrows,max_bytes,powers,ranges,ls=solver)
-    X,y,(;replay=_record_source(X,ts,ds,w,output,mode,errors,powers,ranges),wide,weighted=weighting === :records,
-          spacings=_term_spacings(ts,ds),rounding=_record_rounding(ts,ds,w,weighting))
+function _fixed_problem(ts, ds, w, output, solver; weighting, errors, blockrows, max_bytes)
+    powers = blockrows isa Integer && blockrows > 0 ? zeros(Int, 2) : nothing
+    ranges = !isnothing(powers) && solver.ridge > 0 ? fill((Inf, -Inf), length(ts)) : nothing
+    mode = weighting === :records ? _RecordLift(0, 0) : weighting
+    X, y, wide = _matrix(ts, ds, w, output; weighting = mode, errors, blockrows, max_bytes, powers, ranges, ls = solver)
+    return X, y, (;
+            replay = _record_source(X, ts, ds, w, output, mode, errors, powers, ranges), wide, weighted = weighting === :records,
+            spacings = _term_spacings(ts, ds), rounding = _record_rounding(ts, ds, w, weighting),
+        )
 end
 
 # `rounding` keeps what earlier steps have found out about it.
-function _original_fit(ts,ds,w,output,rounding;options...)
-    X,y,source = _fixed_problem(ts,ds,w,output,LeastSquares();options...)
-    b,_,condition,decision = _solve(X,y,ts,LeastSquares();source...,rounding)
-    b,condition,decision
+function _original_fit(ts, ds, w, output, rounding; options...)
+    X, y, source = _fixed_problem(ts, ds, w, output, LeastSquares(); options...)
+    b, _, condition, decision = _solve(X, y, ts, LeastSquares(); source..., rounding)
+    return b, condition, decision
 end
 
 """
@@ -1455,8 +1513,10 @@ Model with 2 terms, sampled every 0.1 s (coefficients rounded)
   y1[k] = 0.5 * y1[k-1] + 1.0 * u1[k-1]
 ```
 """
-function fit(spec::NARX,records,solver::Union{LeastSquares,FROLS}=LeastSquares();kwargs...)
-    _check_keywords(:fit,(:weighting,:blockrows,:max_bytes),kwargs,
-        "Options of an estimator go to it, as in LeastSquares(ridge=0.1) or FROLS(max_terms=5).")
-    _fit(spec,records,solver;kwargs...)
+function fit(spec::NARX, records, solver::Union{LeastSquares, FROLS} = LeastSquares(); kwargs...)
+    _check_keywords(
+        :fit, (:weighting, :blockrows, :max_bytes), kwargs,
+        "Options of an estimator go to it, as in LeastSquares(ridge=0.1) or FROLS(max_terms=5)."
+    )
+    return _fit(spec, records, solver; kwargs...)
 end
