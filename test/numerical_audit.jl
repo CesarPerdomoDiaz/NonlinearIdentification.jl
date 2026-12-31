@@ -76,13 +76,13 @@ end
     b = Experiment([0., 3., 6., 9.], u, 1.; id="second")
     m = Model(NARX([U(1)]), a, [2.])
     for p in (predict(m, b), predict(m, b; horizon=2), simulate(m, b.u; history=prefix(b,1)))
-        @test p.trial_id == "second"
+        @test p.record_id == "second"
         @test only(metrics(p,b)).rmse > 0
         @test_throws ArgumentError metrics(p, a)
         @test_throws ArgumentError diagnostics(p, a)
     end
     free = simulate(Model(NARX([constant()]), a, [0.]), u)
-    @test isnothing(free.trial_id)
+    @test isnothing(free.record_id)
     @test only(metrics(free,b)).n == length(b)
 end
 

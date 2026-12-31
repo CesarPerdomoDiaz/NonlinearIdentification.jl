@@ -63,7 +63,7 @@ end
     a = split_gaps(1.:8.,nothing,1.;runs=ids)
     @test a.ranges == [1:2,3:4,5:6,7:8]
     @test [s.run for s in a.source_runs] == ["true","1","false","0"]
-    @test [s.trial for s in a.source_runs] == [d.id for d in a.records]
+    @test [s.record for s in a.source_runs] == [d.id for d in a.records]
     @test isempty(split_gaps([NaN],nothing,1.;runs=[:A]).source_runs)
     @test !hasproperty(split_gaps(1.:8.,nothing,1.),:source_runs)
 end

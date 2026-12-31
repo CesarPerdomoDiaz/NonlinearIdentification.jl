@@ -8,13 +8,13 @@ using NonlinearIdentification, Test, TOML
     ds = example.(1:4)
     d = ds[4]
     s = fit_scaling(ds[1:3])
-    z = standardize(s,d)
-    @test unstandardize(s,z).u ≈ d.u
-    @test unstandardize(s,z).y ≈ d.y
+    z = apply_scaling(s,d)
+    @test undo_scaling(s,z).u ≈ d.u
+    @test undo_scaling(s,z).y ≈ d.y
     @test z.timestamps == d.timestamps && z.id == d.id
-    @test_throws ArgumentError standardize(s,z)
-    @test_throws ArgumentError unstandardize(s,d)
-    @test_throws ArgumentError standardize(s,Experiment(d.y,d.u,0.1))
+    @test_throws ArgumentError apply_scaling(s,z)
+    @test_throws ArgumentError undo_scaling(s,d)
+    @test_throws ArgumentError apply_scaling(s,Experiment(d.y,d.u,0.1))
     @test only(s.ycenter) ≈ sum(sum(e.y) for e in ds[1:3])/270
     @test only(s.uscale) ≈ sqrt(sum(sum(abs2,e.u .- s.ucenter) for e in ds[1:3])/270)
     spec = NARX([constant(),U(1)])
@@ -48,17 +48,17 @@ using NonlinearIdentification, Test, TOML
     law = NARX([constant(),Y(1),U(1)])
     level = Experiment(d.y .+ 300,d.u,d.Ts;id="level",yunits=["K"],uunits=["A"])
     q = fit_scaling(level)
-    z = standardize(q,level)
-    back,direct = unstandardize(q,predict(fit(law,z),z)),predict(fit(law,level),level)
+    z = apply_scaling(q,level)
+    back,direct = undo_scaling(q,predict(fit(law,z),z)),predict(fit(law,level),level)
     @test back.yunits == ["K"] && back.valid == direct.valid && back.status === :ok
     @test isapprox(back.values[1,back.valid],direct.values[1,back.valid];rtol=1e-9)
     @test all(isnan,back.values[1,.!back.valid])
     @test only(metrics(back,level)).rmse ≈ only(metrics(direct,level)).rmse rtol=1e-6
-    @test_throws ArgumentError unstandardize(q,direct)
-    @test_throws ArgumentError unstandardize(s,predict(fit(law,z),z))
+    @test_throws ArgumentError undo_scaling(q,direct)
+    @test_throws ArgumentError undo_scaling(s,predict(fit(law,z),z))
     flat = Experiment(fill(2f0,32),1.)
     @test fit_scaling(flat).yscale == [1.]
-    @test all(iszero,standardize(fit_scaling(flat),flat).y)
+    @test all(iszero,apply_scaling(fit_scaling(flat),flat).y)
     @test forecast(fitdirect(NARX([Y(1)]),flat;horizon=5,preprocess=:standardize),flat).values == [2.]
     for unit in (1e-280,1e280)
         raw = Experiment(unit .* [-1.,1.,-1.,1.],1.)

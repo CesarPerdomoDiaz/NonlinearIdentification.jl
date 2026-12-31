@@ -7,8 +7,12 @@ const CODE = [String(m[1]) for m in eachmatch(r"```julia\n(.*?)```"s, PAGE)]
 include_string(Readme, only(c for c in CODE if occursin("function motor(", c)))
 end
 @testset "The example of the README" begin
-    text = replace(sprint(show, MIME"text/plain"(), Readme.model), r"\n +- " => " - ")
-    @test occursin("```text\n$text\n```", Readme.PAGE)
+    # Versions of Julia draw different random numbers, so the printed digits may differ a little.
+    numbers(s) = [parse(Float64, m.match) for m in eachmatch(r"(?<![\w\[-])\d+\.\d+", s)]
+    shape(s) = replace(s, r"\d+\.\d+" => "#", r"\s+" => " ")
+    printed = only(m[1] for m in eachmatch(r"```text\n(.*?)\n```"s, Readme.PAGE))
+    text = sprint(show, MIME"text/plain"(), Readme.model)
+    @test shape(printed) == shape(text) && isapprox(numbers(printed), numbers(text); rtol=0.01)
     @test any(c -> occursin("alone = simulate(model, test)\nmetrics(alone, test)", c), Readme.CODE)
     @test round(only(metrics(simulate(Readme.model, Readme.test), Readme.test)).rmse; digits=2) == 0.05
     law = Dict("speed[k-1]" => 0.9, "throttle[k-1]" => 2.0, "speed[k-1]^2" => -0.05)

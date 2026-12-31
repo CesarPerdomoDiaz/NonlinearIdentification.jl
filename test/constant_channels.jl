@@ -25,7 +25,7 @@ rmse(m,d) = only(metrics(predict(m,d),d)).rmse
             @test m.scaling.uscale[2] == 1
             @test only(m.model.equations).rank == 3
             @test rmse(m,test) ≈ rmse(control,test) rtol=1e-2
-            z = standardize(m.scaling,train)
+            z = apply_scaling(m.scaling,train)
             @test all(iszero,view(z.u,2,:))
             @test design_report(laws,train;horizon=1,preprocess=:standardize).columns[4].zero
         end
@@ -47,7 +47,7 @@ rmse(m,d) = only(metrics(predict(m,d),d)).rmse
     @test rmse(m,test) ≈ rmse(control,test) rtol=1e-2
     # A shift far beyond the training range is still reported in full.
     s = fit_scaling(plant(Float64,k -> 0.3))
-    @test standardize(s,plant(Float64,k -> 0.301)).u[2,1] ≈ 0.001 rtol=1e-9
+    @test apply_scaling(s,plant(Float64,k -> 0.301)).u[2,1] ≈ 0.001 rtol=1e-9
 end
 
 @testset "A small but real variation keeps its own scale" begin
@@ -80,8 +80,8 @@ std = (;horizon=1,preprocess=:standardize)
         record(s,w,noise,id) = (y = T.(plant(w,noise)); u = mixed ? split_gaps(y,AbstractFloat[s';w'],1.0;id).records[1].u : permutedims([s T.(w)]);
                                 mixed ? only(split_gaps(y,AbstractFloat[s';w'],1.0;id).records) : Experiment(y,u,1.0;id))
         train = record(point,w,randn(rng,n),"train"); s = @test_logs (:warn,r"ignored the variation") fit_scaling(train)
-        @test s.uscale[1] == 1 && all(iszero,standardize(s,train).u[1,:])
-        @test unstandardize(s,standardize(s,train)).u[1,:] == fill(s.ucenter[1],n)
+        @test s.uscale[1] == 1 && all(iszero,apply_scaling(s,train).u[1,:])
+        @test undo_scaling(s,apply_scaling(s,train)).u[1,:] == fill(s.ucenter[1],n)
         spec = NARX([constant(),Y(1),U(1,1),U(1,2)]); m = fitdirect(spec,train;horizon=1,preprocess=:standardize)
         @test only(m.model.equations).coefficients[3] == 0
         # A later move of the set point changes nothing.
@@ -90,8 +90,8 @@ std = (;horizon=1,preprocess=:standardize)
         @test score(fill(T(1.05base),n)) == score(fill(base,n))
         # A function that is not zero at zero must not see the flicker either: in a direct prediction, a forecast and a probe.
         curved = NARX([constant(),Y(1),U(1,2),basis(:ex,exp,U(1,1))*U(1,2)])
-        direct = fitdirect(curved,train;horizon=1,preprocess=:standardize); scaled = standardize(s,train)
-        once = unstandardize(s,predict(fit(curved,scaled),scaled)).values[1,2:end]; seen = predict(direct,train)
+        direct = fitdirect(curved,train;horizon=1,preprocess=:standardize); scaled = apply_scaling(s,train)
+        once = undo_scaling(s,predict(fit(curved,scaled),scaled)).values[1,2:end]; seen = predict(direct,train)
         @test seen.values[1,2:end] ≈ once rtol=1e-6
         @test only(forecast(direct,train;origin=n-1).values) ≈ seen.values[1,n] rtol=1e-6
         @test !any(x -> x.unseen_column,design_report(curved,train;preprocess=:standardize,probe=train).probes)

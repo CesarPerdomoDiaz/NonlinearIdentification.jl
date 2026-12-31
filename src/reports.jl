@@ -34,7 +34,7 @@ Base.hash(r::Report, h::UInt) = hash(_fields(r), hash(:Report, h))
     NonlinearIdentification.Table
 
 Rows of named values, such as the scores of [`scorecard`](@ref). It is a vector of named
-tuples, so `rows[1].rmse`, `filter(r -> r.trial == "test", rows)` and `DataFrame(rows)` work.
+tuples, so `rows[1].rmse`, `filter(r -> r.record == "test", rows)` and `DataFrame(rows)` work.
 The console shows the main columns. `keys(rows[1])` lists all of them.
 """
 struct Table{K,R<:NamedTuple} <: AbstractVector{R}

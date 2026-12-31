@@ -11,14 +11,14 @@ grows with the square of the speed. The package is not told that.
 ```@example motor
 using NonlinearIdentification, Random, Plots
 
-function motor(id, seed; n=400)
+function motor(id, seed; n=400, noise=0.05)
     rng = Xoshiro(seed)
     throttle = repeat(rand(rng, 0:0.1:1, n ÷ 10), inner=10)  # a new setting every second
     speed = zeros(n)                                         # in 1000 rpm
     for k in 2:n
         speed[k] = 0.9speed[k-1] + 2throttle[k-1] - 0.05speed[k-1]^2
     end
-    measured = speed + 0.05randn(rng, n)                     # a noisy sensor
+    measured = speed + noise * randn(rng, n)                 # a noisy sensor
     Experiment(measured, throttle, 0.1; id, ynames="speed", unames="throttle")
 end
 
@@ -31,9 +31,7 @@ The output comes first, then the input, then the time between two samples in sec
 [Load your recordings](@ref) shows tables, several channels and logs with gaps.
 
 ```@example motor
-plot(plot(train.timestamps, vec(train.y); label="speed", color=:gray60),
-     plot(train.timestamps, vec(train.u); label="throttle", color=2, xguide="Time (s)");
-     layout=(2, 1), size=(760, 380))
+plot(train; size=(760, 360))
 ```
 
 **Keep the second run out of everything that follows.** It is the test, and it only counts if no choice was made with it.
@@ -84,8 +82,8 @@ plot(alone, test; yguide="Speed (1000 rpm)")
 metrics(alone, test)
 ```
 
-The typical error (`rmse`) is 0.05, as large as the noise of the sensor. A free run is a hard test, because a wrong equation
-drifts away. Predicting only one step ahead is easy: the last reading is already a good guess.
+The typical error (`rmse`) is 0.05, as large as the noise of the sensor. `fit` is 100 for a perfect prediction and 0 for one that is no better than the mean speed. A free run is a hard test,
+because a wrong equation drifts away.
 
 ## 5. Compare with something simpler
 
@@ -100,6 +98,8 @@ scorecard((; last_value, linear, model), test)
 ```
 
 The square of the speed makes the difference in the free run. Repeating the last value is useless there, since it never moves.
+
+One step ahead all three look good, because the last reading is already close. Our model is even a little *worse* there than in the free run: each of these forecasts starts from a noisy reading.
 
 ```@setup motor
 scores = scorecard((; last_value, linear, model), test)
@@ -117,7 +117,29 @@ runs = [motor("run $i", 10 + i) for i in 1:4]
 search = tune([(library, FROLS(max_terms=n)) for n in 1:6], runs)
 ```
 
-Among candidates with almost the same loss, take the smallest one.
+`loss` is the mean `rmse` over the runs that were left out. Among candidates with almost the same loss, take the smallest one.
+
+### What if the sensor is noisier?
+
+A plain fit takes the measured past as exact, and noise pulls its coefficients away from the truth. Here are four runs with six times as much noise:
+
+```@example motor
+loud = [motor("loud $i", 20 + i; noise=0.3) for i in 1:4]
+fit(library, loud, FROLS(max_terms=3))
+```
+
+The terms are right, but 2.2 and −0.059 are not 2 and −0.05. Two changes correct this. `elags` adds noise terms to the library, and [`ELS`](@ref) can fit them:
+
+```@example motor
+with_noise = NARX(ylags=1:2, ulags=1:2, elags=1:2, basis=PolynomialBasis(2))
+corrected = fit(with_noise, loud, ELS(selector=FROLS(max_terms=3)))
+```
+
+```@setup motor
+@assert isapprox(coef(corrected)[1:3], [0.9, 2, -0.05]; rtol=0.05) && coefnames(corrected)[2] == "throttle[k-1]" && coef(fit(library, loud, FROLS(max_terms=3)))[2] > 2.15
+```
+
+[Correct for a noisy sensor](@ref) shows when this matters most.
 
 ## Where to go next
 
@@ -126,5 +148,5 @@ Among candidates with almost the same loss, take the smallest one.
 - The ideas behind the words lag, free run and excitation: [How it works](@ref)
 - Your own data: [Load your recordings](@ref), then [Choose the terms](@ref)
 
-!!! details "Evidence: synthetic evidence"
-    One simulated motor, whose true equation is known. The example is no lucky draw: a test repeats it with 20 other pairs of runs.
+!!! details "How well is this tested? (synthetic evidence)"
+    One simulated motor, whose true equation is known. The examples are no lucky draws: tests repeat them with other runs.

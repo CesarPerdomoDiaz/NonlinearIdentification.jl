@@ -14,7 +14,7 @@ save_model(file, model)
 print(read(file, String))
 ```
 
-The file is text that you can read, compare and put under version control. It holds the equation, units, sample time and warnings, and no recorded data.
+The file is text that you can read, compare and put under version control. It holds the equation, units and sample time, and no recorded data. The warnings of `ELS`, `fitiv` and `fitmap` belong to their result and are not in the file, so note them.
 [`load_model`](@ref) returns the same model with the same digits:
 
 ```@example connect
@@ -23,6 +23,10 @@ load_model(file)
 
 A function of your own is saved by name only, so that a file can never run code. Hand it over again when you load:
 `load_model(file; registry=Dict(:sat => tanh))`.
+
+!!! warning "The printed model is rounded"
+    The console shows four digits. If you want to calculate with the equation elsewhere, take the numbers from the file, from `coef(model)` or from `equation(model)`. When terms nearly cancel, as in `1.897y[k-1] - 0.897y[k-2]`, four digits
+    are not enough.
 
 ## Use a model without Julia
 
@@ -33,11 +37,11 @@ products and powers.
 ## Tables
 
 `Experiment` and [`split_gaps`](@ref) read any [Tables.jl](https://github.com/JuliaData/Tables.jl) source, for example a `DataFrame` or a CSV file, see [Load your recordings](@ref).
-Scores go the other way: `DataFrame(scorecard(model, d))`.
+Everything goes the other way too: `DataFrame(scorecard(model, d))`, `DataFrame(prediction)` and `DataFrame(record)`.
 
 ## Plots
 
-With [Plots.jl](https://docs.juliaplots.org/stable/), `plot(prediction, record)` draws a prediction over the measurement, one panel per output:
+With [Plots.jl](https://docs.juliaplots.org/stable/), `plot(record)` draws every channel of a recording, and `plot(prediction, record)` a prediction over the measurement. `plot!(prediction)` adds another one:
 
 ```@example connect
 u = sin.(0:0.1:20)
@@ -57,17 +61,17 @@ a, b = coef(model)
 P = tf([b], [1, -a], model.Ts)
 ```
 
-The file `examples/juliacontrol.jl` compares a fit here with a state-space model there.
+The file [`examples/juliacontrol/compare.jl`](https://github.com/CesarPerdomoDiaz/NonlinearIdentification.jl/blob/main/examples/juliacontrol/compare.jl) compares a fit here with a state-space model there.
 
 ## Names that other packages use too
 
 `fit`, `predict`, `coef`, `coefnames`, `stderror` and `vcov` are the functions of [StatsAPI.jl](https://github.com/JuliaStats/StatsAPI.jl), so there is no conflict with StatsBase.jl,
-Distributions.jl or GLM.jl. If one of the short names `Y`, `U` or `E` is in your way, keep them out and use a prefix:
+Distributions.jl or GLM.jl. [ControlSystemIdentification.jl](https://github.com/baggepinnen/ControlSystemIdentification.jl) has its own `simulate`. With both packages loaded, write `NonlinearIdentification.simulate`. If one of the short names `Y`, `U` or `E` is in your way, keep them out and use a prefix:
 
 ```julia
 import NonlinearIdentification as NLI
 NLI.fit(NLI.NARX([NLI.Y(1), NLI.U(1)]), d)
 ```
 
-!!! details "Evidence: implemented"
+!!! details "How well is this tested? (implemented)"
     Tests save and load models in both precisions, also in another Julia process and in Python, and use the package beside StatsBase.jl and ControlSystemIdentification.jl.

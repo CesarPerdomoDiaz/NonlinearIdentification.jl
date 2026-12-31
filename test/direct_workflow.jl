@@ -13,8 +13,8 @@ using Test, NonlinearIdentification
     cv = result.comparison
     @test result.status === :scored
     @test cv.chosen === :driven
-    @test [p.trial for p in result.partition if p.held_out] == ["5","6"]
-    @test [r.trial for r in result.scores] == ["5","6"]
+    @test [p.record for p in result.partition if p.held_out] == ["5","6"]
+    @test [r.record for r in result.scores] == ["5","6"]
     @test all(r -> r.model == "driven" && r.unit == "V" && r.n == 98 &&
                    r.first_target == 3 && r.rmse < 1e-10, result.scores)
     @test cv.model.scaling.ycenter == fit_scaling(ds[1:4]).ycenter
@@ -120,7 +120,7 @@ end
     @test_throws ArgumentError assess_direct(options,unlabelled; holdout=first(unlabelled.records).id,opts...)
     explicit = assess_direct(options,unlabelled; groups=machines,holdout=:test,opts...)
     # Without run labels the pieces have other names. Everything else agrees.
-    unnamed(rows) = [Base.structdiff(row,(;trial="")) for row in rows]
+    unnamed(rows) = [Base.structdiff(row,(;record="")) for row in rows]
     @test isequal(unnamed(explicit.scores),unnamed(result.scores))
 end
 
@@ -165,7 +165,7 @@ end
                                     horizon=1,preprocess=:none,kw...)
     result = fixed(audit)
     @test only(result.scores).rmse ≈ 97.5
-    @test only(result.scores).trial == "C[41-60]"
+    @test only(result.scores).record == "C[41-60]"
     # Imported labels, previously saved audits and explicit equipment labels.
     old = (;audit.records,audit.ranges,audit.dropped,audit.breaks,audit.groups)
     @test fixed(old).partition == result.partition

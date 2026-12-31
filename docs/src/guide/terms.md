@@ -20,8 +20,8 @@ using NonlinearIdentification
 NARX([constant(), Y(1), U(3), basis(:sat, tanh, U(1))])
 ```
 
-Physics is the best guide. A drag that grows with the square of the speed is `Y(1)^2`, a power is current times voltage. A short
-list that you can defend beats a long one.
+Physics is the best guide. A power is current times voltage, `U(1, 1) * U(1, 2)`. A drag that grows with the square of the speed is `Y(1)^2` if the machine turns one way only. If it turns both ways, the drag changes its
+sign with the speed, and a square does not: write `basis(:drag, v -> v * abs(v), Y(1))`. A short list that you can defend beats a long one.
 
 - **Several outputs:** one list serves all outputs. For one list each, write `NARX([[Y(1, 1), U(1)], [Y(1, 2), Y(1, 1)]])`.
 - **The input of the same instant** is off by default, since you often do not have it yet. Allow it with
@@ -35,8 +35,8 @@ If you do not know the terms, let the package write all products up to a degree:
 library = NARX(ylags=1:2, ulags=1:3, basis=PolynomialBasis(2))
 ```
 
-`ylags` and `ulags` say how far back to look, in samples. With several inputs, `ulags=[1:3, 1:1]` gives each its own. The number of
-terms grows quickly:
+`ylags` and `ulags` say how far back to look, in samples. With several inputs, `ulags=[1:3, 1:1]` gives each its own. For a noisy sensor add `elags=1:2`, see
+[Find the terms at the same time](@ref). The number of terms grows quickly:
 
 ```@example terms
 [dictionary_size(signals, degree) for signals in (5, 10, 20), degree in 1:3]
@@ -78,16 +78,18 @@ design_report(NARX([constant(), U(1), U(1)^2]), d)
 ```
 
 The square of 0 or 1 is the same number, so no fit can say which of the two terms is at work. Other settings of the valve would
-answer that, more of the same data would not. The column `closest` names the most similar term, and `cosine` near 1 or −1 is a warning.
+answer that, more of the same data would not. The column `closest` names the most similar term, and a `cosine` near 1 or −1 is a warning. So is a condition number above 30: the
+fit works, but single coefficients are uncertain.
 
 Typical causes: an input that never changes, only two different settings, two sensors for the same thing, or neighbouring lags of a slow signal.
-The fit still works, and its predictions are fine as long as the signals behave as before. But do not interpret the coefficients.
+The fit still works, and it predicts well as long as the signals behave as before. But do not interpret the coefficients. One case is worse: a small movement on a high level, such as a temperature near 300 K that moves by
+millikelvins, can be lost completely in single precision. Subtract the level first.
 
 ## Too many similar terms
 
 A small penalty on large coefficients, `LeastSquares(ridge=0.1)`, makes a fit with similar terms calmer. It depends on the units, so bring the
 channels to similar size first. Removing one of the similar terms is usually better.
 
-!!! details "Evidence: implemented"
+!!! details "How well is this tested? (implemented)"
     The examples run whenever this page is built, and tests cover the selection and its stops.
     How the package decides that two terms are the same, and how often it is wrong, is in [Numerical notes](@ref).

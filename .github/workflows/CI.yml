@@ -83,11 +83,17 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0    # Pkg cannot install from a shallow copy
       - uses: julia-actions/setup-julia@v3
       - uses: julia-actions/cache@v3
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
+      - name: Install the package as a user does and test that copy
+        run: |
+          mkdir ../user
+          julia --project=../user -e 'using Pkg; Pkg.add(path=".", rev="HEAD"); Pkg.test("NonlinearIdentification"; test_args=["first_call", "persistence"])'
       - run: julia --project=. -e 'using Pkg; Pkg.instantiate()'
       - run: julia --threads=4 --project=. test/threaded_online.jl
       - name: Export models and forecast from them in Python

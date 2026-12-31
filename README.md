@@ -44,7 +44,7 @@ model = fit(library, train, FROLS(max_terms=3))
 ```
 
 ```text
-Model with 3 terms, sampled every 0.1 s
+Model with 3 terms, sampled every 0.1 s (coefficients rounded)
   speed[k] = 0.8987 * speed[k-1] + 1.992 * throttle[k-1] - 0.04928 * speed[k-1]^2
 ```
 
@@ -55,6 +55,8 @@ the equation sees the throttle and never again the speed:
 alone = simulate(model, test)
 metrics(alone, test)            # typical error 0.05, as large as the noise of the sensor
 ```
+
+Is your sensor noisier? Then add [noise terms](https://cesarperdomodiaz.github.io/NonlinearIdentification.jl/dev/guide/noise/) with `elags`.
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/motor-dark.svg"><img src="docs/src/assets/motor.svg" alt="The found equation lies on top of the measured speed for 40 seconds. A linear model with the same lags misses the high and the low speeds."></picture>
@@ -98,7 +100,9 @@ Pkg.add(url="https://github.com/CesarPerdomoDiaz/NonlinearIdentification.jl")
 ## Other tests
 
 The motor is an easy case. We also tried the package on recordings of batteries, motors, water tanks, a steering mirror and a kite, and on many
-simulated systems. Some of these tests succeeded and others did not.
+simulated systems. Some of these tests succeeded. The voltage of 140 new battery cells, for example, was forecast with an error of 2.5 mV,
+against 39 mV for repeating the last reading. Others did not. On five public benchmarks with short lags, published linear models beat our
+equations in all nine tests.
 **[Read all of them carefully](https://cesarperdomodiaz.github.io/NonlinearIdentification.jl/dev/results/)** before you rely on the package for something similar.
 
 ## Status and validation

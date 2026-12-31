@@ -61,8 +61,8 @@ end
 
 function _score_window(p::Prediction, d::Experiment, start::Integer, stop::Integer=length(d))
     size(p.values) == size(d.y) || throw(DimensionMismatch("prediction and observation axes differ"))
-    isnothing(p.trial_id) || p.trial_id == d.id ||
-        throw(ArgumentError("trial ID differs between prediction and observation"))
+    isnothing(p.record_id) || p.record_id == d.id ||
+        throw(ArgumentError("record ID differs between prediction and observation"))
     p.ynames == d.ynames && p.yunits == d.yunits ||
         throw(ArgumentError("output names or units differ"))
     # A simulated grid is idealized from the origin. Allow the same timestamp
@@ -84,7 +84,7 @@ function _score_window(p::Prediction, d::Experiment, start::Integer, stop::Integ
 end
 
 """
-    metrics(prediction, trial; start=prediction.initialization+1, stop=length(trial))
+    metrics(prediction, record; start=prediction.initialization+1, stop=length(record))
 
 The errors of a prediction, one row for each output, over the samples `start` to `stop`. The fields `rmse`, `mae`, `bias`, `p95`, `fit`, `n` and `nfinite` are
 
@@ -186,7 +186,7 @@ function _lagcorr(x, z, lag; squarex=false, squarez=false, factor=nothing)
 end
 
 """
-    diagnostics(prediction, trial; maxlag=10, start=prediction.initialization+1)
+    diagnostics(prediction, record; maxlag=10, start=prediction.initialization+1)
 
 Correlations of what a model has left over, one row for each output. If a model is complete, its one-step errors are independent of the past and of the inputs, and nearly all correlations stay inside `band`.
 
@@ -309,32 +309,28 @@ function _block_stderr(d, block, mass)
 end
 
 """
-    paired_bootstrap(a, b; block=1, draws=2000, seed=123, level=0.95)
+    paired_interval(a, b; block=1, level=0.95)
 
-Interval for the mean difference `a - b` of two lists of scores, one pair for each recording. Use it to ask whether one model is better than another on such recordings.
+Interval for the mean difference `a - b` of two lists of scores, one pair for each record. Use it to ask whether one model is better than another on such records.
 
-With `block=1` the pairs are independent, and this is the paired interval of Student's t. If neighbouring recordings influence each other, take a `block` longer than that influence. At least two complete blocks are
+With `block=1` the pairs are independent, and this is the paired interval of Student's t. If neighbouring records influence each other, take a `block` longer than that influence. At least two complete blocks are
 needed.
 
-Returns the fields `estimate`, `lower`, `upper`, `block`, `draws`, `seed`, `level`, `replicates`, `stderr` and `dof`. The `replicates` come from `draws` resampled sets and serve for a plot of the spread. Do not
-take their percentiles as an interval, which would be too narrow.
+Returns the fields `estimate`, `lower`, `upper`, `stderr`, `dof`, `block` and `level`.
 
 - The level holds for **one** comparison that you planned beforehand. For `m` comparisons use `level=1-0.05/m`.
 - With few pairs and squared errors, which are often skewed, the interval covers the truth less often than it says: 82 % instead of 95 % for 5 pairs from a lognormal distribution, 86.5 % for 20. Show every difference too.
-- Report failed recordings separately. Their scores are infinite.
+- Report failed records separately. Their scores are infinite.
 
 (Synthetic evidence, from [`benchmarks/paired_interval.jl`](https://github.com/CesarPerdomoDiaz/NonlinearIdentification.jl/blob/research/benchmarks/paired_interval.jl).)
 """
-function paired_bootstrap(a::AbstractVector, b::AbstractVector;
-                          block::Integer=1, draws::Integer=2000,
-                          seed::Integer=123, level::Real=0.95)
+function paired_interval(a::AbstractVector, b::AbstractVector; block::Integer=1, level::Real=0.95)
     n = length(a)
     n == length(b) || throw(DimensionMismatch("paired vectors must have equal length"))
     !(block isa Bool) && 1 <= block < n || throw(ArgumentError("require 1 ≤ block < number of pairs"))
     # A single complete block shows no variation between blocks.
     block <= n ÷ 2 || throw(ArgumentError(
         "$n pairs hold fewer than two complete blocks of $block, collect more pairs or justify a shorter block"))
-    _check_draws(draws,seed,2)
     tail = _bootstrap_tail(level)
     all(x -> x isa Real && isfinite(x), a) && all(x -> x isa Real && isfinite(x), b) ||
         throw(ArgumentError("paired scores must all be finite"))
@@ -353,7 +349,6 @@ function paired_bootstrap(a::AbstractVector, b::AbstractVector;
         end
     end
     width = Int(block)
-    # The interval uses every block once. No seed or draw count can move it.
     estimate = _score_mean(pairs)
     mass,dof = _block_calibration(n,width)
     stderr = _block_stderr([_score_mean((pair,)) for pair in pairs],width,mass)
@@ -361,19 +356,7 @@ function paired_bootstrap(a::AbstractVector, b::AbstractVector;
     lower,upper = estimate-half,estimate+half
     isfinite(lower) && isfinite(upper) ||
         throw(ArgumentError("interval exceeds Float64 range, rescale the scores"))
-    sample = similar(pairs)
-    rng = Random.Xoshiro(seed)
-    replicates = Vector{Float64}(undef, Int(draws))
-    for r in eachindex(replicates)
-        for i in 1:width:n
-            k = rand(rng, 1:(n - width + 1))
-            for offset in 0:min(width - 1, n - i)
-                sample[i+offset] = pairs[k+offset]
-            end
-        end
-        replicates[r] = _score_mean(sample)
-    end
-    return Report(:paired_bootstrap, (; estimate, lower, upper, block, draws, seed, level, replicates, stderr, dof))
+    Report(:paired_interval, (; estimate, lower, upper, stderr, dof, block, level))
 end
 
 function _validation_segment(d, rows)
@@ -388,7 +371,7 @@ end
 
 function _fold_sequence(values, name, expected_names=nothing)
     # A named tuple is iterable in field order. Never silently assign the
-    # scale or group of one channel or trial to another by position.
+    # scale or group of one channel or record to another by position.
     if values isa NamedTuple
         !isnothing(expected_names) && String.(collect(keys(values))) == collect(expected_names) ||
             throw(ArgumentError("names and order must match the records or channels for $name"))
@@ -435,9 +418,9 @@ function _check_fold_labels(labels)
     by_label = Dict{Any,String}()
     firstzero = nothing
     for g in labels
-        g isa Pair && throw(ArgumentError("extract group labels from ID-to-group pairs in trial order"))
+        g isa Pair && throw(ArgumentError("extract group labels from ID-to-group pairs in record order"))
         if ismissing(g) || isnothing(g) || (g isa Real && !isfinite(g))
-            throw(ArgumentError("provide a group identifier for every trial"))
+            throw(ArgumentError("provide a group identifier for every record"))
         end
         # isequal splits signed zeros, but merges true with 1.0.
         # Neither ambiguity is safe for leave-group-out validation.
@@ -504,19 +487,20 @@ function _fold_indices(records, split, groups, cutoffs)
     if split === :grouped
         isnothing(cutoffs) || throw(ArgumentError("cutoffs require chronological validation"))
         isnothing(groups) && _warn_fragments(_shared_sources(records),
-            "Without groups the same run can enter training and validation, which makes the loss optimistic. Pass one group label per record.")
+            "Without groups the same run can enter training and validation, which makes the loss optimistic. Pass one group label per record. If all pieces come from one long run, label them by time, for example by day.")
         labels = isnothing(groups) ? [d.id for d in records] :
             collect(_fold_sequence(groups, "group labels", (d.id for d in records)))
-        length(labels) == length(records) || throw(DimensionMismatch("one group per trial required"))
+        length(labels) == length(records) || throw(DimensionMismatch("one group per record required"))
         _check_fold_labels(labels)
         keys = unique(labels)
-        length(keys) >= 2 || throw(ArgumentError("need at least two groups. " *
-            "To validate on later samples of a single record use split=:chronological with cutoffs"))
+        length(keys) >= 2 || throw(ArgumentError("need at least two groups. Label the pieces of one long run by time, " *
+            "for example groups=[1, 1, 2, 2, 3]. For one record without gaps use split=:chronological with cutoffs"))
         return [(train=findall(!isequal(g), labels), validation=findall(isequal(g), labels))
                 for g in keys]
     elseif split === :chronological
         isnothing(groups) || throw(ArgumentError("groups require grouped validation"))
-        length(records) == 1 || throw(ArgumentError("chronological validation needs one continuous trial"))
+        length(records) == 1 || throw(ArgumentError("chronological validation needs one continuous record. " *
+            "For the pieces of a long run use groups instead, one label for each piece, for example its day"))
         isnothing(cutoffs) && throw(ArgumentError("give the last training sample of each fold"))
         n = length(only(records))
         # Consume iterators once and validate before conversion. A matrix
@@ -653,11 +637,12 @@ function _tuning_candidate(spec, est, terms=spec.terms, guard=spec.warmup)
 end
 
 """
-    tune(candidates, trials; split=:grouped, groups=nothing, cutoffs=nothing,
+    tune(candidates, records; split=:grouped, groups=nothing, cutoffs=nothing,
          objective=:simulation, horizon=1, warmup=nothing, scales=nothing,
          weighting=:rows, limit=Inf, plans=nothing, refit=false)
 
 Compare candidates on recordings that their fit has not seen. A candidate is a pair such as `(spec, LeastSquares())` or `(spec, FROLS(max_terms=4))`.
+Give them names for a readable table, as in `["delay \$d" => (spec(d), ELS()) for d in 1:8]`.
 Each recording is left out once, the candidates are fitted to the others, and the smallest mean error wins.
 
 # Keywords
@@ -670,9 +655,9 @@ Each recording is left out once, the candidates are fitted to the others, and th
 - `weighting` as in [`fit`](@ref), `limit` as in [`predict`](@ref), `plans` with one [`InputPlan`](@ref) for each recording, `warmup` for a longer common history.
 
 # Result
-- `best`: position of the winner, or `nothing` if every candidate failed. `chosen`: the winning pair. `model`: its fit, if you asked for `refit`.
+- `best`: position of the winner, or `nothing` if every candidate failed. `names` has the names of all candidates, so `names[best]` is that of the winner. `chosen`: the winning pair. `model`: its fit, if you asked for `refit`.
 - `ties`: all candidates whose loss is equal to the best one up to rounding (`tie_tolerance`). A tie means that these data do not decide.
-- `history`: for each candidate its `candidate` pair, `loss`, `frequency` (how often each term was chosen), `estimator_warnings`, `trajectory_warnings` and `folds`. A fold has the
+- `history`: for each candidate its `candidate` pair, `loss` (the mean RMSE of the folds, in the unit of the output unless you gave `scales`), `frequency` (how often each term was chosen), `estimator_warnings`, `trajectory_warnings` and `folds`. A fold has the
   `train_ids` and `validation_ids`, `converged`, `reason`, `message`, `warnings`, `trajectory_warnings`, `selected`, `coefficients`, `scaling`, `scores`, `loss`, `stops`, `ranks`, `conditions` and `initial_stops`.
 - `refit_warnings` and `refit_failure`: read them before you use `model`.
 - The settings: `warmup`, `objective`, `horizon`, `split`, `folds`, `weighting`, `scales` and `limit`.
@@ -683,14 +668,14 @@ The loss of the winner is too good, because it won. Report the error on a record
 than it was, with 240 samples 0.4 %. (Synthetic evidence, from
 [`benchmarks/selection_optimism.jl`](https://github.com/CesarPerdomoDiaz/NonlinearIdentification.jl/blob/research/benchmarks/selection_optimism.jl).)
 """
-function tune(candidates, trials; refit::Bool=false, kwargs...)
+function tune(candidates, records; refit::Bool=false, kwargs...)
     _check_keywords(:tune, (:split,:groups,:cutoffs,:objective,:horizon,:warmup,:scales,:weighting,:limit,:plans,:refit),
         kwargs, "Options of an estimator go to it, as in (spec, LeastSquares(ridge=0.1)). To standardize inside each fold use compare_direct.")
     # A one-shot iterator of records must survive until the refit.
-    records = refit ? _records(trials) : trials
-    cv = _tune(candidates, records, nothing; kwargs...)
+    ds = refit ? _records(records) : records
+    cv = _tune(candidates, ds, nothing; kwargs...)
     model, refit_failure, refit_warnings = refit && !isnothing(cv.chosen) ?
-        _refit_chosen(cv, records) : (nothing, nothing, Symbol[])
+        _refit_chosen(cv, ds) : (nothing, nothing, Symbol[])
     Report(:tune, (; cv..., model, refit_failure, refit_warnings))
 end
 
@@ -716,13 +701,22 @@ function _refit_chosen(cv, records)
     m, nothing, union(warnings, _rank_warnings(m.equations))
 end
 
-function _tune(candidates, trials, direct_opts; split::Symbol=:grouped, groups=nothing, cutoffs=nothing,
+# Candidates may have names, in a named tuple or as `name => (spec, estimator)`.
+function _named_candidates(candidates)
+    candidates isa NamedTuple && return [string(k) for k in keys(candidates)], collect(Any, values(candidates))
+    options = collect(_fold_sequence(candidates, "candidate pairs"))
+    named = !isempty(options) && all(x -> x isa Pair, options)
+    names = named ? [string(first(x)) for x in options] : string.(eachindex(options))
+    allunique(names) || throw(ArgumentError("candidate names must be distinct"))
+    names, named ? Any[last(x) for x in options] : options
+end
+
+function _tune(candidates, given, direct_opts; split::Symbol=:grouped, groups=nothing, cutoffs=nothing,
               objective::Symbol=:simulation, horizon::Integer=1, warmup=nothing,
               scales=nothing, weighting::Symbol=:rows, limit::Real=Inf, plans=nothing)
-    records = _records(trials)
+    records = _records(given)
     isempty(records) && throw(ArgumentError("provide development data"))
-    ordered = candidates isa NamedTuple ? values(candidates) : candidates
-    options = collect(_fold_sequence(ordered,"candidate pairs"))
+    names, options = _named_candidates(candidates)
     isempty(options) && throw(ArgumentError("at least one candidate required"))
     all(c -> c isa Tuple && length(c) == 2 && first(c) isa NARX &&
              applicable(fit,first(c),records,last(c)), options) ||
@@ -742,7 +736,7 @@ function _tune(candidates, trials, direct_opts; split::Symbol=:grouped, groups=n
              d.yunits == d0.yunits && d.uunits == d0.uunits &&
              d.availability == d0.availability, records) ||
         throw(ArgumentError("records must have the same sampling period and channel metadata"))
-    allunique([d.id for d in records]) || throw(ArgumentError("duplicate trial ID"))
+    allunique([d.id for d in records]) || throw(ArgumentError("duplicate record ID"))
     scale = _validation_scales(d0,scales)
     folds = _fold_indices(records, split, groups, cutoffs)
     multiplicity = isnothing(direct_opts) ? nothing : direct_opts.fold_counts
@@ -753,7 +747,7 @@ function _tune(candidates, trials, direct_opts; split::Symbol=:grouped, groups=n
     guard isa Integer && !(guard isa Bool) && required <= guard ||
         throw(ArgumentError("warmup must be at least $required, the largest lag of the candidates"))
     guard <= shortest-horizon ||
-        throw(ArgumentError("a warm-up of $guard must leave a target in every trial" * _short_hint(records,guard+horizon)))
+        throw(ArgumentError("a warm-up of $guard must leave a target in every record" * _short_hint(records,guard+horizon)))
     guard = Int(guard)
     configs = [_tuning_candidate(spec, est, terms, guard)
                for ((spec, est), (terms, _)) in zip(options, resolved)]
@@ -806,6 +800,6 @@ function _tune(candidates, trials, direct_opts; split::Symbol=:grouped, groups=n
     # The second term covers fits that are exact up to rounding of the targets.
     tie_tolerance = isnothing(best) ? NaN : sqrt(unit)*best_loss + roundoff
     ties = [i for (i, h) in enumerate(history) if isfinite(h.loss) && h.loss - best_loss <= tie_tolerance]
-    return (; best, chosen, ties, tie_tolerance, history, warmup=guard, objective, horizon,
+    return (; best, names, chosen, ties, tie_tolerance, history, warmup=guard, objective, horizon,
             split, folds, weighting, scales=scale, limit)
 end

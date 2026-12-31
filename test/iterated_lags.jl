@@ -63,5 +63,5 @@ end
     three = Experiment(randn(3,30),randn(2,30),1.)
     @test_throws DimensionMismatch fit(NARX([[Y(1,1)],[Y(1,2)]]),three)
     @test length(fit(NARX([[Y(1,1)],[Y(1,2)],[Y(1,3)]]),three).equations) == 3
-    @test_throws "stochastic terms require one output" fit(NARX([Y(1),E(1)]),d)
+    @test_throws "noise terms such as E(1) need records with one output" fit(NARX([Y(1),E(1)]),d)
 end

@@ -1,5 +1,6 @@
 module LinearInferenceTests
 using LinearAlgebra, Random, Test, NonlinearIdentification
+using NonlinearIdentification: Term
 
 # Construct a completely observed contemporaneous regression with no row loss.
 function curve(A,y)

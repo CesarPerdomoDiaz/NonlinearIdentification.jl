@@ -73,7 +73,7 @@ end
     @test !occursin("orientation", complaint(() -> fit(NARX(ylags=1:40, basis=PolynomialBasis(4)), Experiment(y, u, 0.1))))
     @test_logs begin
         two = Experiment([y'; y'.^2], [u'; u'.^2], 0.1)
-        standardize(fit_scaling(two), two)
+        apply_scaling(fit_scaling(two), two)
         part = [1.0 2 NaN 4 5; 1 2 3 4 5; 3 2 1 2 3]
         @test length.(split_gaps(part, nothing, 0.1).records) == [2, 2]
         Experiment([1.0 2; 3 4], nothing, 0.1)
@@ -114,7 +114,7 @@ end
     s = NARX([Y(1),U(1)]); m = fit(s,trials); direct = fitdirect(s,trials;horizon=1)
     @test [p.values for p in predict.(m,trials)] == [predict(m,d).values for d in trials] || isequal([p.values for p in predict.(m,trials)],[predict(m,d).values for d in trials])
     @test length(predict.(direct,trials)) == 3 && length(fit.(s,trials,FROLS(max_terms=1))) == 3
-    @test length(standardize.(fit_scaling(trials),trials)) == 3
+    @test length(apply_scaling.(fit_scaling(trials),trials)) == 3
 end
 
 @testset "Messages name the remedy" begin
@@ -182,7 +182,7 @@ end
             "operator with three arguments" => (() -> *(U(1), -1, 1.0), ["Leave out the number"]),
             "terms without a vector" => (() -> NARX(Y(1), U(1)), ["NARX([Y(1), U(1)])"]),
             "signals instead of a trial" => (() -> fit(s, y, u), ["Experiment(y, u, Ts)"]),
-            "arguments in the wrong order" => (() -> fit(a, s), ["fit(spec, trials)"]),
+            "arguments in the wrong order" => (() -> fit(a, s), ["fit(spec, records)"]),
             "simulated direct model" => (() -> simulate(direct, a.u; history=prefix(a, 1)), ["predict", "forecast"]),
             "scored model" => (() -> metrics(m, a), ["metrics(predict(m, d), d)"]),
             "diagnosed model" => (() -> diagnostics(m, a), ["diagnostics(predict(m, d), d)"]),
@@ -255,7 +255,7 @@ end
     # A real gap, another unit and a few long steps are no jitter.
     for times in ([0:9; 20:29.0], 1000 .* (0:19.0), [0:9; 10.6:1:19.6])
         @test !occursin("atol", complaint(() -> Experiment(randn(20), randn(20), 1; timestamps=times)))
-        @test_logs split_gaps(randn(20), randn(20), 1; timestamps=times)
+        times[2] == 1000 || @test_logs split_gaps(randn(20), randn(20), 1; timestamps=times)
     end
     @test occursin("see its breaks and dropped", complaint(() -> fit(s, split_gaps(long, long, 0.1; timestamps=1.0ramp, min_samples=2).records)))
     # Several records in a function of one, and run numbers from a spreadsheet.
@@ -326,7 +326,7 @@ end
     for call in (s -> push!(s, d, d), s -> push!(s, [d, d]), s -> push!(s, d.y[1, :], d.u[1, :]))
         state = OnlineQR(spec, d)
         text = complaint(() -> call(state))
-        @test occursin("one sample or one trial", text) && occursin("loop", text) && state.seen == 0
+        @test occursin("one sample or one record", text) && occursin("loop", text) && state.seen == 0
     end
     @test occursin("such as 1:500", complaint(() -> Experiment(d, 1:2:9)))
     @test occursin("such as 1:500", complaint(() -> Experiment(d, [1,2,3])))
@@ -335,4 +335,25 @@ end
     plan = InputPlan(reshape(cos.(1:40), :, 1), 1.0; id=d.id, issued_at=0.0, source=:scheduled)
     text = complaint(() -> predict(m, d; plan))
     @test occursin("40 inputs instead of 1", text) && occursin("one input per row", text)
+end
+
+@testset "Clocks in another unit, long runs in pieces and differing units" begin
+    y, u = randn(Xoshiro(1), 40), randn(Xoshiro(2), 40)
+    for (scale, unit) in ((1000, "milliseconds"), (1e9, "nanoseconds"), (1/60, "minutes"), (1/3600, "hours"))
+        parts = @test_logs (:warn, Regex("almost every row.*seem to be in $unit")) split_gaps(y, u, 60.0; timestamps=60.0scale .* (0:39))
+        @test length(parts.records) == 40
+    end
+    @test_logs (:warn, r"advances by about 7.0 .* not by 2.0 s\. Give times in seconds") split_gaps(y, u, 2.0; timestamps=7.0 .* (0:39))
+    # Every third row missing is no wrong clock.
+    kept = setdiff(1:40, 3:3:40)
+    @test_logs split_gaps(y[kept], u[kept], 1.0; timestamps=(0.0:39.0)[kept])
+    s = NARX([Y(1), U(1)])
+    y[[13, 27]] .= NaN
+    parts = split_gaps(y, u, 1.0; id="log")
+    @test_logs (:warn, r"label them by time, for example by day") tune([(s, LeastSquares())], parts.records)
+    @test occursin("Label the pieces of one long run by time", complaint(() -> tune([(s, LeastSquares())], parts.records; groups=[1, 1, 1])))
+    @test occursin("one label for each piece", complaint(() -> tune([(s, LeastSquares())], parts.records; split=:chronological, cutoffs=5)))
+    a, b = Experiment(1.0:5, 1.0; id="a", yunits="K"), Experiment(1.0:5, 1.0; id="b", yunits="C")
+    @test occursin("channel units differ: K and C", complaint(() -> fit(NARX([Y(1)]), [a, b])))
+    @test occursin("tryparse", complaint(() -> Experiment(["1.0", "n/a"], 1.0)))
 end

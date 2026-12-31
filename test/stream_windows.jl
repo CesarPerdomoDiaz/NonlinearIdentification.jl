@@ -88,7 +88,7 @@ end
         plan = InputPlan([(;origin=o,issued_at=t,values=v)],1.;id=d.id)
         err = try forecast(m,d,plan;horizon=2) catch e; e end
         @test err isa ArgumentError
-        @test occursin("origin 4 of trial packet",sprint(showerror,err))
+        @test occursin("origin 4 of record packet",sprint(showerror,err))
         @test occursin(needle,sprint(showerror,err))
     end
 end

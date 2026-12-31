@@ -17,19 +17,22 @@ using TOML
 import StatsAPI: fit, predict, coef, coefnames, stderror, vcov
 
 export Experiment, History, prefix, split_gaps, from_table, align_input
-export Term, Y, U, E, constant, basis, PolynomialBasis, NARX, dictionary_size
+export Y, U, E, constant, basis, PolynomialBasis, NARX, dictionary_size
 export Model, fit, coef, coefnames, stderror, vcov, equation, selectionpath, LeastSquares, FROLS, designmatrix
 export Prediction, predict, simulate, ensemble, innovations, innovation_check, ELS
 export ParametricMap, fitmap, map_residuals, map_loss, model_loss, refine
 export InputPlan, input_requirements, forecast, scorecard, EstimationError
 export DirectModel, fitdirect, compare_direct, design_report
-export ChannelScaling, fit_scaling, standardize, unstandardize
+export ChannelScaling, fit_scaling, apply_scaling, undo_scaling
 export fitiv
 export OnlineQR, OnlineSubset, reset_history!
 export hac_uncertainty, selection_stability
-export metrics, diagnostics, tune, paired_bootstrap, ols_uncertainty
+export metrics, diagnostics, tune, paired_interval, ols_uncertainty
 export assess_direct, cadence_report, calibrate_runs, assess_run, assess_unit, run_interval
 export save_model, load_model
+
+# Part of the interface, but not exported, because other packages export the name.
+VERSION >= v"1.11" && eval(Expr(:public, :Term))
 
 include("reports.jl")
 include("records.jl")

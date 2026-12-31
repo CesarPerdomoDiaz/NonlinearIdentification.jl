@@ -64,10 +64,10 @@ end
     late,early = Experiment(d,31:60),Experiment(d,1:30)
     fixed = InputPlan(d.u,1.0;id=d.id,issued_at=-Inf,unames=d.unames,uunits=d.uunits)
     for plan in (fixed,plan_for(d,1:60,3))
-        @test_throws "input plan is for trial trial 7, not trial 7[31-60]. This piece starts later" predict(m,late;horizon=3,plan)
-        @test_throws "starts with that trial, so cut it with id=\"trial 7\"" predict(m,early;horizon=3,plan)
-        @test_throws "input plan is for trial trial 7, not trial 7[31-60]" forecast(m,late,plan;horizon=3)
-        @test_throws "no input plan for trial trial 7[31-60]" scorecard(m,late;horizons=[3],plans=plan)
+        @test_throws "input plan is for record trial 7, not trial 7[31-60]. This piece starts later" predict(m,late;horizon=3,plan)
+        @test_throws "starts with that record, so cut it with id=\"trial 7\"" predict(m,early;horizon=3,plan)
+        @test_throws "input plan is for record trial 7, not trial 7[31-60]" forecast(m,late,plan;horizon=3)
+        @test_throws "no input plan for record trial 7[31-60]" scorecard(m,late;horizons=[3],plans=plan)
     end
     for id in ("trial 7"," trial 7 ",:x)
         id === :x ? (@test Experiment(d,31:60;id).id == "x") :
@@ -135,7 +135,7 @@ end
         @test f.values[:,f.valid] ≈ r.values[:,r.valid] atol=1e-13
         @test f.mode === :forecast && f.evidence === :plan && isempty(f.warnings)
         @test f.availability == [:scheduled,:forecast]
-        @test f.input_leads == [h-1, h] && f.trial_id == "a"
+        @test f.input_leads == [h-1, h] && f.record_id == "a"
     end
 
     # Fix one origin and plan. Change every later measurement.
@@ -288,11 +288,11 @@ end
     rows = scorecard(["full"=>m, "linear"=>small], ds[2:3]; horizons=(1,5))
     @test isconcretetype(eltype(rows)) && length(rows) == 2*2*3
     @test all(r -> r.first_target == 7 && r.excluded == 6, rows)
-    @test [r.n for r in rows if r.model == "full" && r.trial == "s2"] == [39,39,39]
-    @test [r.last_target for r in rows if r.trial == "s3"] == fill(33, 6)
+    @test [r.n for r in rows if r.model == "full" && r.record == "s2"] == [39,39,39]
+    @test [r.last_target for r in rows if r.record == "s3"] == fill(33, 6)
     for r in rows
         model = r.model == "full" ? m : small
-        d = r.trial == "s2" ? ds[2] : ds[3]
+        d = r.record == "s2" ? ds[2] : ds[3]
         p = r.evaluation === :simulation ? simulate(model, d.u; history=prefix(d,2)) :
                                            predict(model, d; horizon=r.horizon)
         s = only(metrics(p, d; start=7))
@@ -304,11 +304,11 @@ end
     both = scorecard(m, ds[2:3]; horizons=(1,5), plans, align=:origins)
     @test length(both) == 2*2*2 && all(r -> r.evaluation === :prediction, both)
     for id in ("s2","s3"), h in (1,5)
-        pair = filter(r -> r.trial == id && r.horizon == h, both)
+        pair = filter(r -> r.record == id && r.horizon == h, both)
         @test [r.mode for r in pair] == [:replay,:forecast]
         @test pair[1].rmse ≈ pair[2].rmse && pair[1].first_target == 2+h
     end
-    @test allequal(r.n for r in both if r.trial == "s2")
+    @test allequal(r.n for r in both if r.record == "s2")
     boom = Model(NARX([Y(1)^2, U(1)]), ds[1], [50.0, 1.0])
     failed = scorecard(["bad"=>boom, "good"=>small], ds[2])
     @test any(r -> r.model == "bad" && r.status === :diverged && r.rmse == Inf &&

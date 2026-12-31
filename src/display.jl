@@ -49,11 +49,12 @@ function Base.show(io::IO, ::MIME"text/plain", s::NARX)
         end
         length(shown) < length(s.terms) && print(io, "\n  and ", length(s.terms)-length(shown), " more")
     else
-        n = maximum(l -> maximum(l; init=0), [s.ylags; s.ulags]; init=0)
+        n = maximum(l -> maximum(l; init=0), [s.ylags; s.ulags; [s.elags]]; init=0)
         print(io, "NARX with all monomials up to degree ", p.degree,
               p.intercept ? "" : " without the constant",
               p.allowed === Returns(true) ? "" : ", filtered by `allowed`", ", warmup ", max(n, s.warmup))
         print(io, "\n  output lags: ", _lag_text(s.ylags), "\n  input lags: ", _lag_text(s.ulags))
+        isempty(s.elags) || print(io, "\n  noise lags: ", _lag_text([s.elags]))
     end
     isempty(s.contemporaneous) || print(io, "\n  lag zero allowed for inputs ", _brief_list(s.contemporaneous, 60))
 end

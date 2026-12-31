@@ -354,7 +354,7 @@ function _iv_check_basis(t)
 end
 
 """
-    fitiv(spec::NARX, trials; instruments, contemporaneous_instruments=Int[], min_strength=0, rtol=nothing,
+    fitiv(spec::NARX, records; instruments, contemporaneous_instruments=Int[], min_strength=0, rtol=nothing,
           weighting=:rows, blockrows=0, max_bytes=512*1024^2)
 
 Fit an equation with instruments (two-stage least squares), for recordings made under a controller. An instrument is a signal that moves the input but has nothing to do with
@@ -368,17 +368,18 @@ the noise, usually past values of the set point. See [Use recordings from a cont
 
 # Result
 - `model`: use it like any other. The result stands in for it.
-- `strength`: how closely the instruments follow the weakest combination of terms, 1 being perfect. `canonical_cosines` has all of them.
-- `warnings`: `:rank_ambiguous` or `:ill_conditioned`. Do not interpret the coefficients then.
+- `strength`: how closely the instruments follow the weakest combination of terms, 1 being perfect. `canonical_cosines` has all of them. `first_stage_F` also counts the samples: below 10 the instruments are weak.
+- `warnings`: with `:weak_instruments`, `:rank_ambiguous` or `:ill_conditioned` do not interpret the coefficients.
 - For experts: `regressors` and `instruments` (their numbers), `instrument_terms`, `instrument_rank`, `rank_range`, `instrument_rank_range`, `projected_condition`, `nrows`, `warmup`, `rtol` and `weighting`.
 
-No number here can prove that an instrument is independent of the noise. That is your claim about the experiment. There are no standard errors.
+No number here can prove that an instrument is independent of the noise. That is your claim about the experiment. There are no standard errors, so fit several recordings and look at the
+spread.
 """
-function fitiv(spec::NARX,trials; instruments, contemporaneous_instruments=Int[],
+function fitiv(spec::NARX,records; instruments, contemporaneous_instruments=Int[],
                min_strength::Real=0, rtol=nothing,
                weighting=:rows, blockrows=0, max_bytes=512*1024^2)
-    records = _records(trials)
-    d = first(records)
+    given = _records(records)
+    d = first(given)
     length(d.ynames)==1 || throw(ArgumentError("fitiv requires one output"))
     0 <= min_strength <= 1 || throw(ArgumentError("invalid minimum strength"))
     xs,wx = _resolve(spec,d)
@@ -394,16 +395,16 @@ function fitiv(spec::NARX,trials; instruments, contemporaneous_instruments=Int[]
     q >= p || throw(ArgumentError("need at least as many instruments as regressors"))
     ts = [terms;zterms]
     foreach(_iv_check_basis,ts)
-    T = mapreduce(r -> eltype(r.y),promote_type,records)
-    ds = T === Float32 ? map(_IVRecord,records) : records
+    T = mapreduce(r -> eltype(r.y),promote_type,given)
+    ds = T === Float32 ? map(_IVRecord,given) : given
     mode = T === Float32 && weighting === :records ? _IVRecordWeights() : weighting
     ranges = blockrows isa Integer && blockrows > 0 ? fill((Inf,-Inf),p+q) : nothing
     powers = zeros(Int,p+q+1)
     A,y = _matrix(ts,ds,w,1;weighting=mode,blockrows,max_bytes,ranges,powers)
     # The coarsest signal decides what the data resolve, for all directions.
-    spacings = _term_spacings(ts,records)
+    spacings = _term_spacings(ts,given)
     spacing = _design_spacing(T,spacings)
-    data = (;spacing,unlike=!isempty(_grades(T,spacings)),rounding=_record_rounding(ts,records,w,weighting;stored=false))
+    data = (;spacing,unlike=!isempty(_grades(T,spacings)),rounding=_record_rounding(ts,given,w,weighting;stored=false))
     tol = isnothing(rtol) ? max(p,q)*T(spacing) : Float64(rtol)
     0 <= tol < 1 || throw(ArgumentError("rtol must be in [0,1)"))
     n = sum(length(r)-w for r in ds)
@@ -428,7 +429,12 @@ function fitiv(spec::NARX,trials; instruments, contemporaneous_instruments=Int[]
     max(length(result.rank_range),length(result.instrument_rank_range)) > 1 && push!(warnings,:rank_ambiguous)
     p > 1 && result.condition > inv(sqrt(spacing)) && push!(warnings,:ill_conditioned)
     append!(only(model.equations).warnings,warnings)
-    Report(:fitiv, (; model, strength=result.strength, canonical_cosines=result.cosines, instrument_rank=result.rank,
+    # The Cragg-Donald statistic of the weakest combination of terms. For one term it is the F of the first stage, and below
+    # 10 the coefficients can be far off (Staiger and Stock, 1997).
+    share = abs2(Float64(result.strength))
+    first_stage_F = share < 1 ? (n-q)/q*share/(1-share) : Inf
+    first_stage_F < 10 && push!(warnings,:weak_instruments)
+    Report(:fitiv, (; model, strength=result.strength, first_stage_F, canonical_cosines=result.cosines, instrument_rank=result.rank,
        rank_range=result.rank_range, instrument_rank_range=result.instrument_rank_range, warnings,
        regressors=p, instruments=q, warmup=w, nrows=n,
        projected_condition=result.condition, rtol=tol,

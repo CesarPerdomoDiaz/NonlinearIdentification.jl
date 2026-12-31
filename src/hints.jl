@@ -67,7 +67,7 @@ end
 
 _only_choice(x) = x isa Union{NamedTuple,Report} && haskey(x,:chosen) && haskey(x,:model) && isnothing(x.model)
 function _choice_hint(r)
-    isnothing(r.chosen) && return "No candidate could be fitted, see result.history"
+    isnothing(r.chosen) && return "No candidate could be fitted or was good enough, see result.history"
     haskey(r,:refit_failure) && !isnothing(r.refit_failure) &&
         return "The refit on all records failed, see result.refit_failure"
     "This result holds a choice and no fitted model. Call tune with refit=true and pass result.model"
@@ -123,7 +123,7 @@ function _hint(f, args)
         args[1] isa NARX && args[2] isa AbstractArray{<:Real} &&
             return "Collect the signals of one recording first: d = Experiment(y, u, Ts), then fit(spec, d)"
         args[1] isa Union{Experiment,AbstractVector{<:Experiment}} && args[2] isa NARX &&
-            return "The specification comes first: fit(spec, trials)"
+            return "The specification comes first: fit(spec, records)"
     end
     _model_hint(f, args)
 end

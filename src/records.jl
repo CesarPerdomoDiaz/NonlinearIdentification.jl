@@ -52,7 +52,7 @@ function _set_channel!(x,i,column)
 end
 
 """
-    Experiment(y, u, Ts; id="trial", ynames=nothing, yunits=nothing, unames=nothing, uunits=nothing,
+    Experiment(y, u, Ts; id="record", ynames=nothing, yunits=nothing, unames=nothing, uunits=nothing,
                orientation=:channels, timestamps=nothing, availability=nothing, atol=0)
 
 One uninterrupted recording: the output `y`, the input `u` and the time `Ts` between two samples in seconds. Use vectors for one channel and matrices with one channel per row for several. Without an input
@@ -137,7 +137,7 @@ function _check_elements(x, name)
         "$name must be a vector of numbers or one matrix. Use stack(signals; dims=1) to join a list of channels " *
         "and stack(samples) to join a list of samples"))
     any(v -> v isa AbstractString, x) && !any(v -> v isa Real, x) && throw(ArgumentError(
-        "$name are text. Convert them to numbers first, as in parse.(Float64, x)"))
+        "$name are text. Convert them to numbers first, as in parse.(Float64, x), or something.(tryparse.(Float64, x), NaN) if cells such as n/a are among them"))
     k = any(v -> v isa Real, x) ? nothing : findfirst(v -> !(v isa Union{Missing,Nothing}), x)
     isnothing(k) || throw(ArgumentError("$name are of type $(typeof(x[k])). A signal needs real numbers"))
     nothing
@@ -176,7 +176,7 @@ function _record_arrays(y, u, Ts, timestamps, orientation, atol)
     Ydata = _record_matrix(y, orientation)
     _check_elements(Ydata, "outputs")
     n = size(Ydata, 2)
-    isempty(Ydata) && throw(ArgumentError("a trial requires outputs and samples"))
+    isempty(Ydata) && throw(ArgumentError("a record requires outputs and samples"))
     Udata = isnothing(u) ? similar(Ydata, 0, n) : _record_matrix(u, orientation)
     _check_elements(Udata, "inputs")
     size(Udata, 2) == n || throw(DimensionMismatch("input and output sample counts differ, " *
@@ -264,6 +264,21 @@ function _clock_hint(t, dt)
         ". If the clock only jitters or is rounded, allow that with atol=$atol, in seconds"
 end
 
+# If the time jumps at almost every row, by about the same amount, it has another unit than seconds or the period is wrong.
+const _TIME_UNITS = (1e3 => "milliseconds", 1e6 => "microseconds", 1e9 => "nanoseconds", 1/60 => "minutes", 1/3600 => "hours", 1/86400 => "days")
+function _warn_time_unit(t, dt, breaks)
+    jumps = [Float64(t[b.index]) - Float64(t[b.index-1]) for b in breaks if b.reason === :irregular_step]
+    length(jumps) > max(2, length(t)/2) || return
+    step = sort!(jumps)[(length(jumps)+1) ÷ 2]
+    ratio = step/dt
+    # Steps of about one period are cut for jitter, which has a warning of its own.
+    0.5 < ratio < 1.5 && return
+    unit = findfirst(u -> isapprox(ratio, first(u); rtol=0.01), _TIME_UNITS)
+    @warn "The record was cut at almost every row, because the time advances by about $(round(step; sigdigits=4)) from row to row and not by $dt s" *
+        (isnothing(unit) ? ". Give times in seconds and the period between two samples as Ts" :
+         ". The times seem to be in $(last(_TIME_UNITS[unit])). Convert them to seconds")
+end
+
 function _record_labels(values, default::Vector{String}, label, hint="")
     isnothing(values) && return default
     items = values isa Union{Symbol,AbstractString} ? (values,) : values
@@ -281,7 +296,7 @@ function _check_record_id(id)
     nothing
 end
 
-function Experiment(y, u, Ts; id="trial", orientation=:channels, timestamps=nothing,
+function Experiment(y, u, Ts; id="record", orientation=:channels, timestamps=nothing,
                     ynames=nothing, unames=nothing, yunits=nothing, uunits=nothing,
                     availability=nothing, atol=0)
     d = _experiment(y, u, Ts; id, orientation, timestamps, ynames, unames, yunits, uunits, availability, atol)
@@ -291,14 +306,31 @@ function Experiment(y, u, Ts; id="trial", orientation=:channels, timestamps=noth
     d
 end
 
+# Name the first value that is no usable number, with its channel and sample.
+function _not_finite(out, inputs, t, ynames, unames)
+    remedy = ". split_gaps leaves out such rows and cuts the recording there"
+    for (signals, names, kind) in ((out, ynames, "output"), (inputs, unames, "input"))
+        bad = findfirst(!_record_signal, signals)
+        isnothing(bad) && continue
+        channel, k = Tuple(bad)
+        given = names isa Union{AbstractString,Symbol} ? [names] : names
+        name = given isa Union{AbstractVector,Tuple} && channel <= length(given) ? "\"$(given[channel])\"" : "$channel"
+        value = signals[bad]
+        return "$kind $name is $value at sample $k" *
+               (value isa Real && isfinite(value) ? ", which leaves the range of Float64" : "") * remedy
+    end
+    k = findfirst(!_record_finite, t)
+    "the time of sample $k is $(t[k])" * remedy
+end
+
 # The package cuts and copies records itself, and a table names its columns.
 # Only matrices from the user can be transposed.
-function _experiment(y, u, Ts; id="trial", orientation=:channels, timestamps=nothing,
+function _experiment(y, u, Ts; id="record", orientation=:channels, timestamps=nothing,
                     ynames=nothing, unames=nothing, yunits=nothing, uunits=nothing,
                     availability=nothing, atol=0, origin=nothing)
     out, inputs, dt, t = _record_arrays(y, u, Ts, timestamps, orientation, atol)
     all(_record_signal, out) && all(_record_signal, inputs) && all(_record_finite, t) ||
-        throw(ArgumentError("data and timestamps must be finite and signals must not underflow. See split_gaps"))
+        throw(ArgumentError(_not_finite(out, inputs, t, ynames, unames)))
     for k in 2:length(t)
         reason = _grid_break(t, 1, k, dt, Float64(atol))
         isnothing(reason) && continue
@@ -393,7 +425,7 @@ and channel metadata. A zero-length prefix is valid for memoryless models.
 """
 function prefix(d::Experiment, n::Integer)
     n isa Bool && throw(ArgumentError("prefix length must be a sample count"))
-    0 <= n <= length(d) || throw(ArgumentError("prefix outside trial"))
+    0 <= n <= length(d) || throw(ArgumentError("prefix outside record"))
     return History(d.y[:, 1:n], d.Ts, d.id, copy(d.ynames), copy(d.unames),
                    copy(d.yunits), copy(d.uunits), copy(d.availability),
                    d.timestamps[1:n], first(d.timestamps))
@@ -411,22 +443,22 @@ function _checklayout(a, b)
     a.ynames == b.ynames && a.unames == b.unames ||
         throw(ArgumentError("channel names or their order differ"))
     a.yunits == b.yunits && a.uunits == b.uunits ||
-        throw(ArgumentError("channel units differ"))
+        throw(ArgumentError("channel units differ: $(join([a.yunits; a.uunits], ", ")) and $(join([b.yunits; b.uunits], ", "))"))
     return nothing
 end
 
-function _records(trials)
-    trials isa AbstractSet &&
-        throw(ArgumentError("provide records in a fixed order so trial metadata stay aligned"))
-    trials isa Union{NamedTuple,Report} && haskey(trials,:records) &&
+function _records(given)
+    given isa AbstractSet &&
+        throw(ArgumentError("provide records in a fixed order so their metadata stay aligned"))
+    given isa Union{NamedTuple,Report} && haskey(given,:records) &&
         throw(ArgumentError("pass the records of this result, as in split_gaps(...).records"))
-    records = trials isa Experiment ? [trials] : collect(trials)
+    records = given isa Experiment ? [given] : collect(given)
     records isa AbstractVector && !isempty(records) && all(d -> d isa Experiment, records) ||
         throw(ArgumentError("expected one experiment or a nonempty collection of experiments, " *
                             "each built with Experiment(y, u, Ts). If split_gaps kept no record, see its breaks and dropped"))
     seen = Set{String}()
     for d in records
-        d.id in seen && throw(ArgumentError("duplicate trial identifier $(d.id), " *
+        d.id in seen && throw(ArgumentError("duplicate record identifier $(d.id), " *
                                               "give every Experiment its own id=\"...\""))
         push!(seen, d.id)
         _checklayout(first(records), d)
@@ -501,7 +533,7 @@ Cut a raw log into [`Experiment`](@ref)s at missing values, jumps of the clock a
 - `outputs`, `inputs`, `time` and `run` name columns of the table. `timestamps` and `runs` are the same as vectors.
 - `min_samples` drops shorter pieces. Take at least the largest lag plus one.
 - `atol` is the tolerance of the clock in seconds. If the log is cut at almost every row, the clock jitters or its times are rounded.
-- `id` names the log. Each piece is named after its run, or else after `id`, with its rows, as in `"A1[7-240]"`.
+- `id` names the pieces, with their rows, as in `"log 3[7-240]"`. Without it they are named after their run, as in `"A1[7-240]"`.
 - All others, such as `yunits`, go to [`Experiment`](@ref).
 
 # Result
@@ -574,11 +606,12 @@ function _split_gaps(y, u, Ts; timestamps=nothing, min_samples::Integer=1, runs=
         hint = _clock_hint(t, dt)
         isempty(hint) || @warn "The record was cut $small_steps times at steps of about one sampling period, $dt s" * hint
     end
+    _warn_time_unit(t, dt, breaks)
     # A zero in one part can stand for a small number that another part of the recording still shows.
     small = _smalls(out),_smalls(inputs)
     samples = _samples_in_runs(t, dt, runs)
     # A piece is named after its run, or after the log if the runs have no labels.
-    source(r) = strip(string(isnothing(id) ? (isnothing(runs) ? "trial" : runs[first(r)]) : id))
+    source(r) = strip(string(isnothing(id) ? (isnothing(runs) ? "record" : runs[first(r)]) : id))
     records = map(ranges) do r
         o = _Origin(out[:, r],inputs[:, r])
         _experiment(out[:, r], inputs[:, r], dt; id=string(source(r), "[", first(r), "-", last(r), "]"),
@@ -588,7 +621,7 @@ function _split_gaps(y, u, Ts; timestamps=nothing, min_samples::Integer=1, runs=
     audit = (; records, ranges, dropped, breaks)
     isnothing(runs) && return audit
     groups = runs[first.(ranges)]
-    source_runs = [(trial=d.id, run=string(g)) for (d,g) in zip(records,groups)]
+    source_runs = [(record=d.id, run=string(g)) for (d,g) in zip(records,groups)]
     (;audit...,groups,source_runs)
 end
 

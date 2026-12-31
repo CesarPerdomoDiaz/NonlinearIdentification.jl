@@ -45,12 +45,26 @@ parts = split_gaps(readings, 1:7, 1.0; timestamps=[0, 1, 2, 3, 4, 6, 7], id="sen
 Use `parts.records` for the fit. Set `min_samples` to drop pieces that are shorter than your largest lag. For a table with
 several runs pass `run=:column`, and use `parts.groups` later to keep the pieces of one run together.
 
-If the log is cut at almost every row, the clock jitters or its times are rounded. Allow that with `atol`, in seconds. A camera with
-30 pictures a second and times in whole milliseconds needs `atol=0.001`.
+If the log is cut at almost every row, something is wrong with the clock, and a message says what:
+
+- **Another unit.** The package expects seconds. Divide milliseconds by 1000.
+- **Dates.** Count from the first row: `seconds = (table.time .- first(table.time)) ./ Dates.Second(1)`, after `using Dates`.
+- **Jitter or rounded times.** Allow it with `atol`, in seconds. A camera with 30 pictures a second and times in whole milliseconds needs `atol=0.001`.
+
+### One long log
+
+Perhaps you have no separate runs, only one long log that falls into pieces. The pieces next to each other are alike, so do not test on every third one. Label them by time, for example by day or in
+four blocks, and give these labels to every function that compares models:
+
+```@example records
+pieces = 12                                              # length(parts.records) of your log
+blocks = [ceil(Int, 4i / pieces) for i in 1:pieces]      # to pass as groups=blocks
+join(blocks, ", ")
+```
 
 ## Look before you fit
 
-A stuck sensor or a run in another unit gives no warning, and it can spoil a fit to all runs. Plot every run, and compare two numbers:
+A stuck sensor or a run in another unit gives no warning, and it can spoil a fit to all runs. Plot every run with `plot(record)`, and compare two numbers:
 
 ```@example records
 longest_hold(v) = maximum(diff([0; findall(!iszero, diff(v)); length(v)]))
@@ -84,19 +98,39 @@ A temperature is read every five seconds, and the heater is logged every second.
 rows, because that adds a delay that is not there. Make one row per *reading*, and give the heater of the last five seconds as five inputs:
 
 ```@example records
-heater = rand(500)                         # one value per second
-read_at = 5:5:500                          # one temperature every five seconds
-temperature = rand(length(read_at))
-inputs = [heater[k - age] for age in 0:4, k in read_at]
-Experiment(temperature, inputs, 5.0; unames=["heater $(age) s ago" for age in 0:4])
+using Random
+
+function furnace(seed; n=1500)                       # the heater acts after 4 s
+    rng = Xoshiro(seed)
+    x, heater = zeros(n), fill(30.0, n)
+    for k in 2:n
+        heater[k] = rand(rng) < 0.05 ? 100rand(rng) : heater[k-1]
+        x[k] = 0.93x[k-1] + (k > 4 ? 0.1heater[k-4] : 0.0) + 0.02randn(rng)
+    end
+    read_at = 5:5:n                                  # one temperature every five seconds
+    temperature = [21 + x[k] + 0.05randn(rng) for k in read_at]
+    inputs = [heater[k - age] for age in 0:4, k in read_at]
+    Experiment(temperature, inputs, 5.0; id="run $seed", ynames="temperature",
+               unames=["heater $age s ago" for age in 0:4])
+end
+runs = furnace.(1:6)
+
+# The heater `s` seconds before a reading. The newest five belong to the reading itself.
+ago(s) = U(s ÷ 5, s % 5 + 1)
+after(delay) = NARX([constant(); Y(1); ago.(delay:delay+4); E(1)]; contemporaneous=1:5)
+tune(["$d s" => (after(d), ELS()) for d in 1:7], runs; objective=:prediction)
 ```
+
+Two things matter here. `contemporaneous=1:5` allows the heater values since the last reading. Without it the model cannot see the last five seconds and finds a delay that is too long. And pick the heater values by their *time*, not by counting rows:
+if the heater log has lost some rows, all later ones move, and the delay comes out wrong without a warning. `align_input(times .- age, t, heater; received_at=t, max_age=2.0).values` does it for one age, with `times` of the readings and `t` of the
+heater rows.
 
 ## Numbers
 
 - Pass the numbers as they were recorded. `Float32` signals stay `Float32`, and the package takes their coarser rounding into account.
 - A small variation on a high level is hard for any fit, for example a temperature of 300 K that moves by 0.01 K. Subtract the level
-  first, or let [`fit_scaling`](@ref) and [`standardize`](@ref) do it with numbers from the training runs only.
+  first, or let [`fit_scaling`](@ref) and [`apply_scaling`](@ref) do it with numbers from the training runs only.
 - Seconds since 1970 are too coarse for fast signals. Count from the start of the run.
 
-!!! details "Evidence: implemented"
+!!! details "How well is this tested? (implemented)"
     The examples run whenever this page is built, and tests cover import, splitting, alignment and rejected input.

@@ -110,7 +110,7 @@ Equation(terms,b::Vector{T},selected,rank,condition,stop,path,range=rank:rank,
     Model
 
 A fitted equation for each output. Print it to read it, and use [`predict`](@ref), [`simulate`](@ref) and [`forecast`](@ref) to work with it. You get one from [`fit`](@ref), [`load_model`](@ref) or, for
-known coefficients, `Model(spec, trials, coefficients)`.
+known coefficients, `Model(spec, records, coefficients)`.
 
 - `equations`: one for each output, with its `terms`, `coefficients`, `warnings` and the reason `stop` for which a selection ended. `selected` has the positions of the terms in the list of candidates, `path` the steps of
   the selection, and `rank`, `rank_range` and `condition` describe how well the data separate the terms. `rank` is -1 for given or refined coefficients.
@@ -157,10 +157,11 @@ end
 """
     equation(model; sigdigits=nothing)
 
-Return the equations as text in the original signal units, one line per output. The coefficients are
-unrounded. With `sigdigits=3` they are rounded to three digits for reading, but do not compute with them then: small
-changes of the coefficients can change a simulation a lot. If a channel is named `e1` in an innovation
-model, quotes distinguish the physical channels from the innovation.
+The equation as text with all digits, one line for each output. **Copy coefficients from here and not from the printed model**, which shows four digits. That is enough to read an equation, but
+terms that nearly cancel need more to calculate with it. `sigdigits=3` rounds here too.
+
+A [`DirectModel`](@ref) that was fitted with `preprocess=:standardize` has coefficients for standardized channels. Its text begins with the mean and spread of each channel. To read a law in physical units, fit with
+`preprocess=:none`.
 """
 function equation(m::Model; sigdigits=nothing)
     lines = String[]
@@ -228,9 +229,9 @@ function _manual(terms,coeffs,T)
     Equation(_snapshot(terms),b,collect(eachindex(b)),-1,NaN,:specified,NamedTuple[])
 end
 """
-    Model(spec, trials, coefficients)
+    Model(spec, records, coefficients)
 
-A model whose coefficients you already know. The trials supply only the
+A model whose coefficients you already know. The records supply only the
 channel layout, sample period and numeric type. Pass one coefficient vector
 per output, or a single vector for one output. Named tuples must match
 output names and order.
@@ -239,15 +240,15 @@ output names and order.
 julia> d = Experiment([0.0, 1.0, 1.5], [1.0, 1.0, 0.0], 0.1);
 
 julia> Model(NARX([Y(1), U(1)]), d, [0.5, 1.0])
-Model with 2 terms, sampled every 0.1 s
+Model with 2 terms, sampled every 0.1 s (coefficients rounded)
   y1[k] = 0.5 * y1[k-1] + 1.0 * u1[k-1]
 ```
 """
-function Model(spec::NARX,trials,coeffs)
-    records = _records(trials)
-    T = mapreduce(d -> eltype(d.y), promote_type, records)
-    ordered = _fold_sequence(coeffs, "coefficient vectors", first(records).ynames)
-    _specified(spec, first(records), ordered, T)
+function Model(spec::NARX,records,coeffs)
+    ds = _records(records)
+    T = mapreduce(d -> eltype(d.y), promote_type, ds)
+    ordered = _fold_sequence(coeffs, "coefficient vectors", first(ds).ynames)
+    _specified(spec, first(ds), ordered, T)
 end
 function _specified(spec::NARX, d, coeffs, ::Type{T}) where T
     lists,w = _resolve(spec,d)
@@ -276,8 +277,9 @@ function _matrix(ts,ds,w,output;weighting=:rows,errors=nothing,blockrows=0,max_b
                  ranges=nothing,powers=nothing,ls=nothing,columns=nothing)
     weighting isa _RecordWeighting || weighting in (:records,:rows) ||
         throw(ArgumentError("weighting must be :rows or :records"))
-    all(d->length(d)>w,ds) || throw(ArgumentError("a trial is too short for the requested warm-up" * _short_hint(ds,w+1)))
-    isnothing(errors) && any(_noise,ts) && throw(ArgumentError("estimate innovation terms with ELS"))
+    all(d->length(d)>w,ds) || throw(ArgumentError("a record is too short for the requested warm-up" * _short_hint(ds,w+1)))
+    isnothing(errors) && any(_noise,ts) && throw(ArgumentError(
+        "noise terms such as E(1) can only be fitted by ELS, as in fit(spec, data, ELS()) or fit(spec, data, ELS(selector=FROLS(max_terms=8)))"))
     # Keep the original lag and model checks. A forbidden column must not
     # rotate a small response into a large one before rounding the QR factor.
     if !isnothing(columns) && length(columns) != length(ts)
@@ -390,16 +392,16 @@ function _fillmatrix!(A::Matrix{T},ts,ds,w,output,weighting,errors,ranges=nothin
 end
 
 """
-    designmatrix(spec, trials; output=1, weighting=:rows, max_bytes=512*1024^2)
+    designmatrix(spec, records; output=1, weighting=:rows, max_bytes=512*1024^2)
 
 Return the regression problem for one output with the fields `X`, `y`,
 `terms`, `rows` and `warmup`. `X` and `y`
 hold the weighted design and response, `terms` the regressor of each column,
-`rows` the trial `id` and sample `k` of each row, and `warmup` the number of
-initial samples excluded from every trial.
+`rows` the record `id` and sample `k` of each row, and `warmup` the number of
+initial samples excluded from every record.
 """
-function designmatrix(spec::NARX,trials;output=1,weighting=:rows,max_bytes=512*1024^2)
-    ds = _records(trials)
+function designmatrix(spec::NARX,records;output=1,weighting=:rows,max_bytes=512*1024^2)
+    ds = _records(records)
     lists,w = _resolve(spec,first(ds))
     ts = lists[output]
     X,y = _matrix(ts,ds,w,output;weighting,max_bytes)
@@ -1386,8 +1388,8 @@ function _estimate(X,y,ts,opt::FROLS; nobs=length(y), columns=nothing, online_fa
     Equation(_snapshot(ts[selected]),b,columns[selected],r,c,reason,path,range,unique(warnings))
 end
 
-function _fit(spec::NARX,trials,solver;weighting=:rows,errors=nothing,blockrows=0,max_bytes=512*1024^2)
-    ds = _records(trials)
+function _fit(spec::NARX,records,solver;weighting=:rows,errors=nothing,blockrows=0,max_bytes=512*1024^2)
+    ds = _records(records)
     lists,w = _resolve(spec,first(ds))
     any(isempty,lists) && throw(ArgumentError("empty candidate dictionary"))
     T = mapreduce(d->eltype(d.y),promote_type,ds)
@@ -1429,9 +1431,9 @@ function _original_fit(ts,ds,w,output,rounding;options...)
 end
 
 """
-    fit(spec::NARX, trials, solver=LeastSquares(); weighting=:rows, blockrows=0, max_bytes=512*1024^2)
+    fit(spec::NARX, records, solver=LeastSquares(); weighting=:rows, blockrows=0, max_bytes=512*1024^2)
 
-Estimate the coefficients of an equation and return a [`Model`](@ref). `trials` is one
+Estimate the coefficients of an equation and return a [`Model`](@ref). `records` is one
 [`Experiment`](@ref) or a vector of them. The end of one recording never acts on the start of the next.
 
 The solver decides what happens to the terms: [`LeastSquares`](@ref) keeps all of them, [`FROLS`](@ref)
@@ -1449,12 +1451,12 @@ Doubts about the fit are in the `warnings` of each equation and are printed with
 julia> d = Experiment([0.0, 1.0, 2.5, 1.25], [1.0, 2.0, 0.0, 1.0], 0.1);
 
 julia> m = fit(NARX([Y(1), U(1)]), d)
-Model with 2 terms, sampled every 0.1 s
+Model with 2 terms, sampled every 0.1 s (coefficients rounded)
   y1[k] = 0.5 * y1[k-1] + 1.0 * u1[k-1]
 ```
 """
-function fit(spec::NARX,trials,solver::Union{LeastSquares,FROLS}=LeastSquares();kwargs...)
+function fit(spec::NARX,records,solver::Union{LeastSquares,FROLS}=LeastSquares();kwargs...)
     _check_keywords(:fit,(:weighting,:blockrows,:max_bytes),kwargs,
         "Options of an estimator go to it, as in LeastSquares(ridge=0.1) or FROLS(max_terms=5).")
-    _fit(spec,trials,solver;kwargs...)
+    _fit(spec,records,solver;kwargs...)
 end

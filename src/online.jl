@@ -73,7 +73,7 @@ function OnlineQR(spec::NARX,d::Experiment;forgetting::Real=1.,horizon=nothing,
     s = isnothing(h) ? spec : _direct_spec(spec,d,h;check_length=false)
     lists,w = _resolve(s,d)
     !any(isempty,lists) && !any(ts -> any(_noise,ts),lists) ||
-        throw(ArgumentError("need nonempty deterministic dictionaries"))
+        throw(ArgumentError("a live fit needs at least one term for each output and cannot have noise terms such as E(1)"))
     ny,nu = length(d.ynames),length(d.unames)
     sizes = length.(lists) .+ 1
     # Two numbers per term and two per target.
@@ -124,7 +124,7 @@ end
 """
     reset_history!(state::OnlineQR)
 
-Discard lag history between independent trials, retaining all fitted rows
+Discard lag history between independent records, retaining all fitted rows
 and their weights. Construct a new state to discard the estimate as well.
 """
 function reset_history!(a::OnlineQR)
@@ -160,7 +160,7 @@ function _receive!(dest,slot,x)
         x isa AbstractVector && length(x)==size(dest,1) ||
             throw(DimensionMismatch("expected a sample per channel, got " *
                 (x isa AbstractVector ? "$(length(x)) values" : "a $(nameof(typeof(x)))") * " for $(size(dest,1)). push! takes " *
-                "one sample or one trial, so go through whole vectors or several trials in a loop"))
+                "one sample or one record, so go through whole vectors or several records in a loop"))
         for (i,v) in enumerate(x)
             _record_signal(v) || throw(ArgumentError("samples must be finite real numbers without underflow on conversion"))
             dest[i,slot] = v
@@ -302,11 +302,11 @@ end
 
 """
     push!(state::OnlineQR, y, u=nothing; timestamp=nothing)
-    push!(state::OnlineQR, trial::Experiment)
+    push!(state::OnlineQR, record::Experiment)
 
-Append one synchronous sample in channel order, or a complete new trial.
+Append one synchronous sample in channel order, or a complete new record.
 A scalar denotes a single channel. With raw samples, call [`reset_history!`](@ref)
-at a gap or new trial. An Experiment starts a new history when its first
+at a gap or new record. An Experiment starts a new history when its first
 sample succeeds. If a sample fails, no equation commits it. Earlier successful samples
 remain in the state. Use `fit(state, solver)` to extract a detached model.
 If a basis function is undefined for a value in the lag history, such as `log` of a negative
@@ -320,7 +320,7 @@ If supplied, `timestamp` is the acquisition time in seconds and must
 be exactly representable in Float64, as for an Experiment. Within a
 history, time every sample or none. Duplicates, late arrivals, excessive
 jitter and accumulated clock drift always fail. Use `on_gap=:reset` at
-construction to restart automatically after missing samples. Whole trials
+construction to restart automatically after missing samples. Whole records
 are already time-checked by Experiment and ingested as an untimed segment.
 """
 function Base.push!(a::OnlineQR,y,u=nothing;timestamp=nothing)
@@ -335,7 +335,7 @@ end
 # Base takes any further argument of `push!` as one more sample. A time without its keyword would then
 # enter the record as an output.
 Base.push!(::OnlineQR,y,u,x,more...;kwargs...) = throw(ArgumentError(
-    "push! takes one sample or one trial. Write push!(state, y, u; timestamp=t) for a time, and give several channels as vectors"))
+    "push! takes one sample or one record. Write push!(state, y, u; timestamp=t) for a time, and give several channels as vectors"))
 
 # A lagged value outside the domain of a term makes every later sample fail.
 const _STUCK = "\nIf later samples fail too, the value is in the lag history. Call reset_history!(state) to go on."
@@ -412,7 +412,7 @@ function _keep_origin!(a,origin)
     end
 end
 
-# `record` is the trial of the sample, if it came in one.
+# `record` is the record of the sample, if it came in one.
 function _push_online!(a::OnlineQR,y,u,t,newtrial,record=nothing)
     gap = !newtrial && _check_arrival(a,t)
     seen = newtrial || gap ? 0 : a.seen

@@ -1,4 +1,4 @@
-# Run with the comparisons/control project. See comparisons/README.md.
+# Run it as described in examples/README.md.
 import NonlinearIdentification as NI
 import ControlSystemIdentification as CSI
 import LeastSquaresOptim  # activates JuliaControl's nonlinear_pem extension

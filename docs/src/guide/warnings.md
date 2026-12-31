@@ -7,18 +7,19 @@ Printing a result shows its warnings. In a program, read them here:
 
 | Result of | Read |
 |:--|:--|
-| `fit(spec, d)`, `fitdirect` | `model.equations[1].warnings` and `.stop` |
+| `fit(spec, d)` | `model.equations[1].warnings` and `.stop` |
+| `fitdirect` | `direct.model.equations[1].warnings` and `.stop` |
 | `fit(spec, d, ELS())` | `result.converged`, `result.reason`, `result.warnings` |
 | `fitmap`, `refine` | `result.converged`, `result.reason`, `result.warnings` |
 | `fitiv` | `result.warnings` |
-| `tune`, `compare_direct` | `result.refit_warnings`, `result.refit_failure` |
+| `tune`, `compare_direct` | `result.history[i].estimator_warnings` for candidate `i`, and `result.refit_warnings` and `result.refit_failure` for the last fit on all recordings |
 | `predict`, `simulate`, `forecast` | `prediction.status`, `prediction.warnings` |
 
 ## Warnings of a fit
 
 | Warning | Meaning | What to do |
 |:--|:--|:--|
-| `:rank_deficient` | Some terms are copies of each other in these data. Predictions are fine as long as the signals behave as before, coefficients mean nothing. | Look at [`design_report`](@ref), then drop a term, move the input more, or subtract a high level. |
+| `:rank_deficient` | Some terms are copies of each other in these data. Coefficients mean nothing. The model still predicts as long as the signals behave as before, unless it needs a small movement on a high level, which the fit can lose. | Look at [`design_report`](@ref), then drop a term, move the input more, or subtract a high level. |
 | `:rank_ambiguous` | Two terms are so similar that the rounding of the recorded numbers decides if they count as two. | The same. Do not interpret the coefficients. |
 | `:ill_conditioned` | Terms are nearly copies. Small errors of the data change the coefficients a lot. In a live fit also: an input has stopped moving. | Subtract levels, fewer lags, a small `ridge`. |
 | `:variation_ignored` | A channel moves so little beside its level that standardizing treated it as constant. | Subtract the known level before you store or convert the signal. |
@@ -37,7 +38,8 @@ Printing a result shows its warnings. In a program, read them here:
 | `:not_converged` | The fit gave up, see `reason`. | Fewer noise lags, longer records. A result that did not converge cannot be used by accident. |
 | `:unstable_initialization`, `:unstable_innovations` | The errors of the model grew without limit during the fit. | Fewer noise lags. Check the units and the largest values. |
 | `:failed_function` | A function of yours threw an error or returned `NaN` for ordinary numbers. | Let it return a number for every value that can occur. |
-| `:short_probe`, `:undefined_probe`, `:underresolved_probe` | The check for `:possible_noninvertibility` could not be made. | Call [`innovation_check`](@ref) with `steps=10`, or on a longer record. |
+| `:short_probe` | The record is too short to check for `:possible_noninvertibility`. | Call [`innovation_check`](@ref) on a longer record. |
+| `:undefined_probe`, `:underresolved_probe` | That check could not follow the error, for example through a function of an `E` term. | Call [`innovation_check`](@ref) with `steps=10`. |
 
 ## Warnings of a law of your own
 
@@ -47,6 +49,13 @@ Printing a result shows its warnings. In a program, read them here:
 | `:rank_ambiguous` | It cannot be decided whether that is so. | Better scaled units, or as above. |
 | `:unresolved_output` | A large output hides the fit of a small one. | Rescale the outputs to similar size. |
 
+## Warnings of a fit with instruments
+
+| Warning | Meaning | What to do |
+|:--|:--|:--|
+| `:weak_instruments` | The instruments hardly move the input (`first_stage_F` below 10). The coefficients can be far off. | Move the set point more, record longer, or use other instruments. |
+| `:rank_ambiguous`, `:ill_conditioned` | As above, for the terms or the instruments. | As above. |
+
 ## Warnings of a prediction
 
 | Warning | Meaning |
@@ -55,6 +64,17 @@ Printing a result shows its warnings. In a program, read them here:
 | `:late_inputs` | A planned input came late, within the tolerance that you allowed. |
 | `:supplied_innovations` | You passed your own noise to the simulation. |
 | `:nonfinite`, `:limit_exceeded`, `:domain_error`, `:nonfinite_innovation` | Why the path broke off: a number became infinite, passed your `limit`, or left the domain of a function. `first_invalid` gives the sample. |
+
+## Why `split_gaps` cut the log
+
+| Reason | Meaning |
+|:--|:--|
+| `:invalid_signal` | A value is missing or not a number. The row is dropped. |
+| `:invalid_time` | The time of a row is missing. The row is dropped. |
+| `:irregular_step` | The time jumps, or it goes back. |
+| `:clock_drift` | Every step is fine, but together the times have moved away from the regular grid. |
+| `:run_change` | Another run begins. |
+| `:short_segment` | The piece is shorter than `min_samples`. Its rows are dropped. |
 
 ## Why a search or a fit ended
 
@@ -94,8 +114,9 @@ The package cannot see everything. No warning comes for
 - a delay that contains the lag of a valve or a sensor,
 - a controller that holds its set point while a live fit keeps learning,
 - an instrument that is not independent of the noise,
+- numbers from [`fitmap`](@ref) that the data determine badly, see [How sure are the numbers?](@ref),
 - a model that is used outside the range of its data.
 
-!!! details "Evidence: implemented"
+!!! details "How well is this tested? (implemented)"
     Tests provoke the warnings and errors on this page. How often a warning is missed or comes without need is known for a few of them only, see
     [Correct for a noisy sensor](@ref) and [Numerical notes](@ref).

@@ -46,8 +46,7 @@ using Test, TOML, NonlinearIdentification
             @assert y.status === :ok
             write(ARGS[2], y.values)
             """)
-        root = dirname(dirname(pathof(NonlinearIdentification)))
-        run(`$(Base.julia_cmd()) --startup-file=no --project=$root $script $path $out`)
+        run(`$(Base.julia_cmd()) --startup-file=no --project=$(Base.active_project()) $script $path $out`)
         @test isequal(reinterpret(Float64,read(out)), vec(expected.values))
 
         # Each independent mutation must fail before any trajectory is run.

@@ -1,4 +1,5 @@
 using Test, LinearAlgebra, Random, NonlinearIdentification
+using NonlinearIdentification: Term
 
 @testset "Streaming QR fits" begin
     rng = MersenneTwister(503)

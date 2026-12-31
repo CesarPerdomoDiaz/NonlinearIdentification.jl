@@ -20,24 +20,27 @@ using NonlinearIdentification, Test, Random
         direct => ["Model for 2 steps ahead with 2 terms", "speed[k-2]", "center", "scale"],
         els => ["converged after", "std. error", "e1[k-1]", "fields: model"],
         fit(noisy, ds, ELS(maxiter=1)) => ["NOT converged: maxiter", "warnings: "],
-        tune([(s, LeastSquares()), (s, FROLS(max_terms=1)), (noisy, ELS())], ds) => ["3 candidates, 4 folds", "free run", "FROLS(max_terms=1)", "best: ", "refit=true"],
+        tune([(s, LeastSquares()), (s, FROLS(max_terms=1)), (noisy, ELS())], ds) => ["3 candidates, 4 folds", "free run", "FROLS(max_terms=1)", "1 of 2", "best in each fold: ", "best: ", "refit=true"],
+        tune((; slow=(NARX([Y(1)]), LeastSquares()), good=(s, LeastSquares())), ds) => ["slow", "best in each fold: good, good, good, good", "best: good"],
+        tune(["delay $d" => (NARX([Y(1), U(d)]), LeastSquares()) for d in 1:3], ds) => ["delay 1", "best: delay 1"],
         tune([(s, LeastSquares())], ds; objective=:horizon, horizon=3, refit=true) => ["3 steps ahead", "refitted on all records"],
         tune([(NARX([Y(1), U(d)]), LeastSquares()) for d in 1:14], ds) => ["and 4 more"],
         tune([(NARX([U(1), U(1)^2]), FROLS(forced=[1, 2]))], [Experiment(randn(20), ones(20), 1.0; id="$i") for i in 1:2]) => ["every candidate failed"],
         compare_direct((; hold=NARX([Y(1)]), s), ds; horizon=2) => ["2 candidates, 2 steps ahead", "acceptable", "chosen: s"],
-        assess_direct((; s), ds; horizon=1, holdout="run 4") => ["Assessment on run 4: scored", "chosen: s", "RMSE"],
-        design_report(s, ds) => ["2 terms on 796 rows of speed: the data can tell them apart", "cosine", "valve[k-1]"],
+        assess_direct((; s), ds; horizon=1, holdout="run 4") => ["Assessment on run 4: scored", "chosen: s, fitted on standardized channels", "RMSE"],
+        design_report(s, ds) => ["2 terms on 796 rows of speed: the data can tell them apart\n", "cosine", "valve[k-1]"],
+        design_report(NARX(ylags=1:3, ulags=1:2, basis=PolynomialBasis(3)), ds) => ["no exact copies, but some are similar", "above 30: single coefficients are uncertain"],
         design_report(NARX([U(1), U(1)^2]), Experiment(zeros(9), repeat([0, 1, 1], 3), 1.0)) => ["the data can only tell 1 apart", "rank_deficient"],
-        fitiv(s, ds; instruments=[U(1), U(2)]) => ["Fit with 2 instruments on 792 rows", "strength"],
+        fitiv(s, ds; instruments=[U(1), U(2)]) => ["Fit with 2 instruments on 792 rows", "strength", "first-stage F"],
         fitmap(ParametricMap(:law, (p, y, u) -> p[1]*y + p[2]*u, [Y(1), U(1)]), ds, [0.5, 0.5]) => ["Converged", "parameters: 0."],
         refine(m, ds) => ["parameters", "speed[k] ="],
         split_gaps([1.0, NaN, 3, 4, 6], nothing, 1.0; timestamps=[0, 1, 2, 3, 5]) => ["3 records from 5 rows, 1 dropped", "invalid_signal", "irregular_step"],
         split_gaps([NaN], nothing, 1.0) => ["0 records from 1 row, 1 dropped"],
-        align_input(0.0:2, [0.0], [1.0]; received_at=[1.0], max_age=1) => ["1 of 3 decisions had a fresh reading, 1 unavailable, 1 stale"],
+        align_input(0.0:2, [0.0], [1.0]; received_at=[1.0], max_age=1) => ["1 of 3 decisions had a reading that was not too old, 1 unavailable, 1 stale"],
         ols_uncertainty(s, ds) => ["794 degrees of freedom", "speed[k-1]"],
         ols_uncertainty([ones(9) 1.0:9], collect(1.0:9)) => ["column 2"],
         hac_uncertainty(s, ds; lags=3) => ["correlated over 3 lags"],
-        paired_bootstrap([1.0, 2, 3], [2.0, 2.5, 4]) => ["Mean difference -0.8333, 95 % interval"],
+        paired_interval([1.0, 2, 3], [2.0, 2.5, 4]) => ["Mean difference -0.8333, 95 % interval"],
         selection_stability((; s), ds; horizon=1, draws=5) => ["5 resampled sets of groups", "share"],
         scorecard((; m, els), ds[1:2]; horizons=[1, 3]) => ["12 scores", "free run", "3 steps ahead", "recorded", "none", "m/s"],
         metrics(predict(m, d), d) => ["Errors of 1 output", "rmse"],
@@ -63,6 +66,10 @@ using NonlinearIdentification, Test, Random
                        assess_run(band, fresh) => ["run 30: ", "the band"])
         @test all(f -> occursin(f, long(x)), facts) && fits(long(x))
     end
+    # Names must be distinct, and a named tuple keeps its order.
+    named = tune([:a => (s, LeastSquares()), :b => (NARX([Y(1)]), LeastSquares())], ds)
+    @test named.names == ["a", "b"] && named.names[named.best] == "a"
+    @test_throws "distinct" tune([:a => (s, LeastSquares()), "a" => (s, LeastSquares())], ds)
     # A narrow window shows fewer rows and breaks long equations.
     many = fit(NARX(ylags=1:3, ulags=1:3, basis=PolynomialBasis(2)), ds)
     @test fits(long(many)) && count(==('\n'), long(many)) > 5

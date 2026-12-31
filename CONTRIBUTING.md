@@ -39,12 +39,34 @@ julia --project=docs docs/make.jl
 
 and open `docs/build/index.html`. The build runs every example, so an outdated page cannot hide.
 
+[Runic](https://github.com/fredrikekre/Runic.jl) formats the code. Install it once in an environment of its own, then run it before a commit:
+
+```sh
+julia --project=@runic -e 'using Pkg; Pkg.add("Runic")'
+julia --project=@runic -e 'using Runic; exit(Runic.main(ARGS))' -- --inplace src ext test docs/make.jl examples
+```
+
+### Where things are
+
+| Files in `src` | What they do |
+|:--|:--|
+| `records`, `terms` | A recording (`Experiment`), the import with gaps, and the terms of an equation |
+| `fitting` | Least squares and the selection `FROLS`. A fit goes through `fit`, `_fit`, `_matrix`, `_estimate` and `_solve`. |
+| `record_precision`, `rank_refinement`, `blocked_refinement`, `wide_blocks`, `record_weights` | Decide which terms the data can separate, in spite of rounding |
+| `innovations` | Noise terms and `ELS`. It fits by least squares first, then with Newton steps, then by likelihood. |
+| `optimization`, `instruments`, `online` | `fitmap` and `refine`, `fitiv`, and the live fit |
+| `prediction`, `forecasting`, `direct` | One step ahead, free run, input plans, and direct forecasts |
+| `validation`, `scorecard`, `cadence`, `direct_workflow`, `uncertainty` | Scores, `tune` and tests on held-out runs |
+| `linear_inference`, `run_calibration`, `design_report` | Standard errors, bands around forecasts, and what the data can tell |
+| `scaling`, `persistence` | Standardized channels and saved models |
+| `reports`, `summaries`, `display`, `hints` | What the console shows, and hints in error messages |
+
 ## What a change should bring
 
 - A test that fails without it.
 - For a new method: a case with a known answer, a case in which it must refuse or warn, and a page or paragraph that says when *not* to use it.
 - For a claim about quality: how it was measured, and one of the five
   [levels of evidence](https://cesarperdomodiaz.github.io/NonlinearIdentification.jl/dev/results/#What-the-levels-mean).
-- The core needs only the standard libraries and StatsAPI.jl. Connections to other packages belong into `ext`.
+- The core needs only the standard libraries, StatsAPI.jl and PrecompileTools.jl. Connections to other packages belong into `ext`.
 
 Larger studies with data and protocols go to the branch [`research`](https://github.com/CesarPerdomoDiaz/NonlinearIdentification.jl/tree/research), so that the package stays small.

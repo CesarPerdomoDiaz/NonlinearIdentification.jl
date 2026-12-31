@@ -225,7 +225,8 @@ end
 """
     save_model(path, model)
 
-Write a model to a text file (TOML) with its terms, coefficients, warnings, units, sampling period and, for a [`DirectModel`](@ref), its scaling. An existing file is replaced. The file holds no recorded data and no code: a
+Write a model to a text file (TOML) with its terms, coefficients, units, sampling period, the warnings of its equations and, for a [`DirectModel`](@ref), its scaling. The warnings of [`ELS`](@ref), [`fitiv`](@ref) and
+[`fitmap`](@ref) belong to their result and not to the model, so note them separately. An existing file is replaced. The file holds no recorded data and no code: a
 function in a [`basis`](@ref) term is saved by its name only. [`load_model`](@ref) reads it.
 """
 function save_model(path::AbstractString, model::Union{Model{T},DirectModel{T}}) where T

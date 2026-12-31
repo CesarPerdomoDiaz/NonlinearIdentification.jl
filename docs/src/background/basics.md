@@ -25,7 +25,7 @@ Write one row for every sample, with the value of each term:
 \begin{pmatrix} a \\ b \\ c \end{pmatrix}
 ```
 
-Least squares finds the coefficients. There is one solution, no first guess and no tuning.
+Least squares finds the coefficients, without a first guess and without tuning. If no term is a copy of others, there is exactly one solution.
 
 ## The choice of terms
 
@@ -66,8 +66,8 @@ in the experiment. Good recordings move every input often, irregularly and over 
 
 ## Why noise is a trap
 
-Ordinary least squares assumes that the terms are known exactly and only the left side is noisy. Here the terms contain the *measured* past. If the sensor is noisy, the coefficients are pulled
-towards zero, and more data does not help. The error of the last sample also sits in the next equation, so it can be used as a term, `E(1)`. Extended least squares
+Ordinary least squares assumes that the terms are known exactly and only the left side is noisy. Here the terms contain the *measured* past. If the sensor is noisy, the coefficients are wrong, those of the past outputs usually
+too small, and more data does not help. The error of the last sample also sits in the next equation, so it can be used as a term, `E(1)`. Extended least squares
 (**ELS**) estimates the model and these errors together. [Correct for a noisy sensor](@ref) shows it.
 
 ## Why the test run is sacred
@@ -81,5 +81,5 @@ choice has seen, neither the fit nor the lags, the terms, the units nor "just a 
 - J. Schoukens and L. Ljung, [Nonlinear System Identification: A User-Oriented Road Map](https://arxiv.org/abs/1902.00683), 2019. Which kind of model for which question.
 - U. Forssell and L. Ljung, [Closed-loop identification revisited](https://doi.org/10.1016/S0005-1098(99)00022-9), 1999. Recordings under a controller.
 
-!!! details "Evidence: synthetic evidence"
+!!! details "How well is this tested? (synthetic evidence)"
     The tank is simulated. The rest of the page explains ideas and reports no result.

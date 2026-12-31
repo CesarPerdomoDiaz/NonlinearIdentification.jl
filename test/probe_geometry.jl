@@ -59,7 +59,7 @@ end
                           blockrows=8,max_bytes=600)
         @test getproperty.(r.probes,:leverage) ≈ ref rtol=2e-12
         @test getproperty.(r.probes,:target) == collect(5:length(probe))
-        @test all(p->p.trial==probe.id && !p.unseen_column,r.probes)
+        @test all(p->p.record==probe.id && !p.unseen_column,r.probes)
     end
     @test_throws EstimationError design_report(NARX([basis(:root,sqrt,U(1))]),
         Experiment(ones(10),ones(10),1.);blockrows=3,probe)
@@ -74,7 +74,7 @@ end
         b = Experiment(zeros(3),zeros(3),1.;id="wide")
         for ds in ([a,b],[b,a])
             report = design_report(s,ds;probe=ds,blockrows,probe_leverage=true)
-            @test all(p -> isapprox(p.leverage,p.trial=="narrow" ? 0.5 : 0.;
+            @test all(p -> isapprox(p.leverage,p.record=="narrow" ? 0.5 : 0.;
                                     atol=16eps()),report.probes)
             @test all(p -> p.relative_residual <= 16eps(),report.probes)
         end

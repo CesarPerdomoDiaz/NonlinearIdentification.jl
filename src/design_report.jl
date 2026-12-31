@@ -37,7 +37,7 @@ function _lifted_leverage!(h,X,scales,powers,F,r)
 end
 
 """
-    design_report(spec, trials; output=1, horizon=nothing, preprocess=:none,
+    design_report(spec, records; output=1, horizon=nothing, preprocess=:none,
                   rtol=nothing, leverage=false, probe=nothing, probe_leverage=false,
                   weighting=:rows, blockrows=0, max_bytes=512*1024^2)
 
@@ -52,18 +52,18 @@ Ask whether these recordings can tell the terms apart, before you fit. Nothing i
 
 # Keywords
 - `horizon`: check the rows of [`fitdirect`](@ref) for this horizon. `preprocess=:standardize`: check standardized channels.
-- `leverage=true` adds `rows` with the `trial`, `target` and `leverage` of every sample. A value near 1 means that a coefficient hangs on this single sample.
-- `probe`: recordings that you plan to predict. For each sample `probes` says how far it lies outside what the training data can support: `trial`, `target`, `unseen_column` and
+- `leverage=true` adds `rows` with the `record`, `target` and `leverage` of every sample. A value near 1 means that a coefficient hangs on this single sample.
+- `probe`: recordings that you plan to predict. For each sample `probes` says how far it lies outside what the training data can support: `record`, `target`, `unseen_column` and
   `relative_residual`, which is 0 inside. `probe_leverage=true` adds how strongly the training errors act on that prediction.
 - `output`, `weighting`, `blockrows` and `max_bytes` as in [`fit`](@ref).
 
 Full rank does not prove that a coefficient has a physical meaning, and noise in the data is usually far larger than the rounding that these checks look at.
 """
-function design_report(spec::NARX, trials; output::Integer=1, horizon=nothing, rtol=nothing,
+function design_report(spec::NARX, records; output::Integer=1, horizon=nothing, rtol=nothing,
                        preprocess=:none, leverage::Bool=false, probe=nothing,
                        probe_leverage::Bool=false, weighting=:rows, blockrows=0, max_bytes=512*1024^2)
     probe_leverage && isnothing(probe) && throw(ArgumentError("probe_leverage requires probe records"))
-    training = _records(trials)
+    training = _records(records)
     ds,scaling,ignored = _prepare(training,preprocess)
     d = first(ds)
     !(output isa Bool) && 1 <= output <= length(d.ynames) || throw(ArgumentError("invalid output channel"))
@@ -203,10 +203,10 @@ function design_report(spec::NARX, trials; output::Integer=1, horizon=nothing, r
             h[i] += abs2(F.U[i,j])
         end
     end
-    rows = NamedTuple{(:trial,:target,:leverage),Tuple{String,Int,Float64}}[]
+    rows = NamedTuple{(:record,:target,:leverage),Tuple{String,Int,Float64}}[]
     sizehint!(rows,n)
-    for trial in ds, k in w+1:length(trial)
-        push!(rows,(trial=trial.id,target=k,leverage=h[length(rows)+1]))
+    for record in ds, k in w+1:length(record)
+        push!(rows,(record=record.id,target=k,leverage=h[length(rows)+1]))
     end
     Report(:design_report, (;report...,rows))
 end
@@ -225,9 +225,9 @@ function _kept_spaces(F,r,grades)
     (;U,F.S,Vt=permutedims(qr(kept).Q*Matrix{Float64}(I,p,r)))
 end
 
-const _ProbeRow = @NamedTuple{trial::String, target::Int, unseen_column::Bool,
+const _ProbeRow = @NamedTuple{record::String, target::Int, unseen_column::Bool,
                              relative_residual::Union{Missing,Float64}}
-const _ProbeLeverageRow = @NamedTuple{trial::String, target::Int, unseen_column::Bool,
+const _ProbeLeverageRow = @NamedTuple{record::String, target::Int, unseen_column::Bool,
                                      relative_residual::Union{Missing,Float64},
                                      leverage::Union{Missing,Float64}}
 

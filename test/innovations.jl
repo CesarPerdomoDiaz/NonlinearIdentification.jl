@@ -1,4 +1,5 @@
 using NonlinearIdentification, Test, Random, LinearAlgebra
+using NonlinearIdentification: Term
 include("support/innovation_study.jl")
 # The solution of the refits, with zeros before each record. Its passes end with `:settled`, and those after it maximize the likelihood.
 first_stage(r) = findfirst(t -> t.reason === :settled, r.trace)

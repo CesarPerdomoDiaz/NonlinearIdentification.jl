@@ -65,7 +65,7 @@
         spec = (ar=NARX([Y(1)]),)
         held = assess_direct(spec,a;holdout=:A,horizon=2)
         @test findall(p -> p.held_out,held.partition) == [1,2]
-        @test [r.trial for r in held.scores] == ["log[2-31]","log[33-100]"]
+        @test [r.record for r in held.scores] == ["log[2-31]","log[33-100]"]
         manual = compare_direct(spec,a.records[3:5];groups=["B","C","D"],
                                 horizon=2,preprocess=:standardize)
         @test held.comparison.summary == manual.summary
@@ -95,7 +95,7 @@
     path = simulate(model, test.u; history=prefix(test, 2))
     @test :measured_inputs in path.warnings
     for p in (predict(model, test), predict(model, test; horizon=5), path)
-        @test p.trial_id == test.id
+        @test p.record_id == test.id
         @test only(metrics(p, test)).rmse < 1e-12
         @test_throws ArgumentError metrics(p, train)        # same clock, different trial
         @test_throws ArgumentError diagnostics(p, train)
@@ -130,7 +130,7 @@ end
     for form in (identity,Tables.rowtable)
         base, shifted = checktable(form(raw)),checktable(form(edited))
         @test base.partition == shifted.partition
-        @test [r.trial for r in base.scores] == ["rig[1-8]","rig[10-20]"]
+        @test [r.record for r in base.scores] == ["rig[1-8]","rig[10-20]"]
         @test [r.rmse for r in base.scores] ≈ [5.,5.]
         @test [r.rmse for r in shifted.scores] ≈ [15.,9.]
         @test isequal(base.comparison.summary,shifted.comparison.summary)

@@ -5,10 +5,17 @@ Estimate an equation with noise terms such as `E(1)` (extended least squares, th
 disturbance has a memory, see [Correct for a noisy sensor](@ref). What it returns is under [`fit`](@ref).
 
 # Keywords
-- `selector` fits the terms without noise at the start. With `FROLS(max_terms=3)` it selects among them, once. The noise terms all stay.
+- `selector=FROLS(max_terms=3)` selects among the terms without noise, once at the start. The noise terms all stay. By default all terms stay.
 - `maxiter` limits the passes of each of the three stages.
 - `tol` is the relative change of the predictions below which the fit has settled.
 - `max_innovation` ends the fit if an error exceeds this size, in units of the output.
+
+# Example
+A library with noise terms, of which the fit keeps the three best others:
+```julia
+library = NARX(ylags=1:2, ulags=1:2, elags=1:2, basis=PolynomialBasis(2))
+fit(library, runs, ELS(selector=FROLS(max_terms=3)))
+```
 
 # How it works
 The fit repeats least squares with the errors of the last pass as terms. If that does not settle, it starts over with Newton steps. From its solution it goes on
@@ -309,7 +316,7 @@ Returns the fields `status`, `peak_gain`, `tail_gain`, `level_gain`, `horizon` a
 
 - `:decayed`: the error died out.
 - `:persistent` or `:diverged`: it did not. Do not predict with these noise terms.
-- `:short`, `:underresolved` or `:invalid_domain`: no answer. Try a longer recording or `steps=10`.
+- `:short`: no answer, the recording is too short. `:underresolved` or `:invalid_domain`: no answer, try `steps=10`.
 
 `peak_gain` and `tail_gain` are the largest size of the error during and at the end of the check, relative to its start. `level_gain` is its growth in one sample if the inputs stay as they are, the largest over the
 recording. The check looks at one recording and proves nothing about others.
@@ -424,21 +431,31 @@ struct _Filtered
     X::Matrix{Float64}              # regressors, with the estimated lags
     lags::Matrix{Float64}           # the estimates, as innovations of the record
 end
+# The regressors without noise terms, one column for each prediction. They are the same in every run of the filter.
+function _els_fixed(terms, y, u, w)
+    fixed, none = zeros(length(terms),size(y,2)-w), zero(y)
+    for (j,t) in enumerate(terms)
+        _noise(t) && continue
+        for i in axes(fixed,2); fixed[j,i] = _evalterm(t, y, u, none, w+i); end
+    end
+    fixed
+end
 # `start` holds the means of the innovations before the first prediction, the last one first, and `share` what is left of their variances.
-function _els_filter(eq, b, y, u, w, start, share, size_of_errors)
+function _els_filter(eq, b, y, u, w, start, share, size_of_errors, fixed=_els_fixed(eq.terms,y,u,w); regressors=true)
     n, p, q, terms = size(y,2)-w, length(b), length(start), eq.terms
     noise = findall(_noise, terms)
     direct, others = filter(j -> _one_innovation(terms[j]), noise), filter(j -> !_one_innovation(terms[j]), noise)
     m, h, Ph, P, C, known = copy(start), zeros(q), zeros(q), diagm(share), zeros(q,q), false
     e, lags, unit = zeros(1,size(y,2)), zeros(1,size(y,2)), ones(1,size(y,2))
-    out = _Filtered(zeros(n), ones(n), zeros(n,p), lags)
+    out = _Filtered(zeros(n), ones(n), zeros(regressors ? n : 0,p), lags)
+    moving = [_noise(t) for t in terms]
     for i in 1:n
         k = w+i
         for l in 1:q; e[1,k-l] = m[l]; end
         v = y[1,k]
         for j in 1:p
-            x = _evalterm(terms[j], y, u, e, k)
-            out.X[i,j] = x
+            x = moving[j] ? _evalterm(terms[j], y, u, e, k) : fixed[j,i]
+            regressors && (out.X[i,j] = x)
             v -= b[j]*x
         end
         if known
@@ -515,8 +532,8 @@ struct _Sloped
     L::Matrix{Float64}
 end
 # Column j of `moves` is a small change of all coefficients, the one that belongs to `steps[j]` of unknown j.
-function _els_slopes(eq, b, y, u, w, start, shares, links, size_of_errors, moves, steps; central=false)
-    run(b, start, t=shares) = _els_filter(eq, b, y, u, w, start, isempty(t) ? ones(length(start)) : _share.(t), size_of_errors)
+function _els_slopes(eq, b, y, u, w, start, shares, links, size_of_errors, moves, steps, fixed; central=false)
+    run(b, start, t=shares) = _els_filter(eq, b, y, u, w, start, isempty(t) ? ones(length(start)) : _share.(t), size_of_errors, fixed; regressors=false)
     f = run(b, start)
     n, p, q, d = length(f.v), length(b), length(start), length(links)
     G, L = zeros(n,p+q*d+length(shares)), zeros(n,p+q*d+length(shares))
@@ -576,6 +593,7 @@ function _els_likelihood(eq, b, known, ys, us, w, weighting, maxiter, tol, size_
         failure = err
         nothing
     end
+    fixed = safely(() -> [_els_fixed(eq.terms, y, u, w) for (y,u) in zip(ys,us)])
     # Weights of the records with the mean one.
     rows = [size(y,2)-w for y in ys]
     N = sum(rows)
@@ -606,8 +624,8 @@ function _els_likelihood(eq, b, known, ys, us, w, weighting, maxiter, tol, size_
         [directions'*g; zeros(length(x)-p)]
     end
     function look(x)
-        inside(x) || return nothing
-        fs = safely(() -> [_els_filter(eq, coefficients(x), y, u, w, start(x,r), all_shares(x), size_of_errors) for (r,(y,u)) in enumerate(zip(ys,us))])
+        !isnothing(fixed) && inside(x) || return nothing
+        fs = safely(() -> [_els_filter(eq, coefficients(x), y, u, w, start(x,r), all_shares(x), size_of_errors, fixed[r]) for (r,(y,u)) in enumerate(zip(ys,us))])
         (isnothing(fs) || !all(f -> all(isfinite, f.v) && all(isfinite, f.X), fs)) && return nothing
         loss, logs = 0.0, 0.0
         for (c,f) in zip(weights,fs), i in eachindex(f.v)
@@ -629,7 +647,7 @@ function _els_likelihood(eq, b, known, ys, us, w, weighting, maxiter, tol, size_
         directions .= (UpperTriangular(R)\I)./lengths.*sqrt(now.loss)
     end
     rounding = p*eps()*sqrt(sum(c*sum(abs2, @view y[1,w+1:end]) for (c,y) in zip(weights,ys)))
-    differentiate(steps; x=all_, central=false) = (s = safely(() -> [_els_slopes(eq, coefficients(x), y, u, w, start(x,r), shares(x), links[r,:], size_of_errors, directions.*steps', steps; central) for (r,(y,u)) in enumerate(zip(ys,us))]);
+    differentiate(steps; x=all_, central=false) = (s = safely(() -> [_els_slopes(eq, coefficients(x), y, u, w, start(x,r), shares(x), links[r,:], size_of_errors, directions.*steps', steps, fixed[r]; central) for (r,(y,u)) in enumerate(zip(ys,us))]);
         isnothing(s) || !all(s -> all(isfinite, s.G) && all(isfinite, s.L), s) ? nothing : s)
     # Half the derivatives of the value by all unknowns, and Fisher's information.
     function assemble(x, slopes, level)
@@ -1093,7 +1111,7 @@ _els_warnings!(warnings, eq) =
     any(in(_RANK_FLAGS), eq.warnings) && push!(warnings, :weak_excitation)
 
 """
-    fit(spec::NARX, trials, solver::ELS; weighting=:rows, max_bytes=512*1024^2)
+    fit(spec::NARX, records, solver::ELS; weighting=:rows, max_bytes=512*1024^2)
 
 Fit an equation with noise terms such as `E(1)`, which corrects the bias of a noisy sensor. One output only.
 The result stands in for its model, as in `predict(result, d)`, if it converged.
@@ -1110,18 +1128,16 @@ The result stands in for its model, as in `predict(result, d)`, if it converged.
 
 The standard errors assume that the equation is right, that its errors are white with one variance, and that you fixed the terms beforehand.
 """
-fit(spec::NARX, trials, solver::ELS; weighting=:rows, max_bytes=512*1024^2) =
-    Report(:ELS, _fit_els(spec, trials, solver; weighting, max_bytes))
-function _fit_els(spec, trials, solver; weighting, max_bytes, compare=true, known=nothing)
-    ds = _records(trials)
-    isempty(ds) && throw(ArgumentError("expected at least one experiment"))
+fit(spec::NARX, records, solver::ELS; weighting=:rows, max_bytes=512*1024^2) =
+    Report(:ELS, _fit_els(spec, _records(records), solver; weighting, max_bytes))
+function _fit_els(spec, ds, solver; weighting, max_bytes, compare=true, known=nothing)
     all(d -> size(d.y,1) == 1, ds) || throw(ArgumentError("ELS requires one output"))
     lists, w = _resolve(spec, first(ds))
     terms = only(lists)
     noise = findall(_noise, terms)
     det = findall(!_noise, terms)
-    isempty(noise) && throw(ArgumentError("ELS requires at least one lagged innovation term"))
-    isempty(det) && throw(ArgumentError("ELS needs deterministic terms for initialization"))
+    isempty(noise) && throw(ArgumentError("ELS needs a noise term. Add E(1) to the list, or elags=1:2 to a generated one"))
+    isempty(det) && throw(ArgumentError("ELS needs terms besides the noise terms to start from"))
     s = solver.selector
     s isa FROLS && (s.max_terms == 0 || s.min_err == 1 || issubset(eachindex(det), s.forbidden)) &&
         throw(ArgumentError("the ELS selector cannot retain any deterministic term"))
@@ -1193,7 +1209,7 @@ function _fit_els(spec, trials, solver; weighting, max_bytes, compare=true, know
                 m.equations[1] = eq
                 _els_warnings!(warnings, eq)
                 resolved = eq.rank == length(eq.terms)
-                # A trial step of the second attempt can reach values that a
+                # A record step of the second attempt can reach values that a
                 # user function does not accept. Such a step is rejected.
                 function evaluate(c)
                     refit.equations[1] = _els_equation(eq, c)

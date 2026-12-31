@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: If this package helps your research, please cite it together with the version that you used.
+title: NonlinearIdentification.jl
+abstract: A Julia package that finds short, readable equations (NARX models) in input-output recordings and tests how far they predict on their own.
+type: software
+authors:
+  - family-names: Perdomo Díaz
+    given-names: César
+version: 0.1.0
+license: MIT
+url: https://cesarperdomodiaz.github.io/NonlinearIdentification.jl/dev/
+repository-code: https://github.com/CesarPerdomoDiaz/NonlinearIdentification.jl
+keywords:
+  - system identification
+  - NARX
+  - NARMAX
+  - Julia

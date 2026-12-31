@@ -15,8 +15,20 @@ using NonlinearIdentification, RecipesBase, Test
     @test isequal(series[4].args[2], p.values[2,:]) && isnan(series[4].args[2][2])
     path = forecast(m, Experiment(d.y[:,1:2], d.u[:,1:2], 0.5; id="a", ynames=[:pos,:vel], yunits=["mm",""]); horizon=2)
     @test RecipesBase.apply_recipe(Dict{Symbol,Any}(), path, d)[2].plotattributes[:label] == "forecast"
+    # Without the record it is the same curve.
+    alone = RecipesBase.apply_recipe(Dict{Symbol,Any}(), p)
+    @test length(alone) == 2 && all(isequal(alone[j].args, series[2j].args) for j in 1:2)
+    @test alone[1].plotattributes[:label] == "2 steps ahead" && alone[1].plotattributes[:yguide] == "pos (mm)"
     other = Experiment(d.y, d.u, 0.5; id="b", ynames=[:pos,:vel], yunits=["mm",""])
     @test_throws ArgumentError RecipesBase.apply_recipe(Dict{Symbol,Any}(), p, other)
+end
+
+@testset "Plot a record" begin
+    d = Experiment([1. 2. 3.; 4. 3. 2.], [1.,0.,1.], 0.5; ynames=[:pos,:vel], yunits=["mm",""], unames=:valve, uunits="V")
+    series = RecipesBase.apply_recipe(Dict{Symbol,Any}(), d)
+    @test [s.plotattributes[:yguide] for s in series] == ["pos (mm)", "vel", "valve (V)"]
+    @test [s.args for s in series] == [(d.timestamps, d.y[1,:]), (d.timestamps, d.y[2,:]), (d.timestamps, d.u[1,:])]
+    @test [s.plotattributes[:subplot] for s in series] == 1:3 && last(series).plotattributes[:xguide] == "Time (s)"
 end
 
 include("forecast_recipe.jl")

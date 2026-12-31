@@ -122,7 +122,7 @@ end
     late,early = r"starts at sample 6 of its run, those of the calibration at 1\.",r"starts at sample 1 of its run, those of the calibration at 6\."
     # Another name does not change where a piece starts, and a scaling neither.
     @test_logs (:warn,differ) calibrate([whole[1],Experiment(last(lost("b",5)),1:12;id="new name")])
-    s = fit_scaling(train); @test standardize(s,last12("b",5)).origin.start == 6 == unstandardize(s,standardize(s,last12("b",5))).origin.start
+    s = fit_scaling(train); @test apply_scaling(s,last12("b",5)).origin.start == 6 == undo_scaling(s,apply_scaling(s,last12("b",5))).origin.start
     for (cal,same,other,message) in ((whole[1:2],first12("n",30),last12("m",5),late),
                                      (last12.(["a","b"],5),last12("n",5),first12("m",30),early),
                                      ([Experiment(d,1:12) for d in last12.(["a","b"],5)],last12("n",5),whole[3],early))

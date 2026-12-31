@@ -15,8 +15,8 @@ prefix
 
 ```@docs
 fit_scaling
-standardize
-unstandardize
+apply_scaling
+undo_scaling
 ChannelScaling
 ```
 
@@ -31,8 +31,8 @@ constant
 basis
 PolynomialBasis
 dictionary_size
-Term
+NonlinearIdentification.Term
 ```
 
-!!! details "Evidence: implemented"
+!!! details "How well is this tested? (implemented)"
     Tests exercise these functions.

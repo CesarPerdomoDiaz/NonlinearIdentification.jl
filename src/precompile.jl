@@ -1,8 +1,9 @@
-# Julia stores compiled methods while it writes the package image. Running the
-# tutorials once at that moment saves every new session half a minute, at the price
-# of one to two minutes when the package is installed or changed.
+# Run the usual calls once while Julia installs the package. PrecompileTools stores the methods that they
+# compile, which saves every new session half a minute at the price of one to two minutes at the installation.
 # Cover Float64 records only. The signals are synthetic, and nothing here may
 # print, write a file, draw a random number or change a setting.
+using PrecompileTools: @compile_workload
+
 function _tutorial_path()
     u = sin.((1:60) ./ 5)
     y = zeros(60)
@@ -37,7 +38,17 @@ function _tutorial_path()
     tune(choices, [train, test]; refit=true)
     tune(choices, train; split=:chronological, cutoffs=[20, 30])
     equation(m)
-    for x in (train, NARX([Y(1), U(1)]), m, p, plan)
+    # A noisy sensor. The errors look random, but they are the same at every installation.
+    noisy = Experiment(y .+ [0.05sin(k^2) for k in 1:60], u, 0.1; id="noisy")
+    noise = fit(NARX([constant(), Y(1), U(1), U(1)^2, E(1)]), noisy, ELS())
+    chosen = fit(NARX(ylags=1:1, ulags=1:1, elags=1:1), noisy, ELS(selector=FROLS(max_terms=2)))
+    refined = refine(full, train)
+    state = OnlineQR(terms, train)
+    push!(state, train)
+    push!(state, 0.1, 0.2)
+    fit(state)
+    errors = ols_uncertainty(terms, train)
+    for x in (train, terms, lags, m, p, plan, noise, chosen, refined, state, errors)
         sprint(show, MIME"text/plain"(), x; context=:limit => true)
     end
     nothing
@@ -55,16 +66,4 @@ function _run_quietly(path)
     end
 end
 
-# Keep this call in its own function. As part of the statement below, it made
-# Julia compile that statement and with it the whole path, which cost about
-# 20 s whenever the source was loaded without a cache.
-_writing_image() = ccall(:jl_generating_output, Cint, ()) == 1
-
-# Store also the methods of Base that the path reaches by a call resolved at run time. Without the mark, which PrecompileTools
-# sets too, the first `FROLS` fit of a session compiles for half a second. It is no public part of Julia, so do without it if it is missing.
-_marking(on) = on ? ccall(:jl_tag_newly_inferred_enable, Cvoid, ()) : ccall(:jl_tag_newly_inferred_disable, Cvoid, ())
-if _writing_image()
-    _run_quietly(() -> _marking(true))
-    _run_quietly(_tutorial_path)
-    _run_quietly(() -> _marking(false))
-end
+@compile_workload _run_quietly(_tutorial_path)

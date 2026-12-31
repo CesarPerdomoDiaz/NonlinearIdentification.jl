@@ -7,5 +7,5 @@ NonlinearIdentification
 ```@index
 ```
 
-!!! details "Evidence: implemented"
+!!! details "How well is this tested? (implemented)"
     A list of names, with no statement about results.

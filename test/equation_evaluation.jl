@@ -5,6 +5,8 @@
 # The reference below evaluates the same stored Float64 coefficients on the same
 # stored samples in rational arithmetic, so any difference is evaluation error.
 # All signals are synthetic.
+using NonlinearIdentification: Term
+
 @testset "Equation evaluation under cancellation" begin
     exact(c, x) = sum(Rational{BigInt}(a) * Rational{BigInt}(b) for (a, b) in zip(c, x))
     # Twice-working-precision summation followed by one rounding. The first term

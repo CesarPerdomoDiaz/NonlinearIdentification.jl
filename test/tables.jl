@@ -3,6 +3,16 @@ using Test, NonlinearIdentification, Tables
     ext = Base.get_extension(NonlinearIdentification, :NonlinearIdentificationTablesExt)
     @test !isnothing(ext)
     include("import_audit.jl")
+    @testset "Records and predictions are tables" begin
+        d = Experiment([1. 2 3; 4 5 6], [7. 8 9], 0.5; ynames=[:speed, :time], unames=:valve)
+        t = Tables.columntable(d)
+        @test t == (time_s=[0.0, 0.5, 1.0], speed=[1.0, 2, 3], time=[4.0, 5, 6], valve=[7.0, 8, 9])
+        p = predict(Model(NARX([[Y(1, 1)], [Y(1, 2)]]), d, [[1.0], [1.0]]), d)
+        @test Tables.istable(p) && Tables.columntable(p).speed[2:3] == [1.0, 2.0] && isnan(Tables.columntable(p).speed[1])
+        plain = Experiment([1.0, 2.0], nothing, 1.0)
+        @test Tables.columntable(plain) == (time=[0.0, 1.0], y1=[1.0, 2.0])
+        @test isequal(from_table(d, 0.5; outputs=[:speed, :time], inputs=:valve, time=:time_s).u, d.u)
+    end
     @testset "A wide table gets no advice about matrices" begin
         # Column names settle the orientation, and tables take no such keyword.
         names = Symbol.(:y, 1:30)

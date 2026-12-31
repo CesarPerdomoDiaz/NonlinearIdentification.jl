@@ -6,7 +6,7 @@ What [`predict`](@ref), [`simulate`](@ref) and [`forecast`](@ref) return: the pr
 - `values` has one row for each output and one column for each sample. `valid` says which samples hold a prediction. The first `initialization` samples and everything after a failure are `NaN`.
 - `status` is `:ok` or `:diverged`. `first_invalid` is the first sample without a value, and `failed_step` the step at which the calculation broke off.
 - `horizon` is the number of steps ahead, or `nothing` for a free run or a path from [`forecast`](@ref).
-- `timestamps`, `ynames`, `yunits` and `trial_id` describe the recording.
+- `timestamps`, `ynames`, `yunits` and `record_id` describe the recording.
 
 Where did the later inputs come from?
 
@@ -30,7 +30,7 @@ struct Prediction{T<:AbstractFloat}
     yunits::Vector{String}
     availability::Vector{Symbol}
     warnings::Vector{Symbol}
-    trial_id::Union{Nothing,String}
+    record_id::Union{Nothing,String}
     mode::Symbol
     evidence::Symbol
     input_leads::Vector{Int}
@@ -41,13 +41,13 @@ end
 function Base.show(io::IO, ::MIME"text/plain", p::Prediction)
     what = isnothing(p.horizon) ? (p.mode === :forecast ? "Forecast path" : "Simulation") :
            "$(p.horizon)-step prediction"
-    print(io, what, isnothing(p.trial_id) ? "" : " of \"$(p.trial_id)\"", ": ",
+    print(io, what, isnothing(p.record_id) ? "" : " of \"$(p.record_id)\"", ": ",
           count(p.valid), " of ", length(p.valid), " samples", p.status === :ok ? "" : ", $(p.status)")
     lead = maximum(p.input_leads; init=0)
     if lead == 0
         print(io, "\n  needs no input after the ", isnothing(p.horizon) ? "start" : "forecast origin")
     else
-        source = p.evidence === :plan ? "the input plan" : p.evidence === :none ? "the given inputs" : "the recorded inputs"
+        source = p.evidence === :plan ? "the input plan" : p.evidence === :record ? "the recorded inputs" : "the given inputs"
         print(io, "\n  reads ", source, " up to ", _count(lead, "sample"), " after the ", isnothing(p.horizon) ? "start" : "origin",
               p.mode === :replay ? ", so it is a replay and no forecast" : "")
     end
@@ -62,7 +62,7 @@ end
 
 _uses_errors(m) = any(eq -> any(_noise, eq.terms), m.equations)
 
-function _prediction(m, values, n0, horizon, times, availability, failure, trial_id;
+function _prediction(m, values, n0, horizon, times, availability, failure, record_id;
                      mode=:replay, evidence, leads, last=size(values, 2),
                      clock_tolerance=0.0, lateness=0.0, supplied_innovations=false)
     n = size(values, 2)
@@ -84,7 +84,7 @@ function _prediction(m, values, n0, horizon, times, availability, failure, trial
     values[:,1:n0] .= NaN
     valid[n0+1:(isnothing(bad) ? last : bad-1)] .= true
     Prediction(values, valid, n0, isnothing(bad) ? :ok : :diverged, bad, step,
-               horizon, times, copy(m.ynames), copy(m.yunits), copy(availability), flags, trial_id,
+               horizon, times, copy(m.ynames), copy(m.yunits), copy(availability), flags, record_id,
                mode, evidence, leads, clock_tolerance, lateness)
 end
 
@@ -248,7 +248,7 @@ function _sim_prefix(m, history, n)
         n > 0 || throw(ArgumentError("no simulation samples"))
         return 0
     end
-    history isa History || throw(ArgumentError("use history=prefix(trial, n)"))
+    history isa History || throw(ArgumentError("use history=prefix(record, n)"))
     _checklayout(m, history)
     n0 = size(history.y,2)
     m.warmup <= n0 < n || throw(ArgumentError("need enough history and at least one simulated sample"))
@@ -304,9 +304,10 @@ A run that exceeds `limit` in size ends there and counts as failed. `noise` adds
 """
 function simulate(m::Model, d::Experiment; start::Integer=m.warmup, kwargs...)
     # Detach the start, so that no later output can reach the model.
-    simulate(m, isempty(d.unames) ? length(d) : d.u; history=prefix(d, start), kwargs...)
+    _simulate(m, isempty(d.unames) ? length(d) : d.u, prefix(d, start), :record; kwargs...)
 end
-function simulate(m::Model{T}, u; history=nothing, limit::Real=Inf, noise=nothing) where T
+simulate(m::Model, u; history=nothing, kwargs...) = _simulate(m, u, history, isnothing(history) ? :none : :history; kwargs...)
+function _simulate(m::Model{T}, u, history, evidence; limit::Real=Inf, noise=nothing) where T
     _check_prediction_limit(limit)
     a = _sim_input(m, u)
     ny, n = length(m.equations), size(a,2)
@@ -343,9 +344,9 @@ function simulate(m::Model{T}, u; history=nothing, limit::Real=Inf, noise=nothin
     failure = _trajectory!(y, m, x, e, n0, limit, inject, stochastic)
     # The training labels say nothing about a new input matrix.
     availability = isnothing(history) ? fill(:unknown, length(m.unames)) : history.availability
-    trial_id = isnothing(history) ? nothing : history.id
-    _prediction(m, y, n0, nothing, times, availability, failure, trial_id;
-                evidence=isnothing(history) ? :none : :history, leads=_input_leads(m, n-n0),
+    record_id = isnothing(history) ? nothing : history.id
+    _prediction(m, y, n0, nothing, times, availability, failure, record_id;
+                evidence, leads=_input_leads(m, n-n0),
                 supplied_innovations=inject)
 end
 

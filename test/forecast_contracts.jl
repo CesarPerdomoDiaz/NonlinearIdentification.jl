@@ -105,16 +105,16 @@ end
 @testset "Scaling contracts are symmetric and enforced at use" begin
     d = Experiment(1.:10.,1.:10.,1.;id="units",yunits="W",uunits="V")
     good = fit_scaling(d)
-    z = standardize(good,d)
-    @test unstandardize(good,z).u ≈ d.u
+    z = apply_scaling(good,d)
+    @test undo_scaling(good,z).u ≈ d.u
     m = fitdirect(NARX([constant(),U(1)]),d;horizon=1,preprocess=:standardize)
     for (field,values) in ((:yscale,(-1.,0.,Inf,NaN)),(:uscale,(-Inf,0.,-1.,NaN)),
                            (:ycenter,(Inf,NaN)),(:ucenter,(-Inf,NaN)))
         for v in values
             bad = deepcopy(m)
             getfield(bad.scaling,field)[1] = v
-            @test_throws ArgumentError standardize(bad.scaling,d)
-            @test_throws ArgumentError unstandardize(bad.scaling,z)
+            @test_throws ArgumentError apply_scaling(bad.scaling,d)
+            @test_throws ArgumentError undo_scaling(bad.scaling,z)
             @test_throws ArgumentError forecast(bad,d)
             @test_throws ArgumentError forecast(bad,d.y,d.u)
             @test_throws ArgumentError predict(bad,d)
@@ -124,11 +124,11 @@ end
     for field in (:yscale,:uscale,:ycenter,:ucenter)
         s = deepcopy(good)
         empty!(getfield(s,field))
-        @test_throws ArgumentError standardize(s,d)
+        @test_throws ArgumentError apply_scaling(s,d)
     end
     tiny = deepcopy(good)
     tiny.uscale[1] = nextfloat(0.)
-    @test_throws EstimationError standardize(tiny,d)
+    @test_throws EstimationError apply_scaling(tiny,d)
     @test only(forecast(m,d).values) ≈ 11.
 end
 

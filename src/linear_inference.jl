@@ -376,7 +376,7 @@ function _inference_refuse(X,ratio,tol)
 end
 
 """
-    ols_uncertainty(spec::NARX, trials; output=1, rtol=nothing, max_bytes=512*1024^2)
+    ols_uncertainty(spec::NARX, records; output=1, rtol=nothing, max_bytes=512*1024^2)
     ols_uncertainty(X, y; rtol=nothing)
 
 Least-squares coefficients with their classical standard errors. They hold for an equation that you fixed beforehand, terms that are free of noise, and errors that are independent and of equal size. With past
@@ -408,8 +408,8 @@ function _ols_uncertainty(X, y; rtol=nothing)
         return _inference_exact(X,y;point=f.coefficients)
     (;f.coefficients,u.stderr,u.covariance,dof,sigma)
 end
-function ols_uncertainty(spec::NARX,trials;output=1,rtol=nothing,max_bytes=512*1024^2)
-    ds = _records(trials)
+function ols_uncertainty(spec::NARX,records;output=1,rtol=nothing,max_bytes=512*1024^2)
+    ds = _records(records)
     names = first(ds).ynames
     output isa Integer && !(output isa Bool) && 1 <= output <= length(names) ||
         throw(ArgumentError("invalid output channel"))
@@ -519,9 +519,10 @@ function _inference_hac(X,y,tol,counts,L;rebuild=nothing,point=nothing)
 end
 
 """
-    hac_uncertainty(spec::NARX, trials; lags, output=1, horizon=nothing, rtol=nothing, max_bytes=512*1024^2)
+    hac_uncertainty(spec::NARX, records; lags, output=1, horizon=nothing, rtol=nothing, max_bytes=512*1024^2)
 
-Least-squares coefficients with standard errors for errors that have a memory or change their size (Newey and West, Bartlett weights). `lags` is the length of the memory in samples. With `horizon=h` the
+Least-squares coefficients with standard errors for errors that have a memory or change their size (Newey and West, Bartlett weights). **Only for equations without past outputs, or for direct forecasts.** With `Y` terms and
+one step ahead, errors with a memory make the coefficients themselves wrong, and no standard error shows it. Add lags or noise terms (`E`) then. `lags` is the length of the memory in samples. With `horizon=h` the
 equation is that of [`fitdirect`](@ref), whose errors overlap over `h` samples, so take `lags` of at least that. With `lags=0` only the size may change.
 
 Returns the fields `coefficients`, `stderr`, `covariance`, `terms`, `names`, `lags`, `nrows`, `dof`, `warmup`, `output` and `horizon`.
@@ -529,9 +530,9 @@ Returns the fields `coefficients`, `stderr`, `covariance`, `terms`, `names`, `la
 Try several values of `lags` and report the largest standard error. In short recordings the result is still somewhat too small. It misses everything that several recordings share, such as a sensor that is off in all of
 them, and it assumes that you fixed the equation beforehand. `rtol` is as in [`ols_uncertainty`](@ref).
 """
-function hac_uncertainty(spec::NARX,trials;lags,output=1,
+function hac_uncertainty(spec::NARX,records;lags,output=1,
                          horizon=nothing,rtol=nothing,max_bytes=512*1024^2)
-    ds = _records(trials)
+    ds = _records(records)
     d = first(ds)
     output isa Integer && !(output isa Bool) && 1 <= output <= length(d.ynames) ||
         throw(ArgumentError("invalid output channel"))

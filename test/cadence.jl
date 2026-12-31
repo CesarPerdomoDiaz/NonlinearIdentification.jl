@@ -35,7 +35,7 @@ using NonlinearIdentification, Test
     @test [x.n for x in v] == [39,9,10,10,10,6,1,2,2,1]
     @test [x.first_target for x in v[2:5]] == [7,4,5,6]
     @test v[2].rmse ≈ 3
-    @test all(x -> x.trial == "clean" && x.rmse < 1e-10, v[6:end])
+    @test all(x -> x.record == "clean" && x.rmse < 1e-10, v[6:end])
     @test v[6].last_target == 9
     @test first(v).rmse ≈ sqrt(81/39)
     for stride in (true, 0, -1, 1.5, 41)

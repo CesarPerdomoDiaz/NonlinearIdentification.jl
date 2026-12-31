@@ -84,5 +84,5 @@ A result from your hardware helps more than another simulation, also if the mode
 [This form](https://github.com/CesarPerdomoDiaz/NonlinearIdentification.jl/issues/new?template=validation.md) takes the report. Decide three things before you look at the results:
 which runs are held back, which simple forecast you compare with, and what counts as a success.
 
-!!! details "Evidence: unresolved"
+!!! details "How well is this tested? (unresolved)"
     This is the level of the page as a whole. Every row of the tables has its own.

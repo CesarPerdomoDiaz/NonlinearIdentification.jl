@@ -19,5 +19,5 @@ save_model
 load_model
 ```
 
-!!! details "Evidence: implemented"
+!!! details "How well is this tested? (implemented)"
     Tests exercise these functions.

@@ -44,6 +44,21 @@ function _import(construct,table,Ts,run;outputs,inputs=Symbol[],time=nothing,kwa
     return construct(channels(ys),channels(us),Ts;ynames=ys,unames=us,timestamps=ts,labels...,kwargs...)
 end
 
+# A record or a prediction as a table, for `DataFrame(d)` and files.
+function _columns(time, channels...)
+    taken = any(c -> "time" in first(c), channels)
+    names, columns = [taken ? :time_s : :time], Any[copy(time)]
+    for (labels, values) in channels, (i, label) in enumerate(labels)
+        push!(names, Symbol(label))
+        push!(columns, values[i,:])
+    end
+    NamedTuple{Tuple(names)}(Tuple(columns))
+end
+Tables.istable(::Type{<:Union{NI.Experiment,NI.Prediction}}) = true
+Tables.columnaccess(::Type{<:Union{NI.Experiment,NI.Prediction}}) = true
+Tables.columns(d::NI.Experiment) = _columns(d.timestamps, (d.ynames, d.y), (d.unames, d.u))
+Tables.columns(p::NI.Prediction) = _columns(p.timestamps, (p.ynames, p.values))
+
 NI.from_table(table,Ts;kwargs...) = _import(NI._experiment,table,Ts,nothing;kwargs...)
 NI.split_gaps(table,Ts;run=nothing,kwargs...) = NI.Report(:split_gaps, _import(NI._split_gaps,table,Ts,run;kwargs...))
 

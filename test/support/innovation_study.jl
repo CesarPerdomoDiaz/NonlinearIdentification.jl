@@ -2,6 +2,7 @@
 # julia --project=. test/support/innovation_study.jl [fresh-output-directory]
 module InnovationStudy
 using NonlinearIdentification, Random, LinearAlgebra
+using NonlinearIdentification: Term
 
 const TRUTH = [0.45, 0.35, 0.20, 0.32, 0.12]
 const SEEDS = (571820, 237, 6747, 103, 29987, 1000003, 17041, 7919)

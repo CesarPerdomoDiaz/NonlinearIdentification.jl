@@ -46,7 +46,7 @@ alone = simulate(model, test)      # sees the throttle of the new run, but not t
 metrics(alone, test)
 ```
 
-The error of 0.05 is as large as the noise of the simulated sensor. [Your first model](@ref) explains every step.
+The typical error, `rmse`, is 0.05 and as large as the noise of the simulated sensor. A `fit` of 100 would be perfect. [Your first model](@ref) explains every step.
 
 ## What it can do
 
@@ -82,5 +82,5 @@ research and will validate it little by little. You are welcome to do the same w
 
 If the package helps your research, please [cite it](https://github.com/CesarPerdomoDiaz/NonlinearIdentification.jl/blob/main/CITATION.bib) together with the version that you used.
 
-!!! details "Evidence: synthetic evidence"
+!!! details "How well is this tested? (synthetic evidence)"
     The motor and the pictures are simulated, so the true answer is known. The levels are explained in [Other tests](@ref "What the levels mean").

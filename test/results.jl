@@ -247,7 +247,7 @@ end
         :hac_uncertainty => hac_uncertainty(s, ds; lags=2), :ols_uncertainty => ols_uncertainty(rows.X, rows.y),
         :ols_uncertainty => ols_uncertainty(s, ds), :selection_stability => bootstrap,
         :cadence_report => cadence_report(direct, ds), :innovation_check => innovation_check(els.model, d),
-        :paired_bootstrap => paired_bootstrap([1.0, 2, 3], [1.1, 2.1, 2.9]; draws=10),
+        :paired_interval => paired_interval([1.0, 2, 3], [1.1, 2.1, 2.9]),
         :selectionpath => selectionpath(greedy), :input_requirements => input_requirements(m),
         :forecast => forecast(direct, d), :Prediction => predict(m, d), :split_gaps => gaps, :split_gaps => gaps.dropped,
         :split_gaps => labelled,

@@ -71,7 +71,7 @@ end
             p = predict(z,d;horizon=3,plan)
             @test (p.mode,p.evidence,p.input_leads) == (:forecast,:plan,[1,1])
             @test p.lateness == p.clock_tolerance == 1/32 && :late_inputs in p.warnings
-            @test (p.trial_id,p.availability) == (d.id,[:scheduled,:forecast])
+            @test (p.record_id,p.availability) == (d.id,[:scheduled,:forecast])
             failed = predict(z,d;horizon=3,limit=0.1)
             @test (failed.status,failed.failed_step,failed.first_invalid) == (:diverged,3,5)
             @test isequal(scorecard(z,d;horizons=3,plans=plan),scorecard(m,d;horizons=3,plans=plan))
@@ -142,14 +142,14 @@ end
         train = H.stand(2)
         scale = fit_scaling(train)
         spec = NARX([[constant(),Y(2,j),U(2,j)] for j in 1:2])
-        m = fit(spec,standardize(scale,train))
+        m = fit(spec,apply_scaling(scale,train))
         copy_m = through_file(joinpath(dir,"standardized.toml"),m)
         @test_throws ArgumentError predict(copy_m,d)
-        correct = standardize(scale,d)
+        correct = apply_scaling(scale,d)
         reference = predict(m,correct)
         compare_fields(reference,predict(copy_m,correct))
         other_scale = fit_scaling(H.stand(1))
-        other = standardize(other_scale,d)
+        other = apply_scaling(other_scale,d)
         @test other.yunits == correct.yunits && other.uunits == correct.uunits
         physical(s,p) = s.ycenter .+ s.yscale .* p.values[:,3:end]
         @test physical(scale,reference) ≈ d.y[:,3:end]

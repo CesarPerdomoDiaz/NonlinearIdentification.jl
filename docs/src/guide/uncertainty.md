@@ -13,8 +13,8 @@ For an equation that you fixed before looking at the data:
 | Situation | Tool |
 |:--|:--|
 | Errors without memory | [`ols_uncertainty`](@ref) |
-| Errors with memory, or several steps ahead | [`hac_uncertainty`](@ref) with `lags`, the length of the memory |
-| Noisy sensor | [`ELS`](@ref), which brings its own standard errors |
+| Errors with memory, in an equation **without** past outputs, or for a direct forecast | [`hac_uncertainty`](@ref) with `lags`, the length of the memory |
+| Noisy sensor, or errors with memory beside past outputs | [`ELS`](@ref), which brings its own standard errors |
 
 ```@example sure
 using NonlinearIdentification, Random
@@ -33,6 +33,9 @@ ols_uncertainty(NARX([constant(), Y(1), U(1)]), runs)
 ```
 
 For an interval of 95 % take about two standard errors to both sides, or the quantile of Student's t with `dof` degrees of freedom if there are few rows.
+
+If the errors have a memory and the equation contains past outputs, the *coefficients* are wrong, and no standard error shows it. Look at the leftover errors first, see [Test a model](@ref). In a simulation with 200 recordings the intervals of
+[`hac_uncertainty`](@ref) then never held the truth.
 
 **Three things that no standard error contains:** the error of a wrong equation, the choice among many equations on the same data, and shared trouble such as a sensor that was off by the same
 amount in all runs. If you have several machines, fit each one alone and look at the spread. That is the most honest number.
@@ -64,7 +67,10 @@ run_interval(band, new; origin=12)              # one forecast with its limits
 assess_run(band, new)                           # did the whole run stay inside?
 ```
 
-[`calibrate_runs`](@ref) chooses and fits a direct model on the first runs only, see [Forecast](@ref). For 90 % you need at least 9 calibration runs, for 95 % at least 19.
+[`calibrate_runs`](@ref) chooses and fits a direct model on the first runs only, see [Forecast](@ref). With `n` calibration runs the highest level is `n/(n + 1)`: 5 runs allow 83 %, 9 runs 90 %, 19 runs 95 %.
+
+The band belongs to a direct model, which does not know later inputs. If yours are planned, much of its width can come from that, and the forecast of an ordinary model with an [`InputPlan`](@ref) is narrower. There is no
+ready band for that case: look at the errors of the calibration runs yourself.
 
 ### When the band means something
 
@@ -84,7 +90,7 @@ assess_run(band, new)                           # did the whole run stay inside?
 selection_stability(candidates, fitting; horizon=2, draws=100)
 ```
 
-!!! details "Evidence: independent experimental validation"
+!!! details "How well is this tested? (independent experimental validation)"
     This level belongs to the battery cells: the band was calibrated on 79 cells, planned and locked beforehand, and
     [tested on 194 others](https://github.com/CesarPerdomoDiaz/NonlinearIdentification.jl/blob/research/experiments/cells/README.md). It did not reach its level. The examples on this page
     are simulated, and the statement about 90 % is a mathematical one that assumes exchangeable machines.

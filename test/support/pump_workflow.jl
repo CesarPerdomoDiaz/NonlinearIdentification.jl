@@ -108,7 +108,7 @@ function study(dir)
     replay = scorecard(cv.chosen=>model,a.records[held])
     isequal(replay,result.scores) || error("Reload changed the scores")
     rows = map(replay) do row
-        i = only(filter(i -> a.records[i].id == row.trial,held))
+        i = only(filter(i -> a.records[i].id == row.record,held))
         j = only(findall(==(row.output),a.records[i].ynames))
         targets = a.ranges[i][row.first_target:row.last_target]
         y = a.records[i].y

@@ -1,4 +1,4 @@
-const _CadenceRow = @NamedTuple{trial::String, output::String, unit::String,
+const _CadenceRow = @NamedTuple{record::String, output::String, unit::String,
     horizon::Int, stride::Int, baseline::Symbol, offset::Union{Missing,Int},
     n::Int, first_target::Int, last_target::Int, rmse::Float64, baseline_rmse::Float64,
     p99::Float64, baseline_p99::Float64}
@@ -11,7 +11,7 @@ function _cadence_summary(errors)
 end
 
 """
-    cadence_report(m::DirectModel, trials; stride=m.horizon, baseline=:persistence, output_age=0, limit=Inf)
+    cadence_report(m::DirectModel, records; stride=m.horizon, baseline=:persistence, output_age=0, limit=Inf)
 
 Compare a direct model with a simple forecast, separately for each phase of the clock. If a command changes every fourth sample, a forecast that starts right before a change is worse than the others, and the average hides
 it.
@@ -19,10 +19,10 @@ it.
 The first row of each recording covers all samples (`offset=missing`), the next `stride` rows the starts `1, 1 + stride, ...`, then `2, 2 + stride, ...` and so on. The simple forecast repeats the last value
 (`:persistence`) or continues with the last change (`baseline=:velocity`). `output_age` is as in [`forecast`](@ref).
 
-Each row has the fields `trial`, `output`, `unit`, `horizon`, `stride`, `baseline`, `offset`, `n`, `first_target`, `last_target`, `rmse`, `baseline_rmse`, `p99` and `baseline_p99`, where `p99` is the 99th percentile
+Each row has the fields `record`, `output`, `unit`, `horizon`, `stride`, `baseline`, `offset`, `n`, `first_target`, `last_target`, `rmse`, `baseline_rmse`, `p99` and `baseline_p99`, where `p99` is the 99th percentile
 of the absolute error. A forecast that exceeds `limit` is an error here.
 """
-function cadence_report(m::DirectModel, trials; stride=m.horizon, baseline=:persistence,
+function cadence_report(m::DirectModel, records; stride=m.horizon, baseline=:persistence,
                         output_age=0, limit::Real=Inf)
     stride isa Integer && !(stride isa Bool) && 1 <= stride <= typemax(Int) ||
         throw(ArgumentError("stride must be a positive integer"))
@@ -37,13 +37,13 @@ function cadence_report(m::DirectModel, trials; stride=m.horizon, baseline=:pers
     age <= typemax(Int)-history || throw(ArgumentError("output_age exceeds available history"))
     lo = max(m.warmup, age+history)
     rows = _CadenceRow[]
-    for d in _records(trials)
+    for d in _records(records)
         hi = length(d) - h
         hi >= lo && hi - lo + 1 >= s ||
-            throw(ArgumentError("trial $(d.id) needs at least $s eligible origins"))
+            throw(ArgumentError("record $(d.id) needs at least $s eligible origins"))
         p = _direct_window(m, d, lo, hi, limit)
         p.status === :ok ||
-            throw(ArgumentError("forecast failed in trial $(d.id) at target $(p.first_invalid)"))
+            throw(ArgumentError("forecast failed in record $(d.id) at target $(p.first_invalid)"))
         for j in axes(d.y, 1)
             function score(origins, offset)
                 errors = Float64[]

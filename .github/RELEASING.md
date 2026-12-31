@@ -9,8 +9,8 @@ Read how the registry [treats new packages](https://github.com/JuliaRegistries/G
 
 ## Every release
 
-1. Set `version` in `Project.toml`, and write what changed under that number in `CHANGELOG.md`. While the version starts with 0, a change that breaks user code raises the second number.
-2. Check that all jobs of the last commit on `main` are green.
+1. Set `version` in `Project.toml`, `CITATION.bib` and `CITATION.cff`, and write what changed under that number in `CHANGELOG.md`. While the version starts with 0, a change that breaks user code raises the second number.
+2. Check that all jobs of the last commit on `main` are green. That commit must not change a file in `.github/workflows`, or TagBot cannot tag it.
 3. Install the [Registrator app](https://github.com/apps/juliateam-registrator) on this repository once. Then comment on the commit:
    `@JuliaRegistrator register`. It opens a pull request at the registry. A new package waits three days for comments, a new version is merged within the hour.
 4. TagBot then makes the tag and the GitHub release. To build the manual of that version, start the workflow *CI* by hand for the new tag (Actions, CI, Run workflow, choose the tag).

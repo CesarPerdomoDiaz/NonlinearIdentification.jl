@@ -59,7 +59,7 @@ Forgetting has a price. If nothing moves, the fit forgets what it knew and learn
 - **An input rests.** The gain of a closed valve fades and soon means nothing. The fit warns with `:ill_conditioned` when only rounding is left of it, but not when a little noise remains.
 - **A controller holds its set point.** Input and output still move a little, but only because the controller answers the noise. The fit then learns the controller instead of the plant.
   In 200 simulated loops the median gain went from 0.5 to 3.6, without a warning and with a *smaller* one-step error.
-- **A fill value slips in.** One `-9999` outweighs normal data for hundreds of samples. Remove such values before `push!`, or start a new state.
+- **A fill value slips in.** One `-9999` outweighs normal data for hundreds of samples, and without forgetting for ever. Remove such values before `push!`, or start a new state.
 
 So stop updating when the response to the last change has settled, and keep the last good model.
 
@@ -68,5 +68,5 @@ So stop updating when the response to the last change has settled, and keep the 
 Compare each new sample with the prediction made *before* that sample entered the fit. Do not count on hard real-time behaviour: a garbage collection can take
 longer than your sampling period. On a Windows PC with a sample every millisecond, 3,277 of 46,340 forecasts came too late.
 
-!!! details "Evidence: synthetic evidence"
+!!! details "How well is this tested? (synthetic evidence)"
     The example and the loops are simulated. The timing was measured on one PC, not on a target board.

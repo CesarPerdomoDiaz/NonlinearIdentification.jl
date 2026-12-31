@@ -45,7 +45,7 @@ end
 @testset "Two units of one signal count once, however the records are stored" begin
     for factor in (0.01,3.7), seed in 1:3
         raw = twins(Float32,0,1;factor,seed)
-        z = standardize.(Ref(fit_scaling(raw)),raw)
+        z = apply_scaling.(Ref(fit_scaling(raw)),raw)
         mixed = twins(Float32,0,1;factor,seed,types=(Float32,Float64))
         # A Float32 channel beside a Float64 one makes the record Float64. The pair is still Float32.
         beside = [Experiment(d.y,[Float64.(d.u);randn(Xoshiro(i),1,length(d))],1.0;d.id) for (i,d) in enumerate(raw)]
@@ -88,7 +88,7 @@ end
 @testset "Sensors on a level are in doubt once the level is gone" begin
     for (T,level,spread) in ((Float32,101325,100),(Float64,101325,100),(Float32,293.15,3),(Float64,293.15,0.01)), seed in 1:2
         raw = twins(T,level,spread;seed)
-        z = standardize.(Ref(fit_scaling(raw)),raw)
+        z = apply_scaling.(Ref(fit_scaling(raw)),raw)
         on_every_route(z) do name,q
             # The range of `fitiv` is that of the projected regressors, with a wider bound.
             @test q.rank in q.rank_range && (name == "fitiv" ? issubset(1:2,q.rank_range) : q.rank_range == 1:2)
@@ -320,7 +320,7 @@ end
     record(p,v) = Experiment(Float32.(circshift(quiet,1)),Float32.([p';p'./100;v']),1.0)
     s = fit_scaling(record(steps,valve))
     for spec in (NARX([U(1,1),U(1,2),U(1,3)]),NARX([U(1,1)*U(1,3),U(1,2)*U(1,3),U(1,3)^2]))
-        every_route(spec,standardize(s,record(101325 .+quiet,1e-4.*(1 .+0.1valve)))) do name,q
+        every_route(spec,apply_scaling(s,record(101325 .+quiet,1e-4.*(1 .+0.1valve)))) do name,q
             @test q.rank == 3 && q.rank_range == 2:3 && :rank_ambiguous in q.warnings
         end
     end
@@ -328,7 +328,7 @@ end
     p = 101325 .+ [2e4.*repeat([1,-1],inner=10,outer=10);quiet[201:400]]
     d = record(p,[zeros(200);valve[1:200]])
     spec = NARX([constant(),U(1,1),U(1,3),U(1,1)*U(1,3),U(1,2)*U(1,3)])
-    z = standardize(fit_scaling(d),d)
+    z = apply_scaling(fit_scaling(d),d)
     for q in (design_report(spec,d;preprocess=:standardize),equation1(fitdirect(spec,d;horizon=1,preprocess=:standardize)),
               design_report(spec,z),design_report(spec,z;blockrows=29,weighting=:records),equation1(fit(spec,z)))
         @test q.rank == 5 && q.rank_range == 4:5 && :rank_ambiguous in q.warnings
@@ -337,7 +337,7 @@ end
     every_route((name,q) -> (@test isempty(q.warnings)),NARX([constant(),U(1,1),U(1,3)]),z)
     # And through selections by validation and ELS.
     quiet_record(i) = (v = circshift(quiet,7i); d = record(101325 .+v,1e-4.*(1 .+0.1circshift(valve,3i))); Experiment(d.y,d.u,1.0;id="r$i"))
-    trials = [standardize(s,quiet_record(i)) for i in 1:4]
+    trials = [apply_scaling(s,quiet_record(i)) for i in 1:4]
     pair = NARX([U(1,1),U(1,2),U(1,3)])
     @test :rank_ambiguous in compare_direct((;pair),trials;horizon=1).refit_warnings
     r = fit(NARX([U(1,1),U(1,2),U(1,3),E(1)]),trials,ELS())
@@ -424,7 +424,7 @@ end
         Z[:,p] = Z[:,1].+1.42p*eps(Float32)*sqrt(p)*(1+0.02randn(rng)).*randn(rng,n)
         Z[:,[1,p]] .+= 12
         d = Experiment(Float32.(randn(rng,n)),Float32.(permutedims(Z)),1.0)
-        z = standardize(fit_scaling(d),d)
+        z = apply_scaling(fit_scaling(d),d)
         spec = NARX([U(1,j) for j in 1:p])
         q = equation1(fit(spec,z))
         for blockrows in (0,100)
@@ -478,7 +478,7 @@ end
         p = 101325 .+2randn(rng,n)
         steps = 101325 .+2e4randn(rng,n)
         record(x) = Experiment(T.([0;(x[1:n-1].-101325)./2].+0.1randn(rng,n)),T.([x';x'./100]),1.0)
-        z = standardize(fit_scaling(record(steps)),record(p))
+        z = apply_scaling(fit_scaling(record(steps)),record(p))
         r = fit(NARX([U(1,1),E(1),U(1,1)*E(1),U(1,2)*E(1)]),z,ELS())
         @test 3 in equation1(r.model).rank_range
         # Without the second sensor nothing is in doubt.
@@ -547,9 +547,9 @@ end
         spec = NARX([U(1,1),U(1,2)])
         wide = Experiment(y,u,1.0) # Float64 because of its output
         scaling = ChannelScaling(1.0,wide.ynames,wide.unames,wide.yunits,wide.uunits,[0.0],[0.0,0.0],[1.0],Float64[size_,3.7size_])
-        z = standardize(scaling,wide)
+        z = apply_scaling(scaling,wide)
         @test wide.origin.ufloor == fill(Float64(floatmin(Float32)),2) && isempty(Experiment(y,Float64.(u),1.0).origin.ufloor)
-        for d in (wide,z,unstandardize(scaling,z),Experiment(wide,1:250))
+        for d in (wide,z,undo_scaling(scaling,z),Experiment(wide,1:250))
             for q in (equation1(fit(spec,d)),design_report(spec,d),equation1(fit(spec,d;blockrows=20,weighting=:records)),
                       equation1(fit(push!(OnlineQR(spec,d),d))),fitiv(spec,d;instruments=[U(1,1),U(1,2)]))
                 @test 1 in q.rank_range && 2 in q.rank_range && :rank_ambiguous in q.warnings
@@ -610,7 +610,7 @@ end
     b = 1e-7 .*randn(rng,2n)
     for scale in (nothing,ChannelScaling(1.0,["y1"],["u1","u2","u3"],[""],fill("",3),[0.0],zeros(3),[1.0],[1e-7,3.7e-7,1.0]))
         d = [Experiment(randn(rng,n),AbstractFloat[T.(b[r])';T.(3.7 .*b[r])';randn(rng,1,n)],1.0;id="$T") for (T,r) in ((Float16,1:n),(Float32,n+1:2n))]
-        d = isnothing(scale) ? d : standardize.(Ref(scale),d)
+        d = isnothing(scale) ? d : apply_scaling.(Ref(scale),d)
         foreach(q -> (@test 2 in q.rank_range),routes(d))
     end
     rest = [Experiment(randn(rng,n),[Float32.(v)';Float32.(3 .+0.3randn(rng,n))'],1.0;id=string(i)) for (i,v) in enumerate((zeros(n),rand(rng,0:1,n)))]
@@ -635,7 +635,7 @@ end
     s = ChannelScaling(1.0,d.ynames,d.unames,d.yunits,d.uunits,[0.0],[101325.0,1013.25,0.0],[1.0],[2e4,2e2,1.0])
     spec = NARX([U(1,1),U(1,2),U(1,3)])
     for blockrows in (0,4000)
-        r = fitiv(spec,standardize(s,d);instruments=[U(1,j) for j in 1:3],blockrows)
+        r = fitiv(spec,apply_scaling(s,d);instruments=[U(1,j) for j in 1:3],blockrows)
         @test 2 in r.rank_range && :rank_ambiguous in r.warnings
     end
 end
@@ -683,7 +683,7 @@ end
     x = exp10.(-6 .*rand(rng,300))
     d = Experiment(randn(rng,300),permutedims([x 3.7x]),1.0)
     s = fit_scaling(d)
-    back = unstandardize(s,standardize(s,d))
+    back = undo_scaling(s,apply_scaling(s,d))
     inverse = NARX([basis(:a,v -> 1/v,U(1,1)),basis(:b,v -> 1/v,U(1,2))])
     @test 1 in equation1(fit(inverse,back)).rank_range
     # A BigFloat signal of this size loses digits when it becomes Float64.
@@ -703,7 +703,7 @@ end
     counted(x) = (calls[] += 1; sin(x))
     rng = Xoshiro(1)
     d = Experiment(randn(rng,200),randn(rng,2,200),1.0)
-    z = standardize(fit_scaling(d),d)
+    z = apply_scaling(fit_scaling(d),d)
     for (data,terms) in ((d,[U(1,2)]),(z,[U(1,2),U(1,1)*U(1,2)])), call in (fit,design_report)
         calls[] = 0
         call(NARX([basis(:counted,counted,U(1,1));terms]),data)
@@ -769,7 +769,7 @@ end
     for weighting in (:rows,:records)
         raw = [Experiment(T.(5 .+randn(rng,n)),T.([1013.25 .+ 3randn(rng,1,n); 20 .+ randn(rng,1,n)]),1.0;id="$n") for n in (40,130)]
         s = fit_scaling(raw)
-        z = standardize.(Ref(s),raw)
+        z = apply_scaling.(Ref(s),raw)
         terms = [constant(),U(1,1),Y(2),U(1,1)*U(2,2),U(1,1)*U(1,1)*Y(1),basis(:sin,sin,U(1,1)),
                  basis(:gap,(a,b) -> a-2b,U(1,1),U(2,1)),basis(:step,>(0.0),U(1,1))]
         rounding = RP._record_rounding(terms,z,2,weighting)
@@ -807,16 +807,16 @@ end
     raw = Experiment(Float32[290,292,291,293],Float32[1 2 3 5;100 101 99 103],1.0)
     @test (raw.origin.y,raw.origin.u) == (single,[single;single]) && isempty(raw.origin.ylevel) && isempty(raw.origin.ulevel)
     s = fit_scaling(raw)
-    z = standardize(s,raw)
+    z = apply_scaling(s,raw)
     @test (z.origin.y,z.origin.u) == (single,[single;single])
     @test z.origin.ylevel ≈ abs.(s.ycenter)./s.yscale && z.origin.ulevel ≈ abs.(s.ucenter)./s.uscale
     # A second scaling adds its own level.
     again = Experiment(z.y,z.u,1.0)
     t = fit_scaling([again,Experiment(z.y.+1,z.u.-2,1.0;id="b")])
-    twice = standardize(ChannelScaling(z.Ts,z.ynames,z.unames,z.yunits,z.uunits,t.ycenter,t.ucenter,t.yscale,t.uscale),z)
+    twice = apply_scaling(ChannelScaling(z.Ts,z.ynames,z.unames,z.yunits,z.uunits,t.ycenter,t.ucenter,t.yscale,t.uscale),z)
     @test twice.origin.ylevel ≈ (abs.(t.ycenter).+z.origin.ylevel)./t.yscale
     @test twice.origin.ulevel ≈ (abs.(t.ucenter).+z.origin.ulevel)./t.uscale
-    back = unstandardize(s,z)
+    back = undo_scaling(s,z)
     @test back isa Experiment{Float64} && (back.origin.y,back.origin.u) == (single,[single;single])
     # Only what the way back itself has rounded stays, in Float64 at the size of the center.
         @test all(back.origin.ulevel .<= 2.1 .*abs.(s.ucenter).*eps()./back.origin.u) && all(back.origin.ylevel .<= 2.1 .*abs.(s.ycenter).*eps()./back.origin.y)
@@ -837,7 +837,7 @@ end
     @test moved(Experiment(z,2:3;id="part"),z,2) && Experiment(z,2:3;id="part").id == "part"
     # Every time is within the tolerance of the grid of the first sample, but not of that of a later one.
     wandering = Experiment(zeros(9),0.5;timestamps=0.5 .* (0:8) .+ [0,0,-0.015,0,0,0,0.015,0,0],atol=0.02)
-    @test length(Experiment(wandering,1:7)) == 7 && Experiment(wandering,4:9).id == "trial[4-9]"
+    @test length(Experiment(wandering,1:7)) == 7 && Experiment(wandering,4:9).id == "record[4-9]"
     # A clock with time before its trigger keeps the rounding of the offset near zero.
     for (first_,dt) in ((-1.0,0.01),(-1.0,0.02),(-0.5,0.01),(-3.7,0.1))
         t = first_ .+ dt .* (0:99); u = collect(1.0:100)
@@ -849,7 +849,7 @@ end
     @test_throws "half a sampling period or more. Cut from another sample" Experiment(drifting,3:9)
     # Such a piece keeps its times and gets the tolerance that they need, so that it passes every later check.
     piece = Experiment(wandering,3:9)
-    @test piece.timestamps == wandering.timestamps[3:9] && piece.atol ≈ 0.03 && Experiment(wandering,1:7).atol == 0.02 && standardize(fit_scaling(wandering),Experiment(wandering,3:9)) isa Experiment
+    @test piece.timestamps == wandering.timestamps[3:9] && piece.atol ≈ 0.03 && Experiment(wandering,1:7).atol == 0.02 && apply_scaling(fit_scaling(wandering),Experiment(wandering,3:9)) isa Experiment
     @test_throws "choose samples within 1 to 20" Experiment(long,0:5)
     @test_throws "choose samples within 1 to 20" Experiment(long,3:2)
     @test_throws "choose samples within 1 to 20" Experiment(long,15:21)
@@ -961,7 +961,7 @@ end
         @test q.rank_range == 1:2 && :rank_ambiguous in q.warnings
     end
     s = ChannelScaling(1.0,["y1"],["u1"],[""],[""],[0.0],[0.0],[1.0],[7.0])
-    @test standardize(s,fine).origin.usmall ≈ fine.origin.usmall ./ 7 && unstandardize(s,standardize(s,fine)).origin.usmall ≈ fine.origin.usmall
+    @test apply_scaling(s,fine).origin.usmall ≈ fine.origin.usmall ./ 7 && undo_scaling(s,apply_scaling(s,fine)).origin.usmall ≈ fine.origin.usmall
     # Known limits, which the manual names. A function that loses digits itself, and more than six arguments.
     angle = 1e-5 .*(1 .+rand(rng,300))
     q = equation1(fit(NARX([basis(:one,v -> 1-cos(v),U(1)),basis(:half,v -> sin(v/2)^2,U(1))]),Experiment(y,angle,1.0)))

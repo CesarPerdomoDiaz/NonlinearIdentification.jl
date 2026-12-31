@@ -27,23 +27,24 @@ function _assessment_runs(ds,runs,source)
     length(ds) == length(runs) == length(source) ||
         throw(DimensionMismatch("one source run per fragment required"))
     for (d,g,s) in zip(ds,runs,source)
-        s isa NamedTuple && isequal(get(s,:trial,nothing),d.id) &&
+        s isa NamedTuple && isequal(get(s,:record,nothing),d.id) &&
             _assessment_label(get(s,:run,nothing)) == _assessment_label(g) ||
             throw(ArgumentError("fragment $(d.id) no longer matches its imported run"))
     end
 end
 
 """
-    assess_direct(candidates::NamedTuple, trials; holdout, horizon, groups=nothing,
+    assess_direct(candidates::NamedTuple, records; holdout, horizon, groups=nothing,
                   split=:grouped, cutoffs=nothing, preprocess=:standardize,
                   scales=nothing, numerical_stop=:retain, kwargs...)
 
-Choose a direct model with [`compare_direct`](@ref) and test it on recordings that took no part in the choice. `trials` can be a vector of recordings or the complete result of
+Choose a direct model with [`compare_direct`](@ref) and test it on recordings that took no part in the choice. `records` can be a vector of recordings or the complete result of
 [`split_gaps`](@ref), which brings the labels of its runs along.
 
 # Keywords
 - `holdout`: the group, or several, to keep for the test. `groups`: one label for each recording, by default its `id`.
-- `preprocess=:standardize` is the default here. [`compare_direct`](@ref) and [`fitdirect`](@ref) use `preprocess=:none` by default.
+- `preprocess=:standardize` is the default here, while [`compare_direct`](@ref) and [`fitdirect`](@ref) use `preprocess=:none`. Terms and coefficients then belong to channels with their mean subtracted, so the square of an input is
+  no longer the square of its physical value. Offer `constant()`, `U(1)` and `U(1)^2` together, or use `preprocess=:none`.
 - `numerical_stop=:withhold` refuses a model whose selection ended early for numerical reasons.
 - `split`, `cutoffs`, `scales` and all other keywords go to [`compare_direct`](@ref).
 
@@ -51,7 +52,7 @@ Choose a direct model with [`compare_direct`](@ref) and test it on recordings th
 - `status`: `:scored`, or why there is no score: `:not_selected`, `:refit_failed`, `:numerical_stop`. With `:forecast_failed` a forecast broke off, and its row says so.
 - `scores`: the [`scorecard`](@ref) of the held-out recordings, or `nothing`.
 - `comparison`: the complete [`compare_direct`](@ref) result with the model in `comparison.model`.
-- `partition`: for each trial its `group` and whether it was `held_out`.
+- `partition`: for each record its `group` and whether it was `held_out`.
 
 A test counts once. If you change anything after you have seen the scores, the held-out recordings have become training data.
 
@@ -60,23 +61,23 @@ candidates = (memory=NARX([Y(1)]), driven=NARX([constant(), U(1)]))
 result = assess_direct(candidates, runs; horizon=2, groups=["A", "A", "B", "B", "C"], holdout="C")
 ```
 """
-function assess_direct(candidates::NamedTuple, trials; holdout, horizon,
+function assess_direct(candidates::NamedTuple, records; holdout, horizon,
                        groups=nothing, split::Symbol=:grouped,
                        cutoffs=nothing, preprocess=:standardize, scales=nothing,
                        numerical_stop=:retain, kwargs...)
     numerical_stop in (:retain,:withhold) ||
         throw(ArgumentError("choose numerical_stop=:retain or :withhold"))
-    audit = trials isa Union{NamedTuple,Report} && hasproperty(trials,:records) && hasproperty(trials,:ranges)
-    ds = _records(audit ? trials.records : trials)
-    audit && _assessment_ranges(ds,trials.ranges)
-    runs = audit ? get(trials,:groups,nothing) : nothing
-    audit && hasproperty(trials,:source_runs) && _assessment_runs(ds,runs,trials.source_runs)
+    audit = records isa Union{NamedTuple,Report} && hasproperty(records,:records) && hasproperty(records,:ranges)
+    ds = _records(audit ? records.records : records)
+    audit && _assessment_ranges(ds,records.ranges)
+    runs = audit ? get(records,:groups,nothing) : nothing
+    audit && hasproperty(records,:source_runs) && _assessment_runs(ds,runs,records.source_runs)
     if audit && isnothing(groups)
         isnothing(runs) && throw(ArgumentError("provide groups for the retained fragments or import with runs"))
         groups = runs
     end
     ids = [_assessment_label(d.id) for d in ds]
-    allunique(ids) || throw(ArgumentError("trial IDs must be unique after trimming whitespace"))
+    allunique(ids) || throw(ArgumentError("record IDs must be unique after trimming whitespace"))
     labels = if isnothing(groups)
         _warn_fragments(_shared_sources(ds),
             "Without groups the same run can enter development and holdout. Pass the complete split_gaps result or one group label per record.")
@@ -84,7 +85,7 @@ function assess_direct(candidates::NamedTuple, trials; holdout, horizon,
     else
         groups isa Union{AbstractVector,Tuple} ||
             throw(ArgumentError("provide a vector or tuple of group labels"))
-        length(groups) == length(ds) || throw(DimensionMismatch("one group per trial required"))
+        length(groups) == length(ds) || throw(DimensionMismatch("one group per record required"))
         [_assessment_label(x) for x in groups]
     end
     if !isnothing(runs) && groups !== runs
@@ -98,11 +99,11 @@ function assess_direct(candidates::NamedTuple, trials; holdout, horizon,
     requested = holdout isa Union{AbstractVector,Tuple} ? holdout : (holdout,)
     reserved = [_assessment_label(x) for x in requested]
     !isempty(reserved) && allunique(reserved) && issubset(reserved, labels) ||
-        throw(ArgumentError("reserve one or more distinct group identifiers present in the trials"))
+        throw(ArgumentError("reserve one or more distinct group identifiers present in the records"))
     hold = Set(reserved)
     mask = [g in hold for g in labels]
-    all(mask) && throw(ArgumentError("holdout leaves no development trials"))
-    partition = [(; trial=d.id, group=g, held_out=b) for (d,g,b) in zip(ds,labels,mask)]
+    all(mask) && throw(ArgumentError("holdout leaves no development records"))
+    partition = [(; record=d.id, group=g, held_out=b) for (d,g,b) in zip(ds,labels,mask)]
     inner = split === :grouped ? labels[.!mask] : nothing
     comparison = compare_direct(candidates, ds[.!mask]; horizon, groups=inner,
                                 split, cutoffs, preprocess, scales, kwargs...)

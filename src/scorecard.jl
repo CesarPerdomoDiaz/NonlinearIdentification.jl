@@ -1,4 +1,4 @@
-const _ScoreRow = @NamedTuple{model::String, trial::String, output::String, unit::String,
+const _ScoreRow = @NamedTuple{model::String, record::String, output::String, unit::String,
     evaluation::Symbol, horizon::Union{Missing,Int}, mode::Symbol, evidence::Symbol,
     availability::Vector{Symbol}, input_leads::Vector{Int}, first_target::Int,
     last_target::Int, n::Int, nfinite::Int, excluded::Int, rmse::Float64, mae::Float64,
@@ -6,14 +6,14 @@ const _ScoreRow = @NamedTuple{model::String, trial::String, output::String, unit
     first_invalid::Union{Nothing,Int}, failed_step::Union{Nothing,Int}, warnings::Vector{Symbol},
     clock_tolerance::Float64, lateness::Float64}
 
-_as_model(x) = x isa Report ? _fitted_model(x) : x
+_as_model(x) = x isa Report ? _predicting_model(x) : x
 _named_models(m::Union{Model,DirectModel,Report}) = Any["model" => _as_model(m)]
 _named_models(p::Pair) = Any[first(p) => _as_model(last(p))]
 _named_models(models::NamedTuple) = Any[String(k) => _as_model(v) for (k, v) in pairs(models)]
 _named_models(models) = Any[x isa Pair ? first(x) => _as_model(last(x)) : "model-$i" => _as_model(x) for (i, x) in enumerate(models)]
 
 """
-    scorecard(models, trials; horizons=nothing, align=:targets, simulation=nothing, plans=nothing, limit=Inf)
+    scorecard(models, records; horizons=nothing, align=:targets, simulation=nothing, plans=nothing, limit=Inf)
 
 Score models on recordings, one step ahead, several steps ahead and in a free run, and return a table. Give one model, several with names, `(; line, curve)` or `["line" => m1]`, or a result
 that holds a model.
@@ -25,15 +25,15 @@ that holds a model.
 - `limit`: as in [`predict`](@ref).
 
 # Columns
-- What was scored: `model`, `trial`, `output`, `unit`, `evaluation` (`:prediction`, `:simulation` or `:direct`) and `horizon`.
+- What was scored: `model`, `record`, `output`, `unit`, `evaluation` (`:prediction`, `:simulation` or `:direct`) and `horizon`.
 - The errors `rmse`, `mae`, `bias`, `p95` and `fit`, as in [`metrics`](@ref).
 - The samples: `n` were scored, from `first_target` to `last_target`, `excluded` were not.
 - Where the later inputs came from: `mode`, `evidence`, `availability` and `input_leads`, as in [`Prediction`](@ref). For plans `clock_tolerance` and `lateness`.
 - Trouble: `status`, `first_invalid`, `failed_step`, `nfinite` and `warnings`. A path that broke off has infinite errors.
 
-Compare two rows only if they agree in trial, output, samples and later inputs. Scores on recordings that were used for the fit are too good, and the table cannot know that.
+Compare two rows only if they agree in record, output, samples and later inputs. Scores on recordings that were used for the fit are too good, and the table cannot know that.
 """
-function scorecard(models, trials; horizons=nothing, align::Symbol=:targets,
+function scorecard(models, records; horizons=nothing, align::Symbol=:targets,
                    simulation::Union{Bool,Nothing}=nothing, plans=nothing, limit::Real=Inf)
     align in (:targets, :origins) || throw(ArgumentError("align must be :targets or :origins"))
     named = _named_models(models)
@@ -60,11 +60,11 @@ function scorecard(models, trials; horizons=nothing, align::Symbol=:targets,
     names = [string(first(p)) for p in named]
     allunique(names) || throw(ArgumentError("model names must be distinct"))
     _check_prediction_limit(limit)
-    records, table = _records(trials), _plan_table(plans)
+    ds, table = _records(records), _plan_table(plans)
     w, far = maximum(p -> last(p).warmup, named), maximum(hs)
-    for d in records
+    for d in ds
         length(d) - w >= far ||
-            throw(ArgumentError("trial $(d.id) needs at least $(big(w)+far) samples for the common window" *
+            throw(ArgumentError("record $(d.id) needs at least $(big(w)+far) samples for the common window" *
                                 _orientation_hint((d,))))
     end
     rows = _ScoreRow[]
@@ -77,7 +77,7 @@ function scorecard(models, trials; horizons=nothing, align::Symbol=:targets,
                 p.clock_tolerance, p.lateness)))
         end
     end
-    for (name, pair) in zip(names, named), d in records
+    for (name, pair) in zip(names, named), d in ds
         m = last(pair)
         if m isa DirectModel
             h = m.horizon

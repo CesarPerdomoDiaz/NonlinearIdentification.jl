@@ -59,7 +59,7 @@ using NonlinearIdentification, Test, LinearAlgebra
     b = Experiment(last_x,permutedims([last_x -last_x]),1.;id="B")
     r = design_report(s,[a,b];opts...,leverage=true)
     @test r.singular_values ≈ [1.,1.] rtol=1e-12
-    @test all(q -> isapprox(q.leverage,1/(q.trial=="A" ? 91 : 103);rtol=1e-12),r.rows)
+    @test all(q -> isapprox(q.leverage,1/(q.record=="A" ? 91 : 103);rtol=1e-12),r.rows)
     @test_throws ArgumentError design_report(s,[a,b];weighting=:bad)
     @test !hasproperty(design_report(s,[a,b]),:weighting)
 end

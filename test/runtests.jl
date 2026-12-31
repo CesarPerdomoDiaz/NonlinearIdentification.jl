@@ -19,7 +19,7 @@ const GROUPS = Dict(
         "innovations", "optimization", "map_validation", "bounded_steps", "weak_damping", "active_bound_inputs",
         "jacobian_retries", "solver_stationarity", "parameter_units", "local_identifiability", "false_convergence",
         "instruments", "current_iv", "iv_safety", "iv_precision", "iv_overidentified",
-        "linear_inference", "inference_history", "inference_conversion", "inference_dependence", "statistical_audit"],
+        "linear_inference", "inference_history", "inference_conversion", "inference_dependence", "statistical_audit", "noise_lags"],
     "rounding" => [
         "record_precision", "unit_free_rank", "rank_ambiguity", "rank_refinement", "constant_channels", "scaling",
         "blocked_refinement", "blocked_drift", "blocked_frols", "frols_resolution", "selection_stops", "selection_latency",

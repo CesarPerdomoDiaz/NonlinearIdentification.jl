@@ -52,7 +52,7 @@ end
     fit_scaling(training)
 
 Learn one affine transform per measured channel from training records only.
-Each sample has equal weight. Apply it with [`standardize`](@ref).
+Each sample has equal weight. Apply it with [`apply_scaling`](@ref).
 For direct model comparison use `preprocess=:standardize` in
 [`compare_direct`](@ref) to re-estimate it inside each training fold.
 Those fits collect the warning `:variation_ignored`. This function logs it with
@@ -119,12 +119,12 @@ _scaled_origin(s,o) = _Origin(o.y,o.u,_scaled_level(o.ylevel,s.ycenter,s.yscale)
 _back_level(center,spacing) = all(iszero,center) ? Float64[] : 2 .*abs.(center).*eps()./spacing
 
 """
-    standardize(s::ChannelScaling, d::Experiment)
+    apply_scaling(s::ChannelScaling, d::Experiment)
 
 Apply training statistics without updating them. Keep timestamps, names and
 input availability. The resulting tagged units prevent accidental raw scoring.
 """
-function standardize(s::ChannelScaling,d::Experiment)
+function apply_scaling(s::ChannelScaling,d::Experiment)
     _checklayout(s,d)
     y,u = _zsignals(s,d.y,d.u,_spacings(d))
     _scaled_record(d,Matrix(y),Matrix(u),_zunit.(d.yunits),_zunit.(d.uunits),_scaled_origin(s,d.origin))
@@ -147,13 +147,13 @@ function _check_scaling(s)
 end
 
 """
-    unstandardize(s::ChannelScaling, d::Experiment)
+    undo_scaling(s::ChannelScaling, d::Experiment)
 
 Recover physical channels from a standardized record with the same scaling.
-A channel of scale one that [`standardize`](@ref) set to zero returns its center.
+A channel of scale one that [`apply_scaling`](@ref) set to zero returns its center.
 Use the exact original statistics. Unit tags cannot verify their provenance.
 """
-function unstandardize(s::ChannelScaling,d::Experiment)
+function undo_scaling(s::ChannelScaling,d::Experiment)
     _check_scaled(s,d)
     _scaled_record(d,muladd.(d.y,s.yscale,s.ycenter),muladd.(d.u,s.uscale,s.ucenter),
                    s.yunits,s.uunits,_Origin(d.origin.y,d.origin.u,_back_level(s.ycenter,d.origin.y),_back_level(s.ucenter,d.origin.u),
@@ -164,10 +164,10 @@ function unstandardize(s::ChannelScaling,d::Experiment)
 end
 
 """
-    unstandardize(s::ChannelScaling, p::Prediction)
+    undo_scaling(s::ChannelScaling, p::Prediction)
 
 Return a prediction in physical units if its model was fitted on records from
-[`standardize`](@ref) with the same scaling. Samples without a prediction stay
+[`apply_scaling`](@ref) with the same scaling. Samples without a prediction stay
 `NaN`. Direct models with `preprocess=:standardize` already predict in physical units.
 
 ```jldoctest
@@ -177,15 +177,15 @@ julia> u = sin.(1:60); y = [300.0; 300 .+ 5 .* u[1:59]];
 
 julia> d = Experiment(y,u,1.0; ynames=["T"], yunits=["K"]);
 
-julia> s = fit_scaling(d); m = fit(NARX([constant(), U(1)]),standardize(s,d));
+julia> s = fit_scaling(d); m = fit(NARX([constant(), U(1)]),apply_scaling(s,d));
 
-julia> p = unstandardize(s,predict(m,standardize(s,d)));
+julia> p = undo_scaling(s,predict(m,apply_scaling(s,d)));
 
 julia> p.values[1,2:end] ≈ y[2:end], p.yunits
 (true, ["K"])
 ```
 """
-function unstandardize(s::ChannelScaling,p::Prediction)
+function undo_scaling(s::ChannelScaling,p::Prediction)
     s.ynames == p.ynames && _zunit.(s.yunits) == p.yunits ||
         throw(ArgumentError("channel scaling does not match the prediction"))
     _check_scaling(s)
@@ -201,5 +201,5 @@ function _prepare(ds,preprocess)
     preprocess === :none && return ds,nothing,String[]
     preprocess === :standardize || throw(ArgumentError("use preprocess=:none or :standardize"))
     s,ignored = _channel_scaling(ds)
-    [standardize(s,d) for d in ds],s,ignored
+    [apply_scaling(s,d) for d in ds],s,ignored
 end

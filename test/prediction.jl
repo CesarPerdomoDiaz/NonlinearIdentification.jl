@@ -1,4 +1,5 @@
 using NonlinearIdentification, Test
+using NonlinearIdentification: Term
 
 @testset "Forecast information and timeline" begin
     raw = split.(readlines(joinpath(@__DIR__, "fixtures", "prediction.csv"))[2:end], ',')

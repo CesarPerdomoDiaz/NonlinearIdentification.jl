@@ -1,7 +1,7 @@
 # A direct equation uses target-relative lags greater than or equal to h.
 # Resolve and filter the user's one-step dictionary *before* translating it.
 function _direct_term(t::Term, h)
-    t.kind === :e && throw(ArgumentError("direct equations cannot contain innovations"))
+    t.kind === :e && throw(ArgumentError("a direct model cannot have noise terms such as E(1)"))
     if t.kind in (:y, :u)
         t.lag >= 1 || throw(ArgumentError("use U(1) for the input at the origin, U(0) is later"))
         lag = Base.Checked.checked_add(t.lag, h - 1)
@@ -54,7 +54,7 @@ struct DirectModel{T}
         new{T}(m, h, m.warmup - h + 1, scaling)
     end
 end
-# One thing in a broadcast, as in predict.(model, trials).
+# One thing in a broadcast, as in predict.(model, records).
 Base.broadcastable(x::Union{Experiment,NARX,Model,DirectModel,ChannelScaling,LeastSquares,FROLS,ELS}) = Ref(x)
 
 function _direct_horizon(h)
@@ -64,7 +64,7 @@ function _direct_horizon(h)
 end
 
 """
-    fitdirect(spec, trials, solver=LeastSquares(); horizon, output_age=0, weighting=:rows,
+    fitdirect(spec, records, solver=LeastSquares(); horizon, output_age=0, weighting=:rows,
               preprocess=:none, blockrows=0, max_bytes=512*1024^2)
 
 Fit an equation that jumps straight to the value `horizon` steps ahead and uses only what is known at the start of the forecast. It needs no later input.
@@ -81,9 +81,9 @@ appears as `u[k-3]` for `horizon=3`. A delay of `d` samples becomes `U(d - horiz
 
 `predict(m, d)` forecasts every sample of a recording, and [`forecast`](@ref) the next one after its end. `E` terms and inputs at lag zero are not possible.
 """
-function fitdirect(spec::NARX, trials, solver::Union{LeastSquares,FROLS}=LeastSquares();
+function fitdirect(spec::NARX, records, solver::Union{LeastSquares,FROLS}=LeastSquares();
                    horizon, output_age=0, weighting=:rows, preprocess=:none, blockrows=0, max_bytes=512*1024^2)
-    ds, h = _records(trials), _direct_horizon(horizon)
+    ds, h = _records(records), _direct_horizon(horizon)
     shifted = _direct_spec(spec, first(ds), h; output_age)
     _fit_direct(shifted,ds,solver,(;horizon=h,preprocess,blockrows,max_bytes),weighting)
 end
@@ -266,7 +266,7 @@ function forecast(m::DirectModel, y::_DirectSignal, u::Union{Nothing,_DirectInpu
 end
 
 """
-    compare_direct(candidates::NamedTuple, trials; horizon, output_age=0, margin=0, max_loss=Inf,
+    compare_direct(candidates::NamedTuple, records; horizon, output_age=0, margin=0, max_loss=Inf,
                    split=:grouped, groups=nothing, cutoffs=nothing, scales=nothing,
                    warmup=nothing, weighting=:rows, limit=Inf, preprocess=:none,
                    blockrows=0, max_bytes=512*1024^2)
@@ -290,14 +290,14 @@ Compare equations that forecast `horizon` steps ahead directly, as [`fitdirect`]
 The loss of the winner is too good, because it won. [`assess_direct`](@ref) adds a test on recordings that take no part. It uses `preprocess=:standardize` by default, while this
 function and [`fitdirect`](@ref) use `preprocess=:none`.
 """
-function compare_direct(candidates::NamedTuple,trials;kwargs...)
+function compare_direct(candidates::NamedTuple,records;kwargs...)
     _check_keywords(:compare_direct,(:horizon,:output_age,:margin,:max_loss,:split,:groups,:cutoffs,:scales,
         :warmup,:weighting,:limit,:preprocess,:blockrows,:max_bytes),kwargs,
         "Options of an estimator go to it, as in (spec, LeastSquares(ridge=0.1)).")
-    Report(:compare_direct, _compare_direct(candidates,trials,nothing;kwargs...))
+    Report(:compare_direct, _compare_direct(candidates,records,nothing;kwargs...))
 end
 
-function _compare_direct(candidates::NamedTuple,trials,fold_counts; horizon, output_age=0, margin::Real=0,
+function _compare_direct(candidates::NamedTuple,records,fold_counts; horizon, output_age=0, margin::Real=0,
                         max_loss::Real=Inf, split::Symbol=:grouped, groups=nothing,
                         cutoffs=nothing, scales=nothing, warmup=nothing,
                         weighting::Symbol=:rows, limit::Real=Inf, preprocess=:none,
@@ -305,7 +305,7 @@ function _compare_direct(candidates::NamedTuple,trials,fold_counts; horizon, out
     isempty(candidates) && throw(ArgumentError("provide at least one named candidate"))
     !(margin isa Bool) && isfinite(Float64(margin)) && margin >= 0 || throw(ArgumentError("invalid margin"))
     !(max_loss isa Bool) && max_loss >= 0 || throw(ArgumentError("max_loss must be numeric and nonnegative"))
-    ds, h = _records(trials), _direct_horizon(horizon)
+    ds, h = _records(records), _direct_horizon(horizon)
     names = keys(candidates)
     options = map(values(candidates)) do c
         pair = c isa NARX ? (c, LeastSquares()) : c

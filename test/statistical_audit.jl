@@ -120,10 +120,8 @@ end
         @test_throws ArgumentError hac_uncertainty(s,d;lags=0,horizon)
     end
     @test_throws ArgumentError hac_uncertainty(NARX([U(typemax(Int))]),d;lags=0,horizon=2)
-    @test_throws ArgumentError paired_bootstrap(x,y;block=true,draws=2)
-    @test_throws ArgumentError paired_bootstrap(x,y;level=tiny,draws=2)
-    @test_throws ArgumentError paired_bootstrap(x,y;draws=typemax(UInt))
-    @test_throws ArgumentError paired_bootstrap(x,y;seed=false,draws=2)
+    @test_throws ArgumentError paired_interval(x,y;block=true)
+    @test_throws ArgumentError paired_interval(x,y;level=tiny)
     records = [trial(i,Float64(i)) for i in 1:3]
     @test_throws ArgumentError selection_stability(meanonly,records;horizon=1,draws=typemax(UInt))
     @test_throws ArgumentError selection_stability(meanonly,records;horizon=1,draws=2,seed=true)
@@ -141,12 +139,12 @@ end
     @test NI._empirical_quantile([-2z,z],0.5) == 0.
     @test NI._empirical_quantile([z,2z],0.5) == 2z
     lo = BigFloat(floatmin(Float64))
-    @test_throws ArgumentError paired_bootstrap(fill(lo,2),fill(lo+big(2.)^-1080,2);draws=2)
+    @test_throws ArgumentError paired_interval(fill(lo,2),fill(lo+big(2.)^-1080,2))
     for p in (24,256)
         setprecision(BigFloat,p) do
-            @test paired_bootstrap(a,b;draws=2).estimate == 2.0^-101
-            @test paired_bootstrap(b,a;draws=2).estimate == -2.0^-101
-            @test paired_bootstrap(fill(floatmax(),3),zeros(3);draws=2).estimate == floatmax()
+            @test paired_interval(a,b).estimate == 2.0^-101
+            @test paired_interval(b,a).estimate == -2.0^-101
+            @test paired_interval(fill(floatmax(),3),zeros(3)).estimate == floatmax()
             @test precision(BigFloat) == p
         end
     end
@@ -173,7 +171,7 @@ end
 end
 
 @testset "Paired scores, complete blocks and signed cancellation" begin
-    # Draw the same block starts but form each reference from exact scores.
+    # Form each reference from exact scores.
     for (a,b,block) in (
         (fill(floatmax(),3),zeros(3),1),
         (fill(nextfloat(0.),4),zeros(4),1),
@@ -182,20 +180,14 @@ end
         (fill(2^54+1,3),fill(2^54,3),1),
         ([1e16,1.,1e-100,-1e16,-1.],zeros(5),2),
         ([3.,2.,-7.,2.,5.,1.,-4.,6.],[-3.,0.,1.,1.,4.,2.,2.,0.],3))
-        r = paired_bootstrap(a,b;block,draws=4,seed=10)
+        r = paired_interval(a,b;block)
         q = Rational{BigInt}.(a) - Rational{BigInt}.(b)
         n = length(q)
         @test r.estimate == Float64(sum(q)/n)
-        rng = Random.Xoshiro(10)
-        for rep in r.replicates
-            starts = [rand(rng,1:(n-block+1)) for _ in 1:block:n]
-            indices = [k+i for k in starts for i in 0:block-1][1:n]
-            @test rep == Float64(sum(q[indices])/n)
-        end
         @test isfinite(r.lower) && isfinite(r.upper)
         allequal(q) && @test r.lower == r.estimate == r.upper
     end
-    @test_throws ArgumentError paired_bootstrap(fill(floatmax(),3),fill(-floatmax(),3);draws=2)
+    @test_throws ArgumentError paired_interval(fill(floatmax(),3),fill(-floatmax(),3))
     d = Experiment([1e16,1.,-1e16],0.25)
     m = fit(NARX([constant()]),Experiment(zeros(6),0.25))
     @test only(metrics(predict(m,d),d)).bias == -1/3

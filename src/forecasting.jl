@@ -13,6 +13,8 @@ end
 
 _input_leads(m, steps) = [isempty(l) ? 0 : max(0, steps - first(l)) for l in _input_lags(m)]
 
+const _InputNeed = @NamedTuple{channel::Int, name::String, lags::Vector{Int}, max_lead::Int, leads::Vector{Int}}
+
 """
     input_requirements(model; horizon=1)
 
@@ -30,8 +32,7 @@ For a simulation, pass the number of simulated samples as `horizon`.
 function input_requirements(m::Model; horizon::Integer=1)
     !(horizon isa Bool) && horizon >= 1 || throw(ArgumentError("horizon must be a positive sample count"))
     lags, leads = _input_lags(m), _input_leads(m, Int(horizon))
-    Table(:requirements, NamedTuple{(:channel,:name,:lags,:max_lead,:leads),Tuple{Int,String,Vector{Int},Int,Vector{Int}}}[
-        (i, m.unames[i], lags[i], leads[i], collect(1:leads[i])) for i in eachindex(m.unames)])
+    Table(:requirements, _InputNeed[_InputNeed((i, m.unames[i], lags[i], leads[i], collect(1:leads[i]))) for i in eachindex(m.unames)])
 end
 
 """
@@ -148,7 +149,7 @@ InputPlan(schedule::Union{AbstractVector{<:Union{Missing,Real}},AbstractMatrix},
                 clock_tolerance)
 
 function Base.show(io::IO, ::MIME"text/plain", p::InputPlan)
-    print(io, "InputPlan for trial \"", p.id, "\", ")
+    print(io, "InputPlan for record \"", p.id, "\", ")
     isempty(p.unames) ? print(io, "no inputs, ") :
         print(io, join((string(n, " (", s, ")") for (n, s) in zip(p.unames, p.source)), ", "), ", ")
     p.fixed ? print(io, "fixed schedule of ", size(only(p.blocks), 2), " samples") :
@@ -158,10 +159,10 @@ end
 
 # Validate before computing anything, so a mismatch cannot yield a partial result.
 function _check_plan(plan, d)
-    plan.id == d.id || throw(ArgumentError("input plan is for trial $(plan.id), not $(d.id)" *
+    plan.id == d.id || throw(ArgumentError("input plan is for record $(plan.id), not $(d.id)" *
         (!(plan.id in _lineage(d)) ? "" : _starts_later(d, 1, plan.id) ? ". This piece starts later and needs a plan of its own" :
-         ". This piece starts with that trial, so cut it with id=\"$(plan.id)\"")))
-    plan.Ts == d.Ts || throw(ArgumentError("input plan and trial have different sample periods, $(plan.Ts) and $(d.Ts) s"))
+         ". This piece starts with that record, so cut it with id=\"$(plan.id)\"")))
+    plan.Ts == d.Ts || throw(ArgumentError("input plan and record have different sample periods, $(plan.Ts) and $(d.Ts) s"))
     plan.unames == d.unames ||
         throw(ArgumentError("input plan has different channel names or order" *
             (length(plan.unames) == length(d.unames) ? ". Give the plan unames=d.unames and uunits=d.uunits" :
@@ -191,7 +192,7 @@ function _load_plan!(u, plan, d, need, o, steps)
     fill!(view(u, :, o+1:o+steps), NaN)
     all(iszero, need) && return 0.0
     i = plan.fixed ? 1 : get(plan.index, o, 0)
-    at() = "origin $(o+plan.offset) of trial $(d.id)"
+    at() = "origin $(o+plan.offset) of record $(d.id)"
     i == 0 && throw(ArgumentError("input plan has no issue for $(at())"))
     issued = plan.issued_at[i]
     if issued == -Inf
@@ -383,9 +384,9 @@ function _plan_table(plans)
     list = plans isa InputPlan ? [plans] : collect(plans)
     all(p -> p isa InputPlan, list) || throw(ArgumentError("expected input plans"))
     allunique([p.id for p in list]) ||
-        throw(ArgumentError("duplicate input plan for a trial"))
+        throw(ArgumentError("duplicate input plan for a record"))
     Dict{String,InputPlan}(p.id => p for p in list)
 end
 _plan_for(::Nothing, id) = nothing
 _plan_for(table, id) =
-    haskey(table, id) ? table[id] : throw(ArgumentError("no input plan for trial $id"))
+    haskey(table, id) ? table[id] : throw(ArgumentError("no input plan for record $id"))

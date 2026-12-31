@@ -12,7 +12,7 @@ wilson_lower(k,n;z=1.959964) =
         refused = false
         for _ in 1:repetitions
             r = try
-                paired_bootstrap(randn(rng,n),baseline;block,draws=100)
+                paired_interval(randn(rng,n),baseline;block)
             catch err
                 err isa ArgumentError || rethrow()
                 refused = true
@@ -33,7 +33,7 @@ end
     for (level,row) in table, (dof,t) in row
         n = dof+1
         d = [cospi(k) + 0.1k for k in 1:n]
-        r = paired_bootstrap(d,zeros(n);level,draws=2)
+        r = paired_interval(d,zeros(n);level)
         se = sqrt(sum(abs2,d .- sum(d)/n)/(n*(n-1)))
         @test r.dof == dof
         @test r.stderr ≈ se rtol=1e-13
@@ -49,7 +49,7 @@ end
         C = B .- sum(B;dims=1)./N
         Q = C'*C
         d = randn(rng,n)
-        r = paired_bootstrap(d,zeros(n);block,draws=2)
+        r = paired_interval(d,zeros(n);block)
         @test r.stderr ≈ sqrt(dot(d,Q,d)/(n*tr(Q))) rtol=1e-12
         @test r.dof == floor(Int,tr(Q)^2/tr(Q*Q)+1e-9)
         @test r.lower < r.estimate < r.upper
@@ -59,26 +59,24 @@ end
 @testset "Paired interval properties and refusals" begin
     rng = Random.Xoshiro(5520102)
     a,b = randn(rng,17),randn(rng,17)
-    r = paired_bootstrap(a,b;block=3,draws=2)
-    bounds(x) = (x.lower,x.upper,x.stderr)
-    # Neither resampling option may move the interval.
-    @test bounds(paired_bootstrap(a,b;block=3,draws=500,seed=9)) == bounds(r)
-    s = paired_bootstrap(b,a;block=3,draws=2)
+    r = paired_interval(a,b;block=3)
+
+    s = paired_interval(b,a;block=3)
     @test (s.lower,s.upper) == (-r.upper,-r.lower)
-    big = paired_bootstrap(ldexp.(a,900),ldexp.(b,900);block=3,draws=2)
+    big = paired_interval(ldexp.(a,900),ldexp.(b,900);block=3)
     @test (big.lower,big.upper) == ldexp.((r.lower,r.upper),900)
-    shifted = paired_bootstrap(a .+ 7,b;block=3,draws=2)
+    shifted = paired_interval(a .+ 7,b;block=3)
     @test shifted.lower ≈ r.lower+7
     # The estimate stays inside even with extreme endpoint records.
     ends = zeros(60)
     ends[1] = ends[60] = 10
-    e = paired_bootstrap(ends,zeros(60);block=10,draws=2)
+    e = paired_interval(ends,zeros(60);block=10)
     @test e.lower < e.estimate < e.upper
     for (n,block) in ((3,2),(5,3),(59,30),(60,59))
-        @test_throws "two complete blocks" paired_bootstrap(randn(rng,n),zeros(n);block,draws=2)
+        @test_throws "two complete blocks" paired_interval(randn(rng,n),zeros(n);block)
     end
-    @test_throws "block sums do not vary" paired_bootstrap(repeat([1.,-1.],5),zeros(10);block=2,draws=2)
-    @test_throws "exceeds Float64 range" paired_bootstrap([floatmax(),0.],zeros(2);draws=2)
-    tiny = paired_bootstrap([nextfloat(0.),0.,0.],zeros(3);draws=2)
+    @test_throws "block sums do not vary" paired_interval(repeat([1.,-1.],5),zeros(10);block=2)
+    @test_throws "exceeds Float64 range" paired_interval([floatmax(),0.],zeros(2))
+    tiny = paired_interval([nextfloat(0.),0.,0.],zeros(3))
     @test tiny.lower < tiny.upper
 end

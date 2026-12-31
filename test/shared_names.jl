@@ -15,9 +15,8 @@ import StatsAPI, StatsBase
     # The other package keeps its methods.
     h = Core.eval(both, :(fit(Histogram, [1.0, 2.0, 2.5]; nbins=2)))
     @test h isa StatsBase.Histogram
-    # Only `standardize` differs. StatsBase uses it for matrices, and Julia asks which one is meant.
-    differ = filter(n -> getfield(StatsBase, n) !== getfield(NonlinearIdentification, n), intersect(names(StatsBase), names(NonlinearIdentification)))
-    @test differ == [:standardize]
+    exported(m) = filter(n -> Base.isexported(m, n), names(m))
+    @test isempty(filter(n -> getfield(StatsBase, n) !== getfield(NonlinearIdentification, n), intersect(exported(StatsBase), exported(NonlinearIdentification))))
 end
 
 @testset "Coefficients by name" begin

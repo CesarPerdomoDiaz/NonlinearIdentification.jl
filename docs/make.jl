@@ -19,7 +19,7 @@ const LEVELS = ("implemented", "numerically verified", "synthetic evidence", "in
 for (folder, _, files) in walkdir(joinpath(@__DIR__, "src")), file in files
     endswith(file, ".md") || continue
     text = read(joinpath(folder, file), String)
-    any(level -> occursin("\"Evidence: $level", text), LEVELS) || error("$file does not state its evidence")
+    any(level -> occursin("How well is this tested? ($level", text), LEVELS) || error("$file does not state its evidence")
 end
 
 const PAGES = [

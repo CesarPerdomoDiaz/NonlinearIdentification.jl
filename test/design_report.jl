@@ -1,4 +1,5 @@
 using NonlinearIdentification, Test
+using NonlinearIdentification: Term
 
 @testset "Design rank, scale and collinearity" begin
     u = Float64[1,2,-1,4,0,3,-2,7]
@@ -76,7 +77,7 @@ end
         info = design_report(linear,ds;horizon=2,preprocess=scale,leverage=true)
         @test info.rank == 2
         @test getproperty.(info.rows,:target)==[3,4,5,3,4]
-        @test getproperty.(info.rows,:trial)==["first","first","first","second","second"]
+        @test getproperty.(info.rows,:record)==["first","first","first","second","second"]
         h = getproperty.(info.rows,:leverage)
         @test h ≈ [0.6,0.3,0.2,0.3,0.6] atol=2e-12
         @test sum(h) ≈ info.rank
@@ -107,7 +108,7 @@ end
         @test r.scaling.ucenter == [0.] && r.scaling.uscale == [1.]
         @test r.rank == 2 && r.nrows == 8
         @test getproperty.(r.probes,:target) == [3,4,5,3]
-        @test getproperty.(r.probes,:trial) == ["a","a","a","b"]
+        @test getproperty.(r.probes,:record) == ["a","a","a","b"]
         @test getproperty.(r.probes,:relative_residual) ≈
               [0.,1/sqrt(2),0.,3/sqrt(42)] atol=1e-12
         if blockrows == 0

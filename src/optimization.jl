@@ -81,7 +81,7 @@ function _first_scored(m::Model, ds; objective=:prediction, horizon=1,
 end
 
 # These weights make the sum of squares exactly the requested mean squared
-# error, pooled over rows or averaged independently over trials.
+# error, pooled over rows or averaged independently over records.
 function _score_weights(ds, k0, ny, weighting)
     rows = [ny*(length(d)-k0+1) for d in ds]
     weighting === :rows ? fill(inv(sqrt(sum(rows))), length(ds)) :
@@ -114,7 +114,7 @@ function _objective_residuals(m::Model, ds; objective=:prediction, horizon=1,
 end
 
 """
-    model_loss(model, trials; objective=:prediction, horizon=1, weighting=:rows,
+    model_loss(model, records; objective=:prediction, horizon=1, weighting=:rows,
                limit=Inf, start=nothing)
 
 Return the mean squared output error for one-step prediction, rolling
@@ -122,26 +122,26 @@ Return the mean squared output error for one-step prediction, rolling
 output channels have equal weight. Choose `:records` to weight records equally.
 `start` is an optional common first scored sample, without extra initialization.
 Use integer sample indices and horizons. `limit` is a positive real or `Inf`.
-A divergent trial invalidates the entire evaluation and gives infinite loss.
+A divergent record invalidates the entire evaluation and gives infinite loss.
 """
-model_loss(m::Model, trials; kwargs...) =
-    sum(abs2, _objective_residuals(m, _records(trials); kwargs...))
+model_loss(m::Model, records; kwargs...) =
+    sum(abs2, _objective_residuals(m, _records(records); kwargs...))
 
 """
-    map_residuals(spec, trials, p; kwargs...)
+    map_residuals(spec, records, p; kwargs...)
 
 Evaluate a [`ParametricMap`](@ref) at parameters `p`. Concatenate each
 record's scaled prediction minus observation in sample order, with fresh
 histories for every record. Keywords agree with [`model_loss`](@ref).
 """
-function map_residuals(s::ParametricMap, trials, p; kwargs...)
-    ds = _records(trials)
+function map_residuals(s::ParametricMap, records, p; kwargs...)
+    ds = _records(records)
     _objective_residuals(_map_model(s, ds, _parameters(p)), ds; kwargs...)
 end
 
-"""Return `sum(abs2, map_residuals(spec, trials, p; kwargs...))`."""
-map_loss(s::ParametricMap, trials, p; kwargs...) =
-    sum(abs2, map_residuals(s, trials, p; kwargs...))
+"""Return `sum(abs2, map_residuals(spec, records, p; kwargs...))`."""
+map_loss(s::ParametricMap, records, p; kwargs...) =
+    sum(abs2, map_residuals(s, records, p; kwargs...))
 
 # Jacobian probes must cover exactly the current residual coordinates.
 function _jacobian_probe_ok(v, r)
@@ -710,7 +710,7 @@ function _optimize_model(build_model, ds, initial; objective, horizon=1,
 end
 
 """
-    fitmap(spec::ParametricMap, trials, initial; objective=:prediction, lower=nothing, upper=nothing,
+    fitmap(spec::ParametricMap, records, initial; objective=:prediction, lower=nothing, upper=nothing,
            typical=nothing, starts=1, seed=0, maxiter=30, kwargs...)
 
 Estimate the parameters of a law that you wrote as a function, by nonlinear least squares from the first guess `initial`. One output only. The result stands in for its model if it converged.
@@ -732,13 +732,13 @@ Estimate the parameters of a law that you wrote as a function, by nonlinear leas
 The search is local. A small loss does not prove that the parameters are right, and other first guesses may lead elsewhere. Derivatives are computed with finite differences, so choose units in which the
 parameters are not extremely large or small.
 """
-function fitmap(spec::ParametricMap, trials, initial; objective=:prediction, kwargs...)
-    ds = _records(trials)
+function fitmap(spec::ParametricMap, records, initial; objective=:prediction, kwargs...)
+    ds = _records(records)
     Report(:fitmap, _optimize_model(p -> _map_model(spec, ds, p), ds, initial; objective, kwargs...))
 end
 
 """
-    refine(model, trials; objective=:simulation, kwargs...)
+    refine(model, records; objective=:simulation, kwargs...)
 
 Keep the terms of a fitted model and adjust its coefficients until its free run fits best. Models with noise terms are not possible.
 
@@ -749,10 +749,10 @@ coefficients in the order of the equation.
 This is right if the noise is only in the sensor. With noise inside the process and a controller it moves a correct fit to a wrong one and still converges. Take `objective=:prediction` then, see
 [Use recordings from a control loop](@ref). (Synthetic evidence: one simulated loop, 40 recordings.)
 """
-function refine(m::Model, trials; objective=:simulation, kwargs...)
-    ds = _records(trials)
+function refine(m::Model, records; objective=:simulation, kwargs...)
+    ds = _records(records)
     any(eq -> any(_noise, eq.terms), m.equations) &&
-        throw(ArgumentError("refine requires a deterministic support"))
+        throw(ArgumentError("refine needs an equation without noise terms such as E(1). Give it Model(NARX(terms), data, coefficients) with the other terms"))
     cs = [eq.coefficients for eq in m.equations]
     edges = cumsum([0; length.(cs)])
     rebuild(p) = with_parameters(m, [p[edges[i]+1:edges[i+1]] for i in eachindex(cs)], Float64)

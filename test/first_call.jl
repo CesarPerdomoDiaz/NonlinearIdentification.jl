@@ -29,18 +29,20 @@ using NonlinearIdentification, Test, Random, LinearAlgebra
         compiling(() -> tune([(s, LeastSquares()), (s, FROLS(max_terms=4))], d;
                              split=:chronological, cutoffs=[200, 300]))
         compiling(() -> sprint(show, MIME"text/plain"(), m))
+        noisy = Experiment(y .+ [0.05sin(k^2) for k in 1:400], u, 0.1; id="noisy")
+        compiling(() -> fit(NARX(elags=1:1), [noisy], ELS()))
+        compiling(() -> refine(fit(NARX([constant(), Y(1), U(1)]), d), d))
         """
     if Base.JLOptions().use_compiled_modules == 1
         # Coverage makes Julia 1.10 ignore the stored native code. Keep the other
         # flags, so that the child finds the cache of this process.
         flags = filter(x -> !startswith(x, "--code-coverage") && x != "--pkgimages=no",
                        Base.julia_cmd().exec)
-        root = dirname(dirname(pathof(NonlinearIdentification)))
-        cmd = `$flags --startup-file=no --project=$root -e $script`
+        cmd = `$flags --startup-file=no --project=$(Base.active_project()) -e $script`
         seconds = parse.(Float64, split(readchomp(cmd)))
-        @test length(seconds) == 10
+        @test length(seconds) == 12
         @test maximum(seconds[3:5]) < 0.5
-        @test sum(seconds) < 2
+        @test sum(seconds) < 3
     else
         @test_skip "no package image to test"
     end
@@ -52,12 +54,10 @@ end
     script = raw"""
         using NonlinearIdentification
         const NI = NonlinearIdentification
-        compiled(f) = any(!isnothing, Base.specializations(only(methods(f))))
-        print(compiled(NI._tutorial_path), " ", compiled(NI._writing_image))
+        print(any(!isnothing, Base.specializations(only(methods(NI._tutorial_path)))))
         """
-    root = dirname(dirname(pathof(NonlinearIdentification)))
-    cmd = `$(Base.julia_cmd()) --startup-file=no --compiled-modules=no --project=$root -e $script`
-    @test readchomp(cmd) == "false true"
+    cmd = `$(Base.julia_cmd()) --startup-file=no --compiled-modules=no --project=$(Base.active_project()) -e $script`
+    @test readchomp(cmd) == "false"
 end
 
 @testset "The precompiled path leaves no trace" begin

@@ -47,7 +47,8 @@ fitiv(NARX([Y(1), U(1)]), d; instruments=[U(1, 2), U(2, 2), U(3, 2)])
 ```
 
 You need at least as many instruments as coefficients. For a term like `U(1)^2` add the square of the set point too. `strength` tells how closely the
-instruments follow the regressors, 1 being perfect. If it is near zero, the set point hardly moved the plant.
+instruments follow the regressors, 1 being perfect, and `first_stage_F` also counts the samples. Below 10 the fit warns with `:weak_instruments`: the set point hardly moved the plant, and the coefficients can be far off. In simulations with a statistic below 2, the first coefficient was off by
+more than 0.1 in over 160 of 200 fits. There are no standard errors, so fit several recordings and compare.
 
 **No number can prove that an instrument is valid.** The set point must not react to the output in any way, also not through an operator who watches the
 display.
@@ -67,6 +68,9 @@ Simulated for the loop above, with and without the controller. The numbers are t
 
 With slow noise and a controller neither is right. Use instruments there.
 
+The table is for a *linear* equation. If the equation is curved, the free run is wrong for noise inside the process also without a controller: for ``x_k = 0.9\tanh(x_{k-1}) + u_{k-1}`` it gives 0.81 instead of 0.90. And do not use it for a plant that is
+unstable by itself and only held by its controller. A free run from a stable start can then return a stable model, and it reports success.
+
 ## Practical advice
 
 - **Record three signals:** the output, the input that really reached the plant (after all limits), and the set point.
@@ -75,5 +79,5 @@ With slow noise and a controller neither is right. Use instruments there.
 - **One step ahead can look perfect with wrong coefficients.** Judge by a run with another controller, not by the error.
 - **A good replay does not prove that a new controller will be stable.** Designing one needs a plant model, margins and tests of its own.
 
-!!! details "Evidence: synthetic evidence"
+!!! details "How well is this tested? (synthetic evidence)"
     One simulated linear loop. The table was computed from the spectra of the loop and agrees with 40 simulated records per row to within 0.003.

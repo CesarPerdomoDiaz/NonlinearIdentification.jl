@@ -55,6 +55,20 @@ predict(model, test; horizon=5, plan)
 If plans change on the way, give one for each moment, as `(origin=k, issued_at=time, values=[...])`. A plan that is missing or came too late
 is an error and never filled in silently.
 
+### Some inputs are planned, others are not
+
+A plan needs a value for every input that the equation reads later. If you do not know one, decide what to assume and write it down. A common choice is that it stays as it is. For a room with a planned heater
+and an outside temperature that nobody controls:
+
+```julia
+heater = [800.0, 800.0, 0.0, 0.0]                          # planned
+outside = fill(d.u[2, k], 4)                               # the last reading, repeated
+issue = (origin=k, issued_at=d.timestamps[k], values=[heater'; outside'])
+plan = InputPlan([issue], d.Ts; id=d.id, unames=d.unames, uunits=d.uunits, source=[:scheduled, :forecast])
+```
+
+The error of the forecast then contains the error of your assumption, which is what you want to know.
+
 ## If nobody knows the later inputs
 
 Then fit an equation that jumps straight to the target and uses only what is known at the start. That is a direct model, and `U(1)` means the
@@ -69,7 +83,7 @@ last_value = Model(NARX([Y(1)]), train, [1.0])
 scorecard((; last_value, model, direct), test; horizons=5, simulation=false)
 ```
 
-The first model looks much better, but it was told the later power. The honest number for an unplanned heater is that of `direct`.
+`model` looks much better, but it was told the later power. The honest number for an unplanned heater is that of `direct`.
 
 ```@setup forecast
 s = Dict(r.model => r.rmse for r in scorecard((; last_value, model, direct), test; horizons=5, simulation=false))
@@ -107,5 +121,5 @@ reading that is still on its way is then refused.
 A nonlinear equation can leave the range of its data and diverge. Set `limit`, the largest value that makes sense, in `predict`, `simulate` or `forecast`. A path that
 passes it stops there: its `status` is `:diverged`, and its error counts as infinite. The part before is not reported as a success.
 
-!!! details "Evidence: synthetic evidence"
+!!! details "How well is this tested? (synthetic evidence)"
     The examples are simulated and run whenever this page is built. Tests check that no value after the start of a forecast can reach it.

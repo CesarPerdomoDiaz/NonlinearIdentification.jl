@@ -1,5 +1,6 @@
 using Test, Random
 using NonlinearIdentification
+using NonlinearIdentification: Term
 
 @testset "Full-window errors and divergence" begin
     d = Experiment([4,8,-2,7], [1,2,-1,0], 0.1)
@@ -188,26 +189,25 @@ end
         @test_throws ArgumentError direct(cuts)
     end
     @test_throws ArgumentError tune([(spec,LeastSquares())], d; split=:chronological, cutoffs=[12 24])
-    @test only(direct(12).history.spec.folds).validation_ids == ["trial[13-40]"]
+    @test only(direct(12).history.spec.folds).validation_ids == ["record[13-40]"]
     for cuts in ((12,24), UInt16[12,24], 12:12:24, (12i for i in 1:2))
         folds = direct(cuts).history.spec.folds
-        @test [only(f.train_ids) for f in folds] == ["trial[1-12]","trial[1-24]"]
-        @test [only(f.validation_ids) for f in folds] == ["trial[13-24]","trial[25-40]"]
+        @test [only(f.train_ids) for f in folds] == ["record[1-12]","record[1-24]"]
+        @test [only(f.validation_ids) for f in folds] == ["record[13-24]","record[25-40]"]
     end
 end
 
 @testset "Paired moving blocks and fixed-design uncertainty" begin
     a = Float64[1, 9, 3, 5, 8, 6]
     b = a .+ 0.5
-    pair = paired_bootstrap(a, b; block=3, seed=10, draws=200)
+    pair = paired_interval(a, b; block=3)
     @test pair.estimate ≈ -0.5
     @test pair.lower ≈ pair.upper ≈ -0.5
-    r = paired_bootstrap(a, reverse(b); block=2, seed=10, draws=200)
-    @test r.replicates == paired_bootstrap(a, reverse(b); block=2, seed=10, draws=200).replicates
+    r = paired_interval(a, reverse(b); block=2)
     @test r.lower < r.upper
-    @test_throws ArgumentError paired_bootstrap(a, b; block=6)
-    @test_throws ArgumentError paired_bootstrap(a, fill(Inf, 6))
-    @test_throws DimensionMismatch paired_bootstrap(a, b[1:end-1])
+    @test_throws ArgumentError paired_interval(a, b; block=6)
+    @test_throws ArgumentError paired_interval(a, fill(Inf, 6))
+    @test_throws DimensionMismatch paired_interval(a, b[1:end-1])
     # Orthogonal columns with residual orthogonal to both imply analytic variances.
     X = [1. -1.; 1. 0.; 1. 1.]
     z = X * [3., 2.] + [1., -2., 1.]

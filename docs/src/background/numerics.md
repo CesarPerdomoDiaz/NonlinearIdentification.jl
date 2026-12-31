@@ -17,9 +17,10 @@ A signal remembers in what precision it was recorded. Two copies of one `Float32
 could change the rank, the fit says `:rank_ambiguous`.
 
 How often is that missed? In 5,508 simulated designs whose terms depended on each other exactly before rounding, no route of the package kept them without this warning (0 to 0.07 %, 95 %
-interval). The price is warnings without need: 13 to 19 % of the sound designs near the limit in a separate count, and none in 800 ordinary ones.
+interval). The price is warnings without need: `fit` gave them to 13 to 19 % of the sound designs near the limit in a separate count, a selection with weighted
+recordings to 34 to 47 %, and none of 800 ordinary designs had one.
 
-There is one blind spot. The package cannot know what a function loses in its own arithmetic. `1 - cos(x)` of a small angle loses most of its digits. Write `2sin(x/2)^2` instead, and
+There are two blind spots. If numbers came in `Float32` and you stored them as `Float64`, their coarse rounding is no longer known, so pass them as they came. And the package cannot know what a function loses in its own arithmetic. `1 - cos(x)` of a small angle loses most of its digits. Write `2sin(x/2)^2` instead, and
 `log1p(x)` instead of `log(1 + x)`.
 
 ## A small signal on a high level
@@ -52,5 +53,5 @@ The first public version had a manual with all details, tables and counts. It re
 [nonlinear parameters](https://github.com/CesarPerdomoDiaz/NonlinearIdentification.jl/blob/research/docs/src/optimization.md),
 [standard errors](https://github.com/CesarPerdomoDiaz/NonlinearIdentification.jl/blob/research/docs/src/linear_inference.md).
 
-!!! details "Evidence: synthetic evidence"
+!!! details "How well is this tested? (synthetic evidence)"
     The counts come from simulated designs and are explained on the page "rank and rounding" linked above. The times were measured on one computer.

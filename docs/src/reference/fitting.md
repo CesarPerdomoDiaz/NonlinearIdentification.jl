@@ -45,5 +45,5 @@ designmatrix
 EstimationError
 ```
 
-!!! details "Evidence: implemented"
+!!! details "How well is this tested? (implemented)"
     Tests exercise these functions. A docstring that reports a result gives its own level.

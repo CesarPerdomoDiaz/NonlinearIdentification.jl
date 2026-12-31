@@ -26,8 +26,8 @@ function logged_run(run, rig, seed; n=240)
     DataFrame(; run, rig, t, drive, inlet, arrived, pressure)
 end
 
-names = ["A1", "A2", "B1", "B2", "C1", "C2"]     # three rigs with two runs each
-logfile = reduce(vcat, logged_run(name, name[1:1], i) for (i, name) in enumerate(names))
+runs = ["A1", "A2", "B1", "B2", "C1", "C2"]      # three rigs with two runs each
+logfile = reduce(vcat, logged_run(run, run[1:1], i) for (i, run) in enumerate(runs))
 deleteat!(logfile, 300:309)                      # the logger stopped for a moment
 first(logfile, 3)
 ```
@@ -82,8 +82,17 @@ candidates = (
     linear = NARX([constant(), U(1, 1), U(1, 2)]),
     squared = NARX([constant(), U(1, 1), U(1, 2), U(2, 1), U(1, 1)^2]),
 )
-result = assess_direct(candidates, parts; groups=rigs, holdout="C", horizon=2)
+result = assess_direct(candidates, parts; groups=rigs, holdout="C", horizon=2, preprocess=:none)
 ```
+
+The chosen equation:
+
+```@example pump
+model = result.comparison.model
+```
+
+That is the law of the simulation: 1.2 times the square of the drive, and 0.6 times the inlet pressure. It is readable because of `preprocess=:none`. By default this function scales every channel first, which
+is safer for signals of very different size, but then the coefficients belong to the scaled channels.
 
 ## Is that good?
 
@@ -91,7 +100,6 @@ Compare with the simplest forecast, which says that the pressure stays as it is:
 
 ```@example pump
 held_out = parts.records[rigs .== "C"]
-model = result.comparison.model
 last_value = Model(NARX([Y(1)]), held_out, [1.0])
 scores = scorecard((; last_value, model), held_out; horizons=2, simulation=false)
 
@@ -108,6 +116,7 @@ plot(predict(model, longest), longest)
 ```
 
 ```@setup pump
+@assert abs(coef(model)[5] - 1.2) < 0.02 && abs(coef(model)[3] - 0.6) < 0.02
 @assert result.comparison.chosen === :squared && error_of("model") < 0.5 && error_of("last_value") > 10error_of("model")
 ```
 
@@ -121,8 +130,8 @@ save_model(joinpath(mktempdir(), "pressure.toml"), model)
 nothing # hide
 ```
 
-The file is plain text with the equation, its units and its scaling. [`load_model`](@ref) brings it back in another session. Save the
+The file is plain text with the equation and its units. [`load_model`](@ref) brings it back in another session. Save the
 script, the log and the names of the held-out runs next to it, so that you can repeat the result later.
 
-!!! details "Evidence: synthetic evidence"
+!!! details "How well is this tested? (synthetic evidence)"
     Six simulated runs, scored on the two runs of one simulated rig. The rigs are identical here, which real ones never are.

@@ -41,8 +41,8 @@ U(lag::Integer, channel::Integer=1) = Term(:u,channel,lag,:none,nothing,Term[])
 """
     E(lag, channel=1)
 
-Innovation at sample `k - lag`, with a positive lag. Estimating a model with
-innovation terms requires [`ELS`](@ref) and a single output.
+The one-step error (noise, innovation) at sample `k - lag`, with a positive lag. Fit equations with such terms by [`ELS`](@ref). They need a
+single output.
 """
 E(lag::Integer, channel::Integer=1) = Term(:e,channel,lag,:none,nothing,Term[])
 """
@@ -164,13 +164,14 @@ end
 
 """
     NARX(terms; contemporaneous=Int[], warmup=0)
-    NARX(; ylags=1:1, ulags=1:1, basis=PolynomialBasis(1), contemporaneous=Int[], warmup=0)
+    NARX(; ylags=1:1, ulags=1:1, elags=Int[], basis=PolynomialBasis(1), contemporaneous=Int[], warmup=0)
 
 The terms that may appear in an equation. The first form takes a vector of terms, `NARX([constant(), Y(1), U(2)^2])`, or one vector for each output. The second writes all products of the given lags up to the degree of
 the [`PolynomialBasis`](@ref).
 
 # Keywords
 - `ylags`, `ulags`: the samples to look back, `1:3` or `[1, 4]`. One list serves all channels. `[1:3, 1:1]` gives channel 1 three lags and channel 2 one. A single number is refused, because it could mean both.
+- `elags=1:2` adds the noise terms `E(1)` and `E(2)`, which a noisy sensor needs. Fit them with [`ELS`](@ref). Products such as `U(1)*E(1)` need the first form.
 - `contemporaneous=[1]` allows input 1 of the same instant, `U(0)`.
 - `warmup`: leave out at least so many samples at the start of each recording. The largest lag is always left out. Use it to score models with different lags on the same samples.
 """
@@ -178,6 +179,7 @@ struct NARX
     terms::Vector{Vector{Term}}
     ylags::Vector{Vector{Int}}
     ulags::Vector{Vector{Int}}
+    elags::Vector{Int}
     poly::Union{Nothing,PolynomialBasis}
     contemporaneous::Vector{Int}
     warmup::Int
@@ -213,7 +215,7 @@ function NARX(terms::AbstractVector;contemporaneous=Int[],warmup=0)
         "a number is no term, write constant() for the constant of an equation"))
     lists = all(t -> t isa Term,terms) ? [Term[terms...]] : [Term[t...] for t in terms]
     all(allunique,lists) || throw(ArgumentError("duplicate term in support"))
-    NARX(lists,Vector{Int}[],Vector{Int}[],nothing,channels,warmup)
+    NARX(lists,Vector{Int}[],Vector{Int}[],Int[],nothing,channels,warmup)
 end
 function _laglists(lags)
     # An order in most other tools, a single lag here. Guessing would fit another equation in silence.
@@ -230,9 +232,12 @@ function _laglists(lags)
     all(allunique,sets) || throw(ArgumentError("duplicate channel lag"))
     sets
 end
-function NARX(;ylags=1:1,ulags=1:1,basis=PolynomialBasis(1),contemporaneous=Int[],warmup=0)
+function NARX(;ylags=1:1,ulags=1:1,elags=Int[],basis=PolynomialBasis(1),contemporaneous=Int[],warmup=0)
     channels = _checkoptions(contemporaneous,warmup)
-    NARX(Vector{Term}[],_laglists(ylags),_laglists(ulags),basis,channels,warmup)
+    noise = _laglists(elags)
+    length(noise) <= 1 && all(l -> all(>(0),l),noise) ||
+        throw(ArgumentError("elags takes one list of positive lags, as in elags=1:2"))
+    NARX(Vector{Term}[],_laglists(ylags),_laglists(ulags),isempty(noise) ? Int[] : only(noise),basis,channels,warmup)
 end
 function _signals(make,sets,n)
     isempty(sets) && return Term[]
@@ -255,7 +260,7 @@ function _resolve(s::NARX,d)
         elseif t.kind == :y
             t.channel <= ny || throw(ArgumentError("output index outside record"))
         elseif t.kind == :e
-            t.channel == ny == 1 || throw(ArgumentError("stochastic terms require one output"))
+            t.channel == ny == 1 || throw(ArgumentError("noise terms such as E(1) need records with one output"))
         elseif t.kind == :basis
             get!(keys,t.key,t.f) === t.f || throw(ArgumentError("inconsistent functions for $(t.key)"))
         end
@@ -265,7 +270,7 @@ function _resolve(s::NARX,d)
     if !isnothing(s.poly)
         x = vcat(_signals(Y,s.ylags,ny), _signals(U,s.ulags,nu))
         foreach(check,x) # Declared lags govern eligibility even after filtering.
-        lists = [_expand(s.poly,x,d isa Experiment ? _orientation_hint((d,)) : "")]
+        lists = [[_expand(s.poly,x,d isa Experiment ? _orientation_hint((d,)) : ""); E.(s.elags)]]
     end
     length(lists) in (1,ny) || throw(DimensionMismatch("expected one dictionary per equation"))
     length(lists)==1 && (lists = fill(only(lists),ny))

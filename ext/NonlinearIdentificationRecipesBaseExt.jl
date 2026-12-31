@@ -12,6 +12,50 @@ function _label(p)
     "$what, $source" * (p.lateness > 0 ? " (late within tolerance)" : "")
 end
 
+_guide(name, unit) = isempty(unit) ? name : "$name ($unit)"
+
+# One panel for each channel of a record, outputs first.
+@recipe function f(d::NI.Experiment)
+    channels = [((d.ynames[i], d.yunits[i], d.y[i, :], :gray60) for i in axes(d.y, 1))...,
+                ((d.unames[i], d.uunits[i], d.u[i, :], 2) for i in axes(d.u, 1))...]
+    layout := (length(channels), 1)
+    legend --> false
+    for (i, (name, unit, values, color)) in enumerate(channels)
+        @series begin
+            seriestype := :path
+            subplot := i
+            yguide --> _guide(name, unit)
+            xguide --> (i == length(channels) ? "Time (s)" : "")
+            seriescolor --> color
+            copy(d.timestamps), values
+        end
+    end
+end
+
+# Which targets of a prediction count.
+function _valid(p)
+    n, bad = length(p.valid), p.first_invalid
+    [i > p.initialization && (isnothing(bad) || i < bad) && p.valid[i] && all(isfinite, view(p.values, :, i)) for i in 1:n]
+end
+# The rest becomes a gap in the curve.
+_drawn(p, j, valid) = [valid[i] ? p.values[j, i] : oftype(p.values[j, i], NaN) for i in eachindex(valid)]
+
+# A prediction alone, for example to add a second model to a picture with `plot!`.
+@recipe function f(p::NI.Prediction)
+    valid, ny = _valid(p), size(p.values, 1)
+    ny > 1 && (layout := (ny, 1))
+    xguide --> "Time (s)"
+    for j in 1:ny
+        @series begin
+            seriestype := :path
+            ny > 1 && (subplot := j)
+            yguide --> _guide(p.ynames[j], p.yunits[j])
+            label --> _label(p)
+            copy(p.timestamps), _drawn(p, j, valid)
+        end
+    end
+end
+
 # Draw each series on its own validated clock. In particular a simulation
 # has a nominal clock even when the measured timestamps have small jitter.
 @recipe function f(p::NI.Prediction, d::NI.Experiment)
@@ -20,15 +64,13 @@ end
     NI._score_window(p, d, p.initialization + 1)
     bad = p.first_invalid
     isnothing(bad) || p.initialization < bad <= n || throw(ArgumentError("invalid failure index"))
-    valid = [i > p.initialization && (isnothing(bad) || i < bad) && p.valid[i] &&
-             all(isfinite,view(p.values,:,i)) for i in 1:n]
+    valid = _valid(p)
     isolated = any(i -> valid[i] && (i == 1 || !valid[i-1]) && (i == n || !valid[i+1]),1:n)
     ny = size(d.y, 1)
     layout := (ny, 1)
     xguide --> "Time (s)"
     for j in 1:ny
-        unit = isempty(d.yunits[j]) ? "" : " ($(d.yunits[j]))"
-        guide = d.ynames[j] * unit
+        guide = _guide(d.ynames[j], d.yunits[j])
         @series begin
             seriestype := :path
             subplot := j
@@ -37,8 +79,6 @@ end
             seriescolor --> :gray60
             copy(d.timestamps), d.y[j, :]
         end
-        drawn = p.values[j, :]
-        drawn[.!valid] .= NaN
         @series begin
             seriestype := :path
             subplot := j
@@ -49,7 +89,7 @@ end
                 markershape --> :circle
                 markersize --> 3
             end
-            copy(p.timestamps), drawn
+            copy(p.timestamps), _drawn(p, j, valid)
         end
         if !isnothing(bad)
             # The failed prediction has no y coordinate. Mark the measured
