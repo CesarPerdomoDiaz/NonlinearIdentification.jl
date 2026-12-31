@@ -51,7 +51,7 @@ Evidence: **unresolved**. Observations from one aircraft and one sensor.
 
 - **The cubic terms were worth it.** They beat our best linear equation on all six tests, by a half at level 2 and by 6 to 21 % at higher levels.
 - **It is a test of a new strength, not of a new kind of force.** The forces of the multisine tests are nearly copies of training forces at another size, with correlations of 0.999 and more at levels 2 and 4 and 0.989 at level 6. The published models had the same advantage.
-  How the equation does with another force, another sensor or another aircraft is unknown.
+  With a force up to 60 Hz it [fails](other_force/README.md), as a later study showed. How it does with another sensor or another aircraft is unknown.
 - **At high levels much is missing.** At level 6 the error is a quarter of the vibration. A part of it lies above 25 Hz and comes from the loose rail. A smooth polynomial suits such a hit badly, as the provider says too.
 - **Better results may exist.** The six errors are also below those of all neural networks in the same table, but the authors of the table point to better results in the literature. We did not collect them.
 
